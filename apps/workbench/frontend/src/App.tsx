@@ -1,4 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { check } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import CaseDashboard from "./CaseDashboard";
 import ContractReviewPanel from "./ContractReviewPanel";
@@ -81,6 +84,34 @@ export default function App() {
     setStagedSources([]);
     setResearchRefreshToken(0);
   }, [selectedCase?.id]);
+
+  const runUpdateCheck = useCallback(async () => {
+    try {
+      const update = await check();
+      if (!update) {
+        setNotice("当前版本已是最新版");
+        setError("");
+        return;
+      }
+      setNotice(`发现新版本 v${update.version}，正在下载并安装…`);
+      await update.downloadAndInstall();
+      await relaunch();
+    } catch (cause) {
+      setError(`检查更新失败：${cause instanceof Error ? cause.message : String(cause)}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void listen("slp-check-update", () => {
+      void runUpdateCheck();
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, [runUpdateCheck]);
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();

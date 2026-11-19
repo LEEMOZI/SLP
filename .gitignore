@@ -60,3 +60,8 @@ MCP/law-search/tests/results/
 
 # 含本机鉴权信息的停用客户端配置
 MCP/law-search/mcp-entry-law-search-cloud.DISABLED.json
+
+# ===== Tauri (macOS) build artifacts =====
+apps/workbench/frontend/src-tauri/target/
+apps/workbench/frontend/src-tauri/gen/
+apps/workbench/frontend/src-tauri/resources/

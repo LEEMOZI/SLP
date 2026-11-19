@@ -1,0 +1,11 @@
+{
+  "version": "0.2.0",
+  "notes": "SLP 法律工作台 v0.2.0：一键安装、自动更新版本。",
+  "pub_date": "2026-11-18T08:02:06Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUTVlxMlZueXNWK1FlUDBPUHJHZ3MwZFRHWGZiUjZKcEQyazlNcHhRYkpCbE03YUNZbEU5RXNidmhDOEpJc1Y5NzMwWW5LYzRwNittRnc3RHBCZEp1K2dnOTloVUN4MlFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0OTg3OTk0CWZpbGU6c2xwLXdvcmtiZW5jaF8wLjIuMF9hYXJjaDY0LWFwcGxlLWRhcndpbi5hcHAudGFyLmd6CmxyV0EwY0JvWGRWcWgranlEVm1Jc1hjU3ZnUDlKOEM4dXVuNTZqTlVBNmtleE5KQzAwUmlvSnA0Zlh4RnJDUG1jbnkyNEhPZVdxTUlBcHhPdzhwSkNnPT0K",
+      "url": "https://github.com/LEEMOZI/SLP/releases/download/v0.2.0/slp-workbench_0.2.0_aarch64-apple-darwin.app.tar.gz"
+    }
+  }
+}
