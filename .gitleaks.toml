@@ -1,0 +1,14 @@
+# gitleaks 配置
+# 说明：以下 allowlist 仅覆盖 R1「令牌轮换 + 历史清理」完成前的已知历史值。
+# TODO(2026-11-19): R1 令牌轮换并清理 Git 历史后，删除 regexes 段，使扫描恢复全量阻断。
+# 注意：不要用 paths 放宽，避免新泄露藏在文档里通过。
+
+[allowlist]
+description = "R1 待轮换的历史内部/商业令牌（轮换完成后移除）"
+
+regexes = [
+  '''abcd1234ef''',
+  '''f6f0226b-7411-3b83-aa8a-6e00fbcdbf84''',
+  '''wk-1ZJ34YDanoRbNASe3yz13ru4RUAE1KOLXxZIhyDBqA8''',
+  '''local-internal-token''',
+]

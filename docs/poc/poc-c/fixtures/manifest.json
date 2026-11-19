@@ -1,0 +1,578 @@
+{
+  "generated_at": "2026-11-19",
+  "note": "合成样件，仅用于 PoC-C；不含任何真实客户数据",
+  "engine_author_default": "SLP PoC Engine",
+  "cases": [
+    {
+      "id": "case01",
+      "file": "case01-plain.docx",
+      "category": "普通段落",
+      "edits": [
+        {
+          "find": "三十日",
+          "replace": "六十日",
+          "reason": "付款期限调整"
+        }
+      ],
+      "expect": {
+        "mode": "revise",
+        "min_ins": 1,
+        "min_del": 1,
+        "accepted_contains": [
+          "六十日"
+        ],
+        "accepted_excludes": [
+          "三十日"
+        ],
+        "deleted_texts_contains": [
+          "三十日"
+        ],
+        "bold_unchanged": true,
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "max_paragraph_removals": 0
+      },
+      "signature": {
+        "paragraphs": 4,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成采购合同（PoC 样件）\n甲方：合成甲公司。乙方：合成乙公司。\n甲方应在收到发票后三十日内付款。\n乙方应按期交付全部货物。",
+      "sha256": "41a6e5f284a01d18aecb63cf9bd557c3c0502e8937febef0f6b6c360ac3090af"
+    },
+    {
+      "id": "case02",
+      "file": "case02-manual-numbering.docx",
+      "category": "手动编号条款",
+      "edits": [
+        {
+          "find": "全部价款",
+          "replace": "全部价款及相应税费",
+          "reason": "价款范围"
+        }
+      ],
+      "expect": {
+        "mode": "revise",
+        "min_ins": 1,
+        "min_del": 1,
+        "accepted_contains": [
+          "第二条 付款",
+          "全部价款及相应税费"
+        ],
+        "accepted_excludes": [
+          "支付全部价款。"
+        ],
+        "deleted_texts_contains": [
+          "全部价款"
+        ],
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "max_paragraph_removals": 0,
+        "bold_unchanged": false
+      },
+      "signature": {
+        "paragraphs": 7,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成服务合同（PoC 样件）\n第一条 定义\n本合同所称服务，指合成乙公司向合成甲公司提供的咨询服务。\n第二条 付款\n买方应于交割日支付全部价款。\n第三条 争议解决\n因本合同发生的争议，由双方协商解决。",
+      "sha256": "91ca367c0fb763a939e9292ab1629bbcde953aa1bb2881b8a58e638525df9651"
+    },
+    {
+      "id": "case03",
+      "file": "case03-auto-numbering.docx",
+      "category": "自动编号列表",
+      "edits": [
+        {
+          "find": "验收货物",
+          "replace": "验收全部货物",
+          "reason": "验收范围"
+        }
+      ],
+      "expect": {
+        "mode": "revise",
+        "min_ins": 1,
+        "min_del": 1,
+        "accepted_contains": [
+          "验收全部货物"
+        ],
+        "deleted_texts_contains": [
+          "验收货物"
+        ],
+        "accepted_excludes": [],
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "max_paragraph_removals": 0,
+        "bold_unchanged": false
+      },
+      "signature": {
+        "paragraphs": 4,
+        "styles": {
+          "Title": 1,
+          "ListNumber": 3
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成交付条款（PoC 样件）\n交付货物\n验收货物\n开具发票",
+      "sha256": "1056a2ee300baa90ca0ee8c9936d793173ff2de239b6ba4c1dcc046f04ee1723"
+    },
+    {
+      "id": "case04",
+      "file": "case04-table-merged.docx",
+      "category": "合并单元格表格",
+      "edits": [
+        {
+          "find": "万分之五",
+          "replace": "万分之三",
+          "reason": "利率调整"
+        }
+      ],
+      "expect": {
+        "mode": "revise",
+        "min_ins": 1,
+        "min_del": 1,
+        "accepted_contains": [
+          "万分之三"
+        ],
+        "accepted_excludes": [
+          "万分之五"
+        ],
+        "deleted_texts_contains": [
+          "万分之五"
+        ],
+        "bold_unchanged": true,
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "max_paragraph_removals": 0
+      },
+      "signature": {
+        "paragraphs": 8,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [
+          {
+            "cols": 3,
+            "rows": 3,
+            "grid_spans": 1
+          }
+        ],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成违约条款表（PoC 样件）\n支付与违约条款\n逾期利息\n按日万分之五计算\n自逾期之日起算\n违约金\n合同总价款的百分之十\n不超过实际损失",
+      "sha256": "49ac09b1c2e73fdc47694c43a740abff1201bf1a0831465587da7af20292d840"
+    },
+    {
+      "id": "case05",
+      "file": "case05-cross-run.docx",
+      "category": "跨 run 文本",
+      "edits": [
+        {
+          "find": "十万元",
+          "replace": "二十万元",
+          "reason": "金额调整"
+        }
+      ],
+      "expect": {
+        "mode": "revise",
+        "min_ins": 1,
+        "min_del": 2,
+        "accepted_contains": [
+          "二十万元"
+        ],
+        "deleted_texts_contains": [
+          "十万元"
+        ],
+        "require_styles": false,
+        "bold_unchanged": true,
+        "accepted_excludes": [],
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "max_paragraph_removals": 0
+      },
+      "signature": {
+        "paragraphs": 2,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 7
+      },
+      "accepted_before": "合成违约金条款（PoC 样件）\n违约金为人民币十万元整。",
+      "sha256": "a4e5bc47baf9ebcc6c324c73a63d5cb0d2b4dda4e24aa790bdf947146e881d11"
+    },
+    {
+      "id": "case06",
+      "file": "case06-existing-revisions.docx",
+      "category": "既有修订保留",
+      "edits": [
+        {
+          "find": "仲裁委员会",
+          "replace": "有管辖权的人民法院",
+          "reason": "管辖条款"
+        }
+      ],
+      "expect": {
+        "mode": "revise",
+        "min_ins": 2,
+        "min_del": 2,
+        "accepted_contains": [
+          "十五日",
+          "有管辖权的人民法院"
+        ],
+        "accepted_excludes": [
+          "三十日",
+          "仲裁委员会"
+        ],
+        "deleted_texts_contains": [
+          "三十日",
+          "仲裁委员会"
+        ],
+        "preserved_authors": {
+          "Opposing Counsel": 2
+        },
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "max_paragraph_removals": 0,
+        "bold_unchanged": false
+      },
+      "signature": {
+        "paragraphs": 3,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成条款（PoC 样件，含既有修订）\n付款期限为十五日。\n争议由仲裁委员会解决。",
+      "sha256": "4ba20589039714e17ea5b831160a0141c0a4c3b937abd3b6b612200826950fd5"
+    },
+    {
+      "id": "case07",
+      "file": "case07-comments.docx",
+      "category": "批注线程保留",
+      "edits": [
+        {
+          "find": "万分之五",
+          "replace": "万分之三",
+          "reason": "违约金调整"
+        }
+      ],
+      "expect": {
+        "mode": "revise",
+        "min_ins": 1,
+        "min_del": 1,
+        "accepted_contains": [
+          "万分之三"
+        ],
+        "accepted_excludes": [
+          "万分之五"
+        ],
+        "deleted_texts_contains": [
+          "万分之五"
+        ],
+        "comments_min": 2,
+        "comment_refs_min": [
+          "1",
+          "2"
+        ],
+        "preserved_authors": {},
+        "require_styles": true,
+        "max_paragraph_removals": 0,
+        "bold_unchanged": false
+      },
+      "signature": {
+        "paragraphs": 3,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 2,
+        "comment_refs": [
+          "1",
+          "2"
+        ],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成评审样件（PoC 样件，含批注）\n付款期限为三十日。\n违约金按每日万分之五计算。",
+      "sha256": "11fda524c6a54d82dd41ab48844b267f4b4c2475b7dc4ed61412d5ac5456e7a6"
+    },
+    {
+      "id": "case08",
+      "file": "case08-header-footer.docx",
+      "category": "页眉页脚保持",
+      "edits": [
+        {
+          "find": "七日内",
+          "replace": "三十日内",
+          "reason": "结算期限"
+        }
+      ],
+      "expect": {
+        "mode": "revise",
+        "min_ins": 1,
+        "min_del": 1,
+        "accepted_contains": [
+          "三十日内完成结算"
+        ],
+        "accepted_excludes": [
+          "七日内"
+        ],
+        "deleted_texts_contains": [
+          "七日内"
+        ],
+        "bold_unchanged": true,
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "max_paragraph_removals": 0
+      },
+      "signature": {
+        "paragraphs": 2,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [
+          "机密 · 合成样件页眉"
+        ],
+        "footers": [
+          "第 X 页 / 共 Y 页（页脚占位）"
+        ],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成结算条款（PoC 样件）\n合同解除后，双方应在七日内完成结算。",
+      "sha256": "c163d3d10dbd19637714cd2f3325620968a0c968b6295aaec3842005f30d0ad7"
+    },
+    {
+      "id": "case09",
+      "file": "case09-protected.docx",
+      "category": "受保护文档拒绝",
+      "edits": [
+        {
+          "find": "三十日",
+          "replace": "十五日",
+          "reason": "不应被修改"
+        }
+      ],
+      "expect": {
+        "mode": "reject",
+        "reason_contains": [
+          "保护",
+          "readonly"
+        ],
+        "accepted_contains": [],
+        "accepted_excludes": [],
+        "deleted_texts_contains": [],
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "max_paragraph_removals": 0,
+        "bold_unchanged": false
+      },
+      "signature": {
+        "paragraphs": 2,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成受保护样件（PoC 样件）\n甲方应在收到发票后三十日内付款。",
+      "sha256": "2ce2a9fb36cbf80dd957b309475ff78fb0b2424865aa2f4d3b2fb61470c82b26"
+    },
+    {
+      "id": "case10",
+      "file": "case10-unmatched.docx",
+      "category": "未匹配报错",
+      "edits": [
+        {
+          "find": "本协议适用中华人民共和国法律。",
+          "replace": "本协议适用中国法律。",
+          "reason": "目标不存在"
+        }
+      ],
+      "expect": {
+        "mode": "reject",
+        "reason_contains": [
+          "未找到",
+          "unmatched"
+        ],
+        "accepted_contains": [],
+        "accepted_excludes": [],
+        "deleted_texts_contains": [],
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "max_paragraph_removals": 0,
+        "bold_unchanged": false
+      },
+      "signature": {
+        "paragraphs": 2,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成管辖样件（PoC 样件）\n本协议适用新加坡法律。",
+      "sha256": "ed32e99e6b39fa8002d906b579429e9736ee5db83fb8397bbfedfb15aa22ff52"
+    },
+    {
+      "id": "case11",
+      "file": "case11-delete-paragraph.docx",
+      "category": "整段删除",
+      "edits": [
+        {
+          "find": "双方应对本合同内容保密。",
+          "replace": "",
+          "reason": "整段删除"
+        }
+      ],
+      "expect": {
+        "mode": "revise",
+        "min_ins": 0,
+        "min_del": 1,
+        "accepted_contains": [
+          "第七条 保密"
+        ],
+        "accepted_excludes": [
+          "双方应对本合同内容保密"
+        ],
+        "deleted_texts_contains": [
+          "双方应对本合同内容保密。"
+        ],
+        "max_paragraph_removals": 1,
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "bold_unchanged": false
+      },
+      "signature": {
+        "paragraphs": 3,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成保密条款（PoC 样件）\n第七条 保密\n双方应对本合同内容保密。",
+      "sha256": "d81699bf84791c01831f82769b638b558beae96bc5797aa9d4d4f857df864869"
+    },
+    {
+      "id": "case12",
+      "file": "case12-ambiguous.docx",
+      "category": "多处匹配冲突",
+      "edits": [
+        {
+          "find": "附件一：交付清单",
+          "replace": "附件一：货物交付清单",
+          "reason": "两处同名"
+        }
+      ],
+      "expect": {
+        "mode": "reject",
+        "reason_contains": [
+          "多处",
+          "ambiguous"
+        ],
+        "accepted_contains": [],
+        "accepted_excludes": [],
+        "deleted_texts_contains": [],
+        "preserved_authors": {},
+        "comments_min": 0,
+        "comment_refs_min": [],
+        "require_styles": true,
+        "max_paragraph_removals": 0,
+        "bold_unchanged": false
+      },
+      "signature": {
+        "paragraphs": 3,
+        "styles": {
+          "Title": 1
+        },
+        "numpr": 0,
+        "tables": [],
+        "headers": [],
+        "footers": [],
+        "comments": 0,
+        "comment_refs": [],
+        "bold_chars": 0
+      },
+      "accepted_before": "合成附件样件（PoC 样件）\n附件一：交付清单\n正文引用：见附件一：交付清单。",
+      "sha256": "fccb7e5852d470a6bfd9baa7c8bfeda872b08aa4f0dde73902c8d0b78b1ef08f"
+    }
+  ]
+}
