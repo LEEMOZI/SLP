@@ -76,7 +76,7 @@
       "transport": "streamable-http",
       "url": "http://100.66.217.64:8765/mcp",
       "headers": {
-        "Authorization": "Bearer abcd1234ef"
+        "Authorization": "Bearer ${ENV:SLP_MCP_TOKEN}"
       },
       "capabilities": {
         "tools": [
@@ -101,11 +101,11 @@
       }
     },
     "judgment-search": {
-      "_status": "建设中 🚧 — 8800 万份裁判文书（1985-2024），SQLite FTS5 contentless + zstd 压缩全文，按年分库（B' 架构）。5 工具：search_judgment（全文+结构化过滤）/ get_judgment（单份全文）/ export_judgment / export_result / deliver_file（交付链路同 law-search）。HTTP :8766/mcp Bearer abcd1234ef，/files/ 免鉴权。2026-10-12 修复 docs 双插膨胀 bug 与 unicode61 中文子串漏召回（CJK 逐字索引+短语查询），未建完年份自动跳过。2018 真实规模验证中，通过后启动 37 年全量建库（约 2-4 小时）。",
+      "_status": "建设中 🚧 — 8800 万份裁判文书（1985-2024），SQLite FTS5 contentless + zstd 压缩全文，按年分库（B' 架构）。5 工具：search_judgment（全文+结构化过滤）/ get_judgment（单份全文）/ export_judgment / export_result / deliver_file（交付链路同 law-search）。HTTP :8766/mcp Bearer 鉴权（${ENV:SLP_MCP_TOKEN}），/files/ 下载需签名或 Bearer（R1）。2026-10-12 修复 docs 双插膨胀 bug 与 unicode61 中文子串漏召回（CJK 逐字索引+短语查询），未建完年份自动跳过。2018 真实规模验证中，通过后启动 37 年全量建库（约 2-4 小时）。",
       "transport": "streamable-http",
       "url": "http://100.66.217.64:8766/mcp",
       "headers": {
-        "Authorization": "Bearer abcd1234ef"
+        "Authorization": "Bearer ${ENV:SLP_MCP_TOKEN}"
       },
       "capabilities": {
         "tools": [
@@ -163,7 +163,7 @@
       "_status": "已接入 ✅ — 【第三层】北大法宝法律语义检索（SSE 远程，商业付费）。当本地 search_law 和 @ansvar search_legislation 均未命中时使用。支持自然语言法律问题检索。",
       "url": "https://apim-gateway.pkulaw.com/mcp-law-search-service",
       "headers": {
-        "Authorization": "Bearer f6f0226b-7411-3b83-aa8a-6e00fbcdbf84"
+        "Authorization": "Bearer ${ENV:PKULAW_TOKEN}"
       },
       "transport": "sse",
       "attach_to": {
@@ -175,7 +175,7 @@
       "_status": "已接入 ✅ — 【第三层】北大法宝法律关键词检索（SSE 远程，商业付费）。当本地库和 @ansvar 未命中时使用。按关键词精确匹配法条。",
       "url": "https://apim-gateway.pkulaw.com/mcp-law",
       "headers": {
-        "Authorization": "Bearer f6f0226b-7411-3b83-aa8a-6e00fbcdbf84"
+        "Authorization": "Bearer ${ENV:PKULAW_TOKEN}"
       },
       "transport": "sse",
       "attach_to": {
@@ -187,7 +187,7 @@
       "_status": "已接入 ✅ — 【第三层】北大法宝案例语义检索（SSE 远程，商业付费）。当本地 search_case 未命中时使用。支持自然语言案例检索。",
       "url": "https://apim-gateway.pkulaw.com/mcp-case-search-service",
       "headers": {
-        "Authorization": "Bearer f6f0226b-7411-3b83-aa8a-6e00fbcdbf84"
+        "Authorization": "Bearer ${ENV:PKULAW_TOKEN}"
       },
       "transport": "sse",
       "attach_to": {
@@ -199,7 +199,7 @@
       "_status": "已接入 ✅ — 【第三层】北大法宝案例关键词检索（SSE 远程，商业付费）。当本地 search_case 未命中时使用。按关键词精确匹配案例。",
       "url": "https://apim-gateway.pkulaw.com/mcp-case",
       "headers": {
-        "Authorization": "Bearer f6f0226b-7411-3b83-aa8a-6e00fbcdbf84"
+        "Authorization": "Bearer ${ENV:PKULAW_TOKEN}"
       },
       "transport": "sse",
       "attach_to": {
@@ -211,7 +211,7 @@
       "_status": "已接入 ✅ — 【补充验证】北大法宝引用验证（SSE 远程，商业付费）。@ansvar validate_citation 的商业库补充验证。",
       "url": "https://apim-gateway.pkulaw.com/pku_citation_validator",
       "headers": {
-        "Authorization": "Bearer f6f0226b-7411-3b83-aa8a-6e00fbcdbf84"
+        "Authorization": "Bearer ${ENV:PKULAW_TOKEN}"
       },
       "transport": "sse",
       "attach_to": {
@@ -223,7 +223,7 @@
       "_status": "已接入 ✅ — 【第三层】威科先行综合法律检索（SSE 远程，商业付费）。当本地库、@ansvar、北大法宝均未命中时使用。法条+案例+实务指南综合检索。",
       "url": "https://mcp.wkinfo.com.cn/mcp-servers/integrated/",
       "headers": {
-        "Authorization": "wk-1ZJ34YDanoRbNASe3yz13ru4RUAE1KOLXxZIhyDBqA8"
+        "Authorization": "${ENV:WK_API_TOKEN}"
       },
       "transport": "sse",
       "attach_to": {

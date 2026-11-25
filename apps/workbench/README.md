@@ -7,14 +7,14 @@
 材料解析和检索由独立的 Capability Adapter sidecar 提供。工作台只通过结构化 HTTP 契约调用它，不导入或修改生产 MCP 服务。先在 worktree 根目录启动 sidecar：
 
 ```bash
-SLP_CAPABILITY_ADAPTER_TOKEN=local-internal-token \
+SLP_CAPABILITY_ADAPTER_TOKEN="<python3 -c 'import secrets; print(secrets.token_hex(32))' 生成的随机值>" \
 .venv/bin/python -m uvicorn apps.capability_adapter.app:app --host 127.0.0.1 --port 8790
 ```
 
 再使用相同内部 token 启动工作台：
 
 ```bash
-SLP_CAPABILITY_ADAPTER_TOKEN=local-internal-token \
+SLP_CAPABILITY_ADAPTER_TOKEN="<同上同一个随机值>" \
 .venv/bin/python -m uvicorn apps.workbench.backend.app:app --host 127.0.0.1 --port 8780
 ```
 

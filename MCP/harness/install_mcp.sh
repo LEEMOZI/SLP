@@ -119,6 +119,30 @@ link_or_copy() {
   fi
 }
 
+render_registry() {
+  # R1 安全项 2：把 mcp_registry.json 中的 ${ENV:NAME} 占位符用当前环境渲染后写出。
+  # 不再 symlink 源文件（避免占位符原样暴露给 DSH）；缺少所需环境变量时立即失败。
+  local src="$1" dst="$2"
+  python3 - "$src" "$dst" <<'PY'
+import os, re, sys
+src, dst = sys.argv[1], sys.argv[2]
+text = open(src, encoding="utf-8").read()
+missing = set()
+
+def sub(m):
+    resolved = os.environ.get(m.group(1))
+    if not resolved:
+        missing.add(m.group(1))
+        return m.group(0)
+    return resolved
+
+out = re.sub(r"\$\{ENV:([A-Za-z_][A-Za-z0-9_]*)\}", sub, text)
+if missing:
+    sys.exit("缺少环境变量: " + ", ".join(sorted(missing)) + "（R1：令牌经环境注入，不再入库）")
+open(dst, "w", encoding="utf-8").write(out)
+PY
+}
+
 # ------------------------------------------------------------
 # 2) 铺设 DSH HOME 模板（cordis.patch.yml 全局补丁 + 标准 profile 目录）
 #    —— 这是 P0 最关键的一步：把项目内 dsh-home/ 的标准布局整体镜像到 $DSH_HOME
@@ -157,17 +181,40 @@ done
 # 3) registry 接入：mcp_registry.json 两种路径 + 单 server 拆解
 # ------------------------------------------------------------
 echo "[3/6] registry 接入..."
-run "mcp/registry.json ← 项目 mcp_registry.json" \
-  link_or_copy "$REGISTRY" "$MCP_DIR/registry.json"
-run "servers/mcp_registry.json ← 项目 mcp_registry.json" \
-  link_or_copy "$REGISTRY" "$SERVERS_DIR/mcp_registry.json"
+run 'mcp/registry.json ← 项目 mcp_registry.json（渲染 ENV 占位符）' \
+  render_registry "$REGISTRY" "$MCP_DIR/registry.json"
+run 'servers/mcp_registry.json ← 项目 mcp_registry.json（渲染 ENV 占位符）' \
+  render_registry "$REGISTRY" "$SERVERS_DIR/mcp_registry.json"
 
 # 拆解每一个 mcpServers：生成 <server-name>.json（DSH 某些版本按单文件 server 加载）
 python3 - "$REGISTRY" "$SERVERS_DIR" "$LAW_SEARCH_DIR" $APPLY $USE_SYMLINK <<'PY'
-import json, os, sys, shutil
+import json, os, re, sys, shutil
 registry_path, servers_dir, law_search_dir, apply, use_symlink = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
 with open(registry_path, "r", encoding="utf-8") as f:
     data = json.load(f)
+
+# R1 安全项 2：${ENV:NAME} 占位符按当前环境渲染；缺失即报错，避免带占位符上线
+_ENV_RE = re.compile(r"\$\{ENV:([A-Za-z_][A-Za-z0-9_]*)\}")
+_missing = set()
+
+def _expand(value):
+    if isinstance(value, str):
+        def _sub(m):
+            resolved = os.environ.get(m.group(1))
+            if not resolved:
+                _missing.add(m.group(1))
+                return m.group(0)
+            return resolved
+        return _ENV_RE.sub(_sub, value)
+    if isinstance(value, dict):
+        return {k: _expand(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_expand(v) for v in value]
+    return value
+
+data = _expand(data)
+if _missing:
+    sys.exit("缺少环境变量: " + ", ".join(sorted(_missing)) + "（R1：令牌经环境注入，不再入库）")
 for name, srv in data.get("mcpServers", {}).items():
     # 写入时保留顶层 schema 字段 + server 条目本身，形成合法的单 server 声明
     payload = {

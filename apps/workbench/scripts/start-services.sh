@@ -17,7 +17,18 @@ fi
 if [[ -f "$WORKBENCH_DIR/.env" ]]; then
   set -a; source "$WORKBENCH_DIR/.env"; set +a
 fi
-export SLP_CAPABILITY_ADAPTER_TOKEN="${SLP_CAPABILITY_ADAPTER_TOKEN:-local-internal-token}"
+# R1 安全项 5：内部 token 不再有固定默认值——优先环境变量，否则读取/生成共享 token 文件
+# （0600 权限；sidecar、workbench、smoke-test 共用同一值）
+TOKEN_FILE="${SLP_DEV_TOKEN_FILE:-$HOME/.slp-workbench/dev/adapter.token}"
+if [[ -z "${SLP_CAPABILITY_ADAPTER_TOKEN:-}" ]]; then
+  if [[ ! -s "$TOKEN_FILE" ]]; then
+    mkdir -p "$(dirname "$TOKEN_FILE")"
+    umask 077
+    "$VENV" -c 'import secrets; print(secrets.token_hex(32))' > "$TOKEN_FILE" \
+      || python3 -c 'import secrets; print(secrets.token_hex(32))' > "$TOKEN_FILE"
+  fi
+  export SLP_CAPABILITY_ADAPTER_TOKEN="$(cat "$TOKEN_FILE")"
+fi
 
 PIDS=()
 port_in_use() { lsof -i "127.0.0.1:$1" -sTCP:LISTEN >/dev/null 2>&1; }

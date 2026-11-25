@@ -13,7 +13,17 @@ else
   VENV="$PROJECT_ROOT/venv/bin/python"
 fi
 
-export SLP_CAPABILITY_ADAPTER_TOKEN="${SLP_CAPABILITY_ADAPTER_TOKEN:-local-internal-token}"
+# R1 安全项 5：优先环境变量，否则读取/生成与 start-services.sh 共享的 token 文件
+TOKEN_FILE="${SLP_DEV_TOKEN_FILE:-$HOME/.slp-workbench/dev/adapter.token}"
+if [[ -z "${SLP_CAPABILITY_ADAPTER_TOKEN:-}" ]]; then
+  if [[ ! -s "$TOKEN_FILE" ]]; then
+    mkdir -p "$(dirname "$TOKEN_FILE")"
+    umask 077
+    "$VENV" -c 'import secrets; print(secrets.token_hex(32))' > "$TOKEN_FILE" \
+      || python3 -c 'import secrets; print(secrets.token_hex(32))' > "$TOKEN_FILE"
+  fi
+  export SLP_CAPABILITY_ADAPTER_TOKEN="$(cat "$TOKEN_FILE")"
+fi
 SIDECAR_URL="http://127.0.0.1:8790"
 TOKEN="$SLP_CAPABILITY_ADAPTER_TOKEN"
 

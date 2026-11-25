@@ -24,6 +24,7 @@ import secrets
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 logging.basicConfig(
@@ -247,6 +248,47 @@ def _build_wrapped_app(asgi_app, token: str, lifespan):
     return wrapped
 
 
+_WEAK_TOKENS = frozenset({
+    "abcd1234ef", "local-internal-token", "changeme", "secret", "test", "token",
+})
+
+
+def _read_token_file(path: str) -> str:
+    """从文件读取 token（取首个非空行）。文件缺失/为空视为致命配置错误。"""
+    if not path:
+        return ""
+    try:
+        lines = Path(path).expanduser().read_text(encoding="utf-8").splitlines()
+        value = next((ln.strip() for ln in lines if ln.strip()), "")
+    except OSError as exc:
+        raise SystemExit(f"无法读取 token 文件 {path}: {exc}") from exc
+    if not value:
+        raise SystemExit(f"token 文件为空: {path}")
+    return value
+
+
+def _guard_http_token(token: str, host: str, service: str) -> None:
+    """R1 安全项 3：非回环监听 + 空/默认/弱 token 的组合直接拒绝启动。"""
+    if host in ("127.0.0.1", "localhost", "::1"):
+        if not token:
+            logger.warning("监听 %s 且未配置 token：仅本机进程可访问（开发模式）。", host)
+        return
+    if not token:
+        print(
+            f"[{service}] 拒绝启动：非回环监听 {host} 但未配置 --auth-token / "
+            "--auth-token-from-file（R1 安全项 3：危险组合禁止启动）。",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    if token.lower() in _WEAK_TOKENS or len(token) < 16:
+        print(
+            f"[{service}] 拒绝启动：token 为默认/弱值（已知默认值或长度 <16）。"
+            "请改用随机长 token：python3 -c \"import secrets;print(secrets.token_hex(32))\"",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="session-storage MCP cloud server")
     parser.add_argument(
@@ -256,12 +298,19 @@ if __name__ == "__main__":
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8767)
     parser.add_argument(
-        "--auth-token", default="abcd1234ef",
-        help="Bearer Token（HTTP/SSE 下生效；默认 abcd1234ef）",
+        "--auth-token", default="",
+        help="Bearer Token（HTTP/SSE 下生效；空=仅回环匿名，非回环监听时拒绝启动）",
+    )
+    parser.add_argument(
+        "--auth-token-from-file", default="",
+        help="从文件读取 Bearer Token（首行，文件权限应 0600）；--auth-token 优先",
     )
     args = parser.parse_args()
 
-    token = args.auth_token if args.transport in ("http", "sse") else ""
+    token = ""
+    if args.transport in ("http", "sse"):
+        token = args.auth_token or _read_token_file(args.auth_token_from_file)
+        _guard_http_token(token, args.host, "session-storage")
 
     db.init_db()
 

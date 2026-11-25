@@ -14,8 +14,8 @@
         <string>0.0.0.0</string>
         <string>--port</string>
         <string>8767</string>
-        <string>--auth-token</string>
-        <string>abcd1234ef</string>
+        <string>--auth-token-from-file</string>
+        <string>/Users/simon/.slp/tokens/session-storage.token</string>
     </array>
     <key>WorkingDirectory</key>
     <string>/Users/simon/Documents/1-SLP/MCP/session-storage</string>

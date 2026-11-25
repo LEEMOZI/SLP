@@ -206,3 +206,15 @@
   （新发现 **P0：PyMuPDF 为 AGPL-3.0/商业双许可**，R1 结束前必须决策采购/隔离/替换）。
 - **PoC-C 就绪**：12 个合成样件 + 自动校验器完成自验证（参照实现 183/183 通过；阴性对照 12/12 FAIL 证明校验有效），
   执行细则见 `docs/poc/poc-c/test-plan.md`；下一步按 R4 关键路径 1 接入候选引擎实测。
+
+### 8.2 执行状态（2026-11-25，`r1-security` 分支）
+
+- **R1 安全项 ③④⑤⑥ 与 ② 的代码侧完成**（逐文件实施，未用批量 sed）：
+  - ③ 三服务去默认令牌 + 危险组合守卫：`--auth-token-from-file` 支持；非回环监听 + 空/弱 token 以 exit 2 拒绝启动（`session-storage/cloud_server.py`、`judgment-search/server.py`、`law-search/server.py`）。
+  - ④ `/files/` 免鉴权下载收紧（law-search / judgment-search）：Bearer 或 HMAC-SHA256 短期签名 URL（默认 7 天，`*_FILES_LINK_TTL_S` 可调），含下载审计日志；`deliver_file` 返回签名 URL。
+  - ⑤ Tauri 启动生成随机内部 token（`/dev/urandom` 32B→hex，退出随进程销毁），替代固定 `local-internal-token`；开发脚本改用共享 token 文件（`~/.slp-workbench/dev/adapter.token`，0600）。
+  - ⑥ CSP 收紧：`tauri.conf.json` csp/devCsp 白名单 + workbench 后端对 HTML 响应下发 CSP/nosniff/no-referrer/DENY（前端由 :8780 直接提供，Tauri 不为远程 URL 注入 CSP）。
+  - ② 令牌字面量全部移除：`mcp_registry.json` 改 `${ENV:*}` 占位符（`install_mcp.sh` 渲染注入，缺变量即报错）；三个 launchd plist 改 `--auth-token-from-file`；`check_build.py`/`sync.js`/cherry/cordis 模板同步去字面量。
+  - 验证：静态检查（py_compile / JSON / plist / bash -n）全过；运行时冒烟 14/14（守卫拒绝 exit 2、签名往返、过期/错 token 拒绝、token 文件读取、回环开发模式）；workbench + adapter 既有测试 **115/115 通过**。
+- **剩余人工步骤**：见 `docs/security/token-rotation.md`——生成 `~/.slp/tokens/*.token`、launchd 重载、pkulaw/WK 账户侧轮换、重跑 `install_mcp.sh`、完成后删除 `.gitleaks.toml` 放行段。
+- 待办不变：v0.2.3 推送待凭证解锁（gh/PAT 未就绪）；PyMuPDF AGPL P0 决策待定；cargo check 随下次构建验证 lib.rs 改动。

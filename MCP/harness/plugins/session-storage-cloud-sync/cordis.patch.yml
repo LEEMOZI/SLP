@@ -8,7 +8,9 @@
       config:
         enabled: true
         endpoint: http://100.66.217.64:8767/bulk-push
-        token: abcd1234ef
+        # R1 安全项 2：不再内置默认令牌；部署时替换为与服务端
+        # --auth-token-from-file 一致的值（默认 /Users/simon/.slp/tokens/session-storage.token）
+        token: REPLACE_WITH_SESSION_STORAGE_TOKEN
         debounceMs: 30000           # 30 秒无新事件才推送
         sessionDir: ~/Library/Application Support/dsh-desktop/harness/sessions
         pushSource: dsh-sync

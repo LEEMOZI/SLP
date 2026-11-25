@@ -10,6 +10,7 @@ verdict 三种：
     complete         —— 1985-2021 全部建完，可执行 accept 验收
 """
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -26,7 +27,7 @@ ERR_LOG = BASE / "build_full2.err"
 LABEL = "com.judgment.build-full"
 ALL_YEARS = [str(y) for y in range(1985, 2022)]  # 37 年
 MCP_URL = "http://127.0.0.1:8766/mcp"
-TOKEN = "abcd1234ef"
+TOKEN = os.environ.get("JUDGMENT_TOKEN", "")  # R1：不再内置默认令牌，运行时由环境提供
 
 
 def build_pid() -> int | None:

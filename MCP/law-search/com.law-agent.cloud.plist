@@ -15,8 +15,8 @@
         <string>0.0.0.0</string>
         <string>--port</string>
         <string>8765</string>
-        <string>--auth-token</string>
-        <string>abcd1234ef</string>
+        <string>--auth-token-from-file</string>
+        <string>/Users/simon/.slp/tokens/law-search.token</string>
     </array>
 
     <key>WorkingDirectory</key>

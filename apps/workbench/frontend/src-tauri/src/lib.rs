@@ -14,6 +14,38 @@ use tauri::{
 /// 管理所有子进程（sidecar + workbench）
 struct Services(Mutex<Vec<Child>>);
 
+/// R1 安全项 5：启动时生成一次性随机内部 token（32 字节 → 64 位 hex）。
+/// 只存在于本进程内存与子进程环境变量中，退出随子进程一并销毁；
+/// 不写盘、不落日志、不进二进制（替代固定 local-internal-token）。
+fn generate_internal_token() -> String {
+    use std::io::Read;
+    let mut buf = [0u8; 32];
+    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
+        if f.read_exact(&mut buf).is_ok() {
+            return buf.iter().map(|b| format!("{:02x}", b)).collect();
+        }
+    }
+    // 兜底（/dev/urandom 不可用时的理论分支）：时间+pid 的 FNV-1a 混合
+    let mut state: u64 = 0xcbf29ce484222325;
+    let mut mix = |v: u64| {
+        for shift in [0u32, 16, 32, 48] {
+            state ^= (v >> shift) & 0xff;
+            state = state.wrapping_mul(0x100000001b3);
+        }
+    };
+    for round in 0..8u64 {
+        mix(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos() as u64)
+                .unwrap_or(0)
+                ^ (round << 32)
+                ^ (std::process::id() as u64),
+        );
+    }
+    format!("{:032x}", state) + &format!("{:032x}", state.wrapping_mul(0x100000001b3))
+}
+
 fn wait_backend_ready(timeout: Duration) -> bool {
     let deadline = std::time::Instant::now() + timeout;
     while std::time::Instant::now() < deadline {
@@ -36,6 +68,7 @@ fn spawn_bundled_services(
 ) -> Result<Vec<Child>, String> {
     let binaries = resource_dir.join("binaries");
     let frontend_dist = resource_dir.join("frontend/dist");
+    let internal_token = generate_internal_token();
 
     // 启动 sidecar
     let sidecar = binaries.join("slp-sidecar");
@@ -43,7 +76,7 @@ fn spawn_bundled_services(
         return Err(format!("sidecar binary not found: {:?}", sidecar));
     }
     let sidecar_child = Command::new(&sidecar)
-        .env("SLP_CAPABILITY_ADAPTER_TOKEN", "local-internal-token")
+        .env("SLP_CAPABILITY_ADAPTER_TOKEN", &internal_token)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -62,7 +95,7 @@ fn spawn_bundled_services(
     }
     let workbench_child = Command::new(&workbench)
         .env("SLP_FRONTEND_DIST", &frontend_dist)
-        .env("SLP_CAPABILITY_ADAPTER_TOKEN", "local-internal-token")
+        .env("SLP_CAPABILITY_ADAPTER_TOKEN", &internal_token)
         .env("SLP_CAPABILITY_ADAPTER_URL", "http://127.0.0.1:8790")
         .stdout(Stdio::null())
         .stderr(Stdio::null())

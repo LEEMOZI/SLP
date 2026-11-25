@@ -293,7 +293,12 @@ async function apply(ctx) {
   let sessionDir = cfg.sessionDir || '~/Library/Application Support/dsh-desktop/harness/sessions';
   sessionDir = sessionDir.replace(/^~/, os.homedir());
   const endpoint = cfg.endpoint || 'http://100.66.217.64:8767/bulk-push';
-  const token = cfg.token || 'abcd1234ef';
+  const token = cfg.token;
+  if (!token) {
+    // R1 安全项 2：已移除默认令牌 abcd1234ef，必须在插件配置中显式提供
+    log('error', 'cfg.token 未配置：请在 session-storage-cloud-sync 插件配置中设置 token（与服务端 --auth-token-from-file 一致）');
+    return;
+  }
   const debounceMs = cfg.debounceMs || 30000;
 
   const debouncer = new Debouncer(debounceMs, (sid) => pushSession({ ...cfg, sessionDir, endpoint, token }, sid));

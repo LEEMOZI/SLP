@@ -16,6 +16,8 @@ import os
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 import asyncio
+import hashlib
+import hmac
 import logging
 import logging.handlers
 import signal
@@ -1018,6 +1020,81 @@ _DELIVERY_DIR = Path.home() / "SLP交付输出"
 # 运行时确定的外部可达基址（Tailscale IP 或 --host）
 _EXTERNAL_BASE = os.environ.get("LAW_SEARCH_EXTERNAL_BASE", "http://100.66.217.64:8765")
 
+# ---- R1 安全项 3/4：HTTP token 运行时 + /files/ 签名下载 ----
+_HTTP_RUNTIME = {
+    "token": "",  # __main__ 启动时填充；空=仅回环匿名（启动守卫保证非回环必带 token）
+    "files_ttl_s": max(60, int(os.environ.get("LAW_FILES_LINK_TTL_S", "604800"))),
+}
+_WEAK_TOKENS = frozenset({
+    "abcd1234ef", "local-internal-token", "changeme", "secret", "test", "token",
+})
+
+
+def _read_token_file(path: str) -> str:
+    """从文件读取 token（首个非空行）。文件缺失/为空视为致命配置错误。"""
+    if not path:
+        return ""
+    try:
+        lines = Path(path).expanduser().read_text(encoding="utf-8").splitlines()
+        value = next((ln.strip() for ln in lines if ln.strip()), "")
+    except OSError as exc:
+        raise SystemExit(f"无法读取 token 文件 {path}: {exc}") from exc
+    if not value:
+        raise SystemExit(f"token 文件为空: {path}")
+    return value
+
+
+def _guard_http_token(token: str, host: str, service: str) -> None:
+    """非回环监听 + 空/默认/弱 token 的组合直接拒绝启动（R1 安全项 3）。"""
+    if host in ("127.0.0.1", "localhost", "::1"):
+        if not token:
+            logger.warning("监听 %s 且未配置 token：仅本机进程可访问（开发模式）。", host)
+        return
+    if not token:
+        print(
+            f"[{service}] 拒绝启动：非回环监听 {host} 但未配置 --auth-token / "
+            "--auth-token-from-file（R1 安全项 3：危险组合禁止启动）。",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    if token.lower() in _WEAK_TOKENS or len(token) < 16:
+        print(
+            f"[{service}] 拒绝启动：token 为默认/弱值（已知默认值或长度 <16）。"
+            "请改用随机长 token：python3 -c \"import secrets;print(secrets.token_hex(32))\"",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+
+
+def _files_signature(filename_quoted: str, exp: int, secret: str) -> str:
+    msg = f"{filename_quoted}:{exp}".encode()
+    return hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()[:32]
+
+
+def _files_request_authorized(request, token: str) -> bool:
+    """/files/ 下载鉴权：Bearer token 或有效签名（签名绑定文件名+过期时间）。"""
+    if not token:
+        return True  # 仅回环开发模式（启动守卫保证非回环必有 token）
+    auth = request.headers.get("authorization", "")
+    if auth == f"Bearer {token}":
+        return True
+    sig = request.query_params.get("dl", "")
+    exp_raw = request.query_params.get("exp", "")
+    if not sig or not exp_raw:
+        return False
+    try:
+        exp = int(exp_raw)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    raw = request.scope.get("raw_path", b"").decode("latin-1")
+    prefix = "/files/"
+    if not raw.startswith(prefix):
+        return False
+    expected = _files_signature(raw[len(prefix):], exp, token)
+    return hmac.compare_digest(sig, expected)
+
 
 def _ensure_delivery_dir() -> Path:
     """确保交付目录存在，返回 Path 对象。"""
@@ -1038,10 +1115,15 @@ def _ensure_delivery_dir() -> Path:
 
 
 def _build_file_url(filename: str) -> str:
-    """构建外部可达的文件 URL（支持 case_id 子目录）。"""
+    """构建外部可达的文件 URL（支持 case_id 子目录）；HTTP 模式附短期签名（R1 安全项 4）。"""
     from urllib.parse import quote
 
-    return f"{_EXTERNAL_BASE}/files/{quote(filename, safe='/')}"
+    quoted = quote(filename, safe="/")
+    secret = _HTTP_RUNTIME["token"]
+    if not secret:
+        return f"{_EXTERNAL_BASE}/files/{quoted}"
+    exp = int(time.time()) + _HTTP_RUNTIME["files_ttl_s"]
+    return f"{_EXTERNAL_BASE}/files/{quoted}?dl={_files_signature(quoted, exp, secret)}&exp={exp}"
 
 
 @_register
@@ -1467,27 +1549,34 @@ if __name__ == "__main__":
         "--auth-token-file", "--token-file", dest="auth_token_file", default="",
         help="将 token 写入指定文件（方便客户端读取）；短别名 --token-file",
     )
+    parser.add_argument(
+        "--auth-token-from-file", dest="auth_token_from_file", default="",
+        help="从文件读取 Bearer Token（首行，文件权限应 0600）；--auth-token 优先",
+    )
     args = parser.parse_args()
 
-    # ---- Bearer Token 鉴权中间件 ----
+    # ---- Bearer Token 鉴权（R1 安全项 3：非回环监听必须有非弱 token）----
     actual_token = ""
-    if args.auth_token and args.transport in ("http", "sse"):
+    if args.transport in ("http", "sse"):
+        token_inline = args.auth_token or _read_token_file(args.auth_token_from_file)
         # 'auto' → 随机生成 32 字节 hex token
-        if args.auth_token == "auto":
+        if token_inline == "auto":
             actual_token = secrets.token_hex(32)
             logger.info("鉴权 token 已自动生成（32 字节 hex）")
-        else:
-            actual_token = args.auth_token
+        elif token_inline:
+            actual_token = token_inline
+        _guard_http_token(actual_token, args.host, "law-search")
+        _HTTP_RUNTIME["token"] = actual_token
 
         # 写入 token 文件（方便客户端脚本读取）
-        if args.auth_token_file:
+        if args.auth_token_file and actual_token:
             token_path = Path(args.auth_token_file)
             token_path.parent.mkdir(parents=True, exist_ok=True)
             token_path.write_text(actual_token, encoding="utf-8")
             logger.info("鉴权 token 已写入: %s", args.auth_token_file)
 
         logger.info(
-            "Bearer Token 鉴权已就绪（transport=%s, token_len=%s）。所有非 PUBLIC_PATHS 请求必须带 Header: Authorization: Bearer <token>，否则返回 401。",
+            "Bearer Token 鉴权已就绪（transport=%s, token_len=%s）。所有非 PUBLIC_PATHS/FILES 请求必须带 Header: Authorization: Bearer <token>，否则返回 401。",
             args.transport, len(actual_token),
         )
     elif args.auth_token and args.transport == "stdio":
@@ -1541,9 +1630,18 @@ if __name__ == "__main__":
         class BearerTokenAuthMiddleware(BaseHTTPMiddleware):
             async def dispatch(self, request, call_next):
                 path = request.url.path
-                # 公开路由 + /files/ 前缀放行（文件下载无需鉴权，URL 本身即凭证）
-                if path in PUBLIC_PATHS or path.startswith("/files/"):
+                # 公开路由放行；/files/ 下载需 Bearer 或有效短期签名（R1 安全项 4）
+                if path in PUBLIC_PATHS:
                     return await call_next(request)
+                if path.startswith("/files/"):
+                    client = request.client.host if request.client else "-"
+                    if _files_request_authorized(request, _token):
+                        logger.info("files-download | %s | %s | ok", client, path)
+                        return await call_next(request)
+                    logger.warning("files-download | %s | %s | denied", client, path)
+                    return JSONResponse(
+                        {"error": "Missing or invalid download token"}, status_code=401,
+                    )
                 auth_header = request.headers.get("Authorization", "")
                 if not auth_header.startswith("Bearer "):
                     return JSONResponse(

@@ -106,7 +106,7 @@
         transport: streamable-http
         url: http://100.66.217.64:8765/mcp
         headers:
-          Authorization: 'Bearer abcd1234ef'
+          Authorization: 'Bearer REPLACE_WITH_SLP_MCP_TOKEN'
 
     # ====================================================================
     # 7. session-storage（会话记忆，本地 stdio，SQLite+FTS5，纯离线）
@@ -136,4 +136,4 @@
         transport: streamable-http
         url: http://100.66.217.64:8766/mcp
         headers:
-          Authorization: 'Bearer abcd1234ef'
+          Authorization: 'Bearer REPLACE_WITH_SLP_MCP_TOKEN'

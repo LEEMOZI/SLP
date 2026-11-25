@@ -15,8 +15,17 @@ if [[ -f "$ENV_FILE" ]]; then
   set +a
 fi
 
-# 默认 token
-export SLP_CAPABILITY_ADAPTER_TOKEN="${SLP_CAPABILITY_ADAPTER_TOKEN:-local-internal-token}"
+# R1 安全项 5：内部 token 不再有固定默认值——优先环境变量，否则读取/生成共享 token 文件
+TOKEN_FILE="${SLP_DEV_TOKEN_FILE:-$HOME/.slp-workbench/dev/adapter.token}"
+if [[ -z "${SLP_CAPABILITY_ADAPTER_TOKEN:-}" ]]; then
+  if [[ ! -s "$TOKEN_FILE" ]]; then
+    mkdir -p "$(dirname "$TOKEN_FILE")"
+    umask 077
+    "$VENV" -c 'import secrets; print(secrets.token_hex(32))' > "$TOKEN_FILE" \
+      || python3 -c 'import secrets; print(secrets.token_hex(32))' > "$TOKEN_FILE"
+  fi
+  export SLP_CAPABILITY_ADAPTER_TOKEN="$(cat "$TOKEN_FILE")"
+fi
 
 start_sidecar() {
   echo "==> 启动 Capability Adapter sidecar (127.0.0.1:8790)"

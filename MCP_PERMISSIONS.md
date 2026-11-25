@@ -44,14 +44,14 @@
 
 ### law-search-cloud（streamable-http，:8765）
 工具集与 law-search 相同（12 个），权限级别相同。
-额外要求：Bearer 鉴权（当前默认 `abcd1234ef`，**R1 轮换**）、`/files/` 改为鉴权或短期签名 URL。
+额外要求（**R1 已实施 2026-11-25**）：Bearer 鉴权必配——非回环监听 + 空/弱 token 直接拒绝启动（token 经 `--auth-token-from-file` 或环境注入，默认 `abcd1234ef` 已从代码移除）；`/files/` 下载需 Bearer 或**短期签名 URL**（HMAC-SHA256，默认 7 天有效，`LAW_FILES_LINK_TTL_S` 可调），并记录下载审计日志。
 
 ### judgment-search（streamable-http，:8766）
 | 工具 | 级别 | 说明 |
 |---|---|---|
 | search_judgment / get_judgment | R | 6862 万份（1985–2021）裁判文书只读检索 |
 | export_judgment / export_result | W | 导出结果文件 |
-| deliver_file | W | 交付下载（当前 `/files/` 免鉴权，**R1 收紧**） |
+| deliver_file | W | 交付下载（**R1 已收紧**：`/files/` 需 Bearer 或短期签名，同 law-search-cloud） |
 
 ### chinese-law（stdio，npx @ansvar/chinese-law-mcp）
 | 工具 | 级别 | 说明 |

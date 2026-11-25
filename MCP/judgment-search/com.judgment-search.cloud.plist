@@ -14,6 +14,8 @@
         <string>0.0.0.0</string>
         <string>--port</string>
         <string>8766</string>
+        <string>--auth-token-from-file</string>
+        <string>/Users/simon/.slp/tokens/judgment-search.token</string>
     </array>
     <key>WorkingDirectory</key>
     <string>/Users/simon/Documents/1-SLP/MCP/judgment-search</string>
@@ -27,8 +29,6 @@
     <string>/Users/simon/Documents/1-SLP/MCP/judgment-search/logs/cloud-stderr.log</string>
     <key>EnvironmentVariables</key>
     <dict>
-        <key>JUDGMENT_TOKEN</key>
-        <string>abcd1234ef</string>
         <key>JUDGMENT_EXTERNAL_BASE</key>
         <string>http://100.66.217.64:8766</string>
     </dict>

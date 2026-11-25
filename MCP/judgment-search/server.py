@@ -7,17 +7,22 @@
 
 传输：
 - stdio（默认）：MCP client 子进程挂载
-- http：streamable-http 于 :8766/mcp（Bearer abcd1234ef），/files/ 免鉴权静态路由
+- http：streamable-http 于 :8766/mcp（Bearer 鉴权；未配 token 仅允许回环监听），
+  /files/ 下载需 Bearer 或短期签名 URL（R1 安全项 3/4）
 """
+import hashlib
+import hmac
 import json
 import os
 import re
 import shutil
 import sqlite3
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 import zstandard
 from fastmcp import FastMCP
@@ -29,6 +34,91 @@ EXTERNAL_BASE = os.environ.get("JUDGMENT_EXTERNAL_BASE", "http://100.66.217.64:8
 mcp = FastMCP("judgment-search")
 _zctx = zstandard.ZstdDecompressor()
 logger = None  # 由 _setup_logging 赋值
+
+# ---- R1 安全项 3/4：token 解析与 /files/ 签名下载 ----
+_HTTP_RUNTIME = {
+    "token": "",  # main() 启动时填充；空=仅回环匿名（由启动守卫保证非回环必带 token）
+    "files_ttl_s": max(60, int(os.environ.get("JUDGMENT_FILES_LINK_TTL_S", "604800"))),
+}
+_WEAK_TOKENS = frozenset({
+    "abcd1234ef", "local-internal-token", "changeme", "secret", "test", "token",
+})
+
+
+def _read_token_file(path: str) -> str:
+    """从文件读取 token（首个非空行）。文件缺失/为空视为致命配置错误。"""
+    if not path:
+        return ""
+    try:
+        lines = Path(path).expanduser().read_text(encoding="utf-8").splitlines()
+        value = next((ln.strip() for ln in lines if ln.strip()), "")
+    except OSError as exc:
+        raise SystemExit(f"无法读取 token 文件 {path}: {exc}") from exc
+    if not value:
+        raise SystemExit(f"token 文件为空: {path}")
+    return value
+
+
+def _guard_http_token(token: str, host: str, service: str) -> None:
+    """非回环监听 + 空/默认/弱 token 的组合直接拒绝启动（R1 安全项 3）。"""
+    if host in ("127.0.0.1", "localhost", "::1"):
+        if not token:
+            logger.warning("监听 %s 且未配置 token：仅本机进程可访问（开发模式）。", host)
+        return
+    if not token:
+        print(
+            f"[{service}] 拒绝启动：非回环监听 {host} 但未配置 --auth-token / "
+            "--auth-token-from-file（R1 安全项 3：危险组合禁止启动）。",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    if token.lower() in _WEAK_TOKENS or len(token) < 16:
+        print(
+            f"[{service}] 拒绝启动：token 为默认/弱值（已知默认值或长度 <16）。"
+            "请改用随机长 token：python3 -c \"import secrets;print(secrets.token_hex(32))\"",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+
+
+def _files_signature(filename_quoted: str, exp: int, secret: str) -> str:
+    msg = f"{filename_quoted}:{exp}".encode()
+    return hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()[:32]
+
+
+def _build_file_url(filename: str) -> str:
+    """交付文件下载 URL：HTTP 模式附加短期签名（R1 安全项 4）；无 token（回环开发）时不签名。"""
+    quoted = quote(filename, safe="/")
+    secret = _HTTP_RUNTIME["token"]
+    if not secret:
+        return f"{EXTERNAL_BASE}/files/{quoted}"
+    exp = int(time.time()) + _HTTP_RUNTIME["files_ttl_s"]
+    return f"{EXTERNAL_BASE}/files/{quoted}?dl={_files_signature(quoted, exp, secret)}&exp={exp}"
+
+
+def _files_request_authorized(request, token: str) -> bool:
+    """/files/ 下载鉴权：Bearer token 或有效签名（签名绑定文件名+过期时间，防枚举/防泄露长期有效）。"""
+    if not token:
+        return True  # 仅回环开发模式（启动守卫保证非回环必有 token）
+    auth = request.headers.get("authorization", "")
+    if auth == f"Bearer {token}":
+        return True
+    sig = request.query_params.get("dl", "")
+    exp_raw = request.query_params.get("exp", "")
+    if not sig or not exp_raw:
+        return False
+    try:
+        exp = int(exp_raw)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    raw = request.scope.get("raw_path", b"").decode("latin-1")
+    prefix = "/files/"
+    if not raw.startswith(prefix):
+        return False
+    expected = _files_signature(raw[len(prefix):], exp, token)
+    return hmac.compare_digest(sig, expected)
 
 # 工具输出截断 + 落盘：避免单份判决书全文把 prompt 撑爆
 _TOOL_OUTPUT_MAX_CHARS = int(os.environ.get("JUDGMENT_TOOL_OUTPUT_MAX_CHARS", "4000"))
@@ -441,7 +531,7 @@ def export_judgment(db: str, rowid: int, filename: str = "") -> str:
             f"{data.get('cprq','')}\n案由：{data.get('ay','')}\n{'='*40}\n"
             f"{data.get('全文','')}")
     dest.write_text(body, encoding="utf-8")
-    url = f"{EXTERNAL_BASE}/files/{full}"
+    url = _build_file_url(full)
     logger.info("export_judgment | %s/%s -> %s", db, rowid, full)
     return json.dumps({"status": "ok", "filename": full, "url": url,
                        "size_bytes": len(body.encode()),
@@ -475,7 +565,7 @@ def export_result(content: str, filename: str = "", format: str = "txt") -> str:
     dest.write_text(content, encoding="utf-8")
     logger.info("export_result | %s | %s B", full, len(content.encode()))
     return json.dumps({"status": "ok", "filename": full,
-                       "url": f"{EXTERNAL_BASE}/files/{full}",
+                       "url": _build_file_url(full),
                        "size_bytes": len(content.encode()),
                        "icloud_sync": "已写入 iCloud，iPhone「文件」App 可见"},
                       ensure_ascii=False, indent=2)
@@ -511,7 +601,7 @@ def deliver_file(file_path: str, filename: str = "") -> str:
         shutil.copy2(src_path, dest)
     logger.info("deliver_file | %s -> %s", src_path, dest.name)
     return json.dumps({"status": "ok", "filename": dest.name,
-                       "url": f"{EXTERNAL_BASE}/files/{dest.name}",
+                       "url": _build_file_url(dest.name),
                        "size_bytes": dest.stat().st_size,
                        "format": dest.suffix.lstrip(".") or "unknown",
                        "icloud_sync": "已写入 iCloud（原格式不变）"},
@@ -528,14 +618,22 @@ def _build_http_app():
     from starlette.staticfiles import StaticFiles
 
     delivery = _ensure_delivery_dir()
-    token = os.environ.get("JUDGMENT_TOKEN", "abcd1234ef")
+    token = _HTTP_RUNTIME["token"]
     public = frozenset({"/health", "/healthz", "/", "/favicon.ico"})
 
     class AuthMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request, call_next):
             path = request.url.path
-            if path in public or path.startswith("/files/"):
+            if path in public:
                 return await call_next(request)
+            if path.startswith("/files/"):
+                # R1 安全项 4：下载需 Bearer 或有效签名，并记录下载审计
+                client = request.client.host if request.client else "-"
+                if _files_request_authorized(request, token):
+                    logger.info("files-download | %s | %s | ok", client, path)
+                    return await call_next(request)
+                logger.warning("files-download | %s | %s | denied", client, path)
+                return JSONResponse({"error": "unauthorized"}, status_code=401)
             auth = request.headers.get("authorization", "")
             if auth != f"Bearer {token}":
                 return JSONResponse({"error": "unauthorized"}, status_code=401)
@@ -586,8 +684,22 @@ def main():
     ap.add_argument("--transport", default="stdio", choices=["stdio", "http"])
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8766)
+    ap.add_argument(
+        "--auth-token", default="",
+        help="Bearer Token（http 模式必备；空=仅回环匿名，非回环监听时拒绝启动）",
+    )
+    ap.add_argument(
+        "--auth-token-from-file", default="",
+        help="从文件读取 Bearer Token（首行，文件权限应 0600）；--auth-token 优先",
+    )
     args = ap.parse_args()
     _setup_logging()
+
+    if args.transport == "http":
+        token = (args.auth_token or _read_token_file(args.auth_token_from_file)
+                 or os.environ.get("JUDGMENT_TOKEN", ""))
+        _guard_http_token(token, args.host, "judgment-search")
+        _HTTP_RUNTIME["token"] = token
 
     if args.transport == "http":
         import uvicorn

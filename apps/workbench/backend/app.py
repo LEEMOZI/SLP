@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -196,6 +196,25 @@ def create_app(
     app.state.summary_repository = summary_repository
     app.state.summary_handler = summary_handler
     app.state.capability_gateway = capability_gateway
+
+    # R1 安全项 6：前端页面由本服务直接提供（frontendDist=http://127.0.0.1:8780），
+    # Tauri 不会向远程 URL 加载的页面注入 CSP，安全头必须在这里下发。
+    _CSP = (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; font-src 'self' data:; "
+        "connect-src 'self' ipc: http://ipc.localhost; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    )
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        if response.headers.get("content-type", "").startswith("text/html"):
+            response.headers.setdefault("Content-Security-Policy", _CSP)
+        return response
 
     def raise_task_error(error):
         if isinstance(error, (TaskNotFoundError, TaskCaseNotFoundError)):
