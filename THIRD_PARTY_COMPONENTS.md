@@ -18,7 +18,8 @@
 | Uvicorn | 0.52.1 | BSD-3-Clause | ASGI 服务器 | — |
 | HTTPX | 0.28.1 | BSD-3-Clause | HTTP 客户端 | — |
 | python-multipart | 0.0.20 | Apache-2.0 | 上传表单解析 | — |
-| PyMuPDF (`fitz`) | 1.28.0 | **AGPL-3.0 或 Artifex 商业许可（双许可）** | PDF 解析/OCR 前处理 | ⚠️ **高风险**：AGPL 对分发与网络服务均触发源码提供义务；闭源分发须购买商业许可，或经法务确认"独立进程/独立服务"隔离不构成衍生作品 |
+| pypdfium2 | 5.15.2 | Apache-2.0（PDFium 内核 BSD-3） | PDF 文本提取 + 扫描页渲染（OCR 前处理） | **已替代 PyMuPDF**（R1 P0 决策 2026-11-25，方案 C） |
+| PyMuPDF (`fitz`) | 1.28.0 | **AGPL-3.0 或 Artifex 商业许可（双许可）** | **仅开发/测试**：tests 生成 PDF 样件 | ⚠️ **禁止进入任何分发包**（PyInstaller/DMG/requirements 生产段均不得含 fitz）；生产代码已改用 pypdfium2 |
 | python-docx | 1.2.0 | MIT | DOCX 读写 | 不支持原生 Track Changes 生成，PoC 需 lxml 直接补 OOXML |
 | zstandard | 0.25.0 | BSD-3-Clause | 全文压缩 | — |
 | ChromaDB | 1.5.9 | Apache-2.0 | 向量检索 | 依赖树另做 SBOM |
@@ -52,9 +53,10 @@
 
 ## 4. 合规发现（按严重度）
 
-1. **P0 — PyMuPDF 为 AGPL-3.0/商业双许可**：当前以 `pymupdf>=1.24` 直接分发。闭源商业分发或提供网络服务时，
-   AGPL 要求提供对应源码；可行路径只有（a）采购 Artifex 商业许可，（b）法务确认"独立进程/独立服务"隔离不构成衍生作品，
-   （c）替换为宽松许可解析栈（如 `pypdf` + `pdfplumber`，需重做 OCR 与版面能力评估）。**R1 结束前必须给出决策并记录**。
+1. **P0 — PyMuPDF AGPL：已决策并实施（2026-11-25，方案 C 替换）**：生产代码 PDF 引擎改为 `pypdfium2`（Apache-2.0/BSD），
+   `parser.py` 与 `ocr_service.py` 完成改写；A/B 验证文本提取与 fitz 逐字符一致、150dpi 渲染 + RapidOCR 全链路通过；
+   加密/损坏 PDF 错误映射保持原有语义。PyMuPDF 降级为**仅开发/测试依赖**（生成样件），严禁进入分发包；
+   `build.sh` 的 hidden-import 已改为 `pypdfium2`。遗留：真实律师扫描件大样本回归并入 R3 PoC-B 一并执行。
 2. **P1 — 缺少 SBOM**：发布物应附 `pip`/`npm`/`cargo` 依赖清单与许可证汇总，CI 自动生成并随 Release 上传。
 3. **P1 — 商业数据源条款未落档**：pkulaw/wk 的再分发与留存限制需形成书面检查项，进入发布检查表。
 4. **P2 — 本文件历史版本含虚构条目**（如不存在的 "Office Parser v1.0"、错误的 React 18.2/Chroma 0.4.15 版本号），已按实际清单重写。合规文件不得凭记忆填写。

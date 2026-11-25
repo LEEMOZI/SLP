@@ -112,7 +112,7 @@ build_python() {
     --hidden-import apps.capability_adapter.summarizer \
     --hidden-import apps.capability_adapter.review_generator \
     --hidden-import apps.capability_adapter.litigation_generator \
-    --hidden-import fitz \
+    --hidden-import pypdfium2 \
     --hidden-import docx \
     --collect-all apps.capability_adapter \
     "$WORKBENCH_DIR/scripts/slp_sidecar_entry.py" 2>&1 | tail -5

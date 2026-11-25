@@ -217,4 +217,7 @@
   - ② 令牌字面量全部移除：`mcp_registry.json` 改 `${ENV:*}` 占位符（`install_mcp.sh` 渲染注入，缺变量即报错）；三个 launchd plist 改 `--auth-token-from-file`；`check_build.py`/`sync.js`/cherry/cordis 模板同步去字面量。
   - 验证：静态检查（py_compile / JSON / plist / bash -n）全过；运行时冒烟 14/14（守卫拒绝 exit 2、签名往返、过期/错 token 拒绝、token 文件读取、回环开发模式）；workbench + adapter 既有测试 **115/115 通过**。
 - **剩余人工步骤**：见 `docs/security/token-rotation.md`——生成 `~/.slp/tokens/*.token`、launchd 重载、pkulaw/WK 账户侧轮换、重跑 `install_mcp.sh`、完成后删除 `.gitleaks.toml` 放行段。
-- 待办不变：v0.2.3 推送待凭证解锁（gh/PAT 未就绪）；PyMuPDF AGPL P0 决策待定；cargo check 随下次构建验证 lib.rs 改动。
+- 待办不变：v0.2.3 推送待凭证解锁（gh/PAT 未就绪）；cargo check 随下次构建验证 lib.rs 改动。
+- **PyMuPDF AGPL P0 已决策（2026-11-25，方案 C 替换）并实施**：`parser.py`/`ocr_service.py` 改用 `pypdfium2`（Apache-2.0/BSD）；
+  A/B 验证提取逐字符一致、150dpi 渲染 + RapidOCR 链路通过、加密/损坏错误语义保持；fitz 降级为仅开发/测试依赖，
+  严禁入分发包（详见 `THIRD_PARTY_COMPONENTS.md` §4）；真实扫描件大样本回归并入 R3 PoC-B。

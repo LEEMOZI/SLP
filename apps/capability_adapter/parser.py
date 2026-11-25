@@ -1,5 +1,6 @@
 import hashlib
 import importlib.util
+import io
 import os
 import re
 import zipfile
@@ -55,7 +56,7 @@ class ParseFailure(Exception):
 def _ocr_available() -> bool:
     try:
         return (
-            importlib.util.find_spec("fitz") is not None
+            importlib.util.find_spec("pypdfium2") is not None
             and importlib.util.find_spec("rapidocr_onnxruntime") is not None
         )
     except (ImportError, ValueError):
@@ -63,7 +64,7 @@ def _ocr_available() -> bool:
 
 
 def _get_text_layer(page: Any) -> str:
-    return (page.get_text("text") or "").strip()
+    return (page.get_textpage().get_text_range() or "").strip()
 
 
 def _ocr_image_bytes(image: bytes) -> str:
@@ -275,15 +276,16 @@ class MaterialParser:
         self, material_id: str, parse_version_id: str, path: Path
     ) -> Generator[Dict[str, Any], None, None]:
         try:
-            import fitz
+            import pypdfium2 as pdfium
 
-            document = fitz.open(str(path))
+            document = pdfium.PdfDocument(str(path))
         except Exception as error:
+            detail = str(error).lower()
+            if "password" in detail or "encrypt" in detail:
+                raise ParseFailure("encrypted_pdf", "不支持加密 PDF，请先解除密码保护") from error
             raise ParseFailure("invalid_pdf", "PDF 文件已损坏或格式无效") from error
         try:
-            if document.needs_pass:
-                raise ParseFailure("encrypted_pdf", "不支持加密 PDF，请先解除密码保护")
-            total_pages = document.page_count
+            total_pages = len(document)
             coverage = {
                 "total_pages": total_pages,
                 "processed_pages": 0,
@@ -307,13 +309,13 @@ class MaterialParser:
                 method = None
                 error = None
                 try:
-                    native_text = _get_text_layer(document.load_page(page_index))
+                    native_text = _get_text_layer(document[page_index])
                 except Exception:
                     status = "failed"
                     error = {"code": "page_extract_failed", "message": "PDF 页面文本提取失败"}
                     coverage["failed_pages"].append(page_number)
                 else:
-                    page = document.load_page(page_index)
+                    page = document[page_index]
                     if len(native_text) >= MIN_TEXT_CHARS_PER_PAGE:
                         text = native_text
                         method = "text_layer"
@@ -337,8 +339,12 @@ class MaterialParser:
                             else:
                                 ocr_attempts += 1
                                 try:
-                                    pixmap = page.get_pixmap(dpi=150)
-                                    text = (_ocr_image_bytes(pixmap.tobytes("png")) or "").strip()
+                                    # 150dpi：与 PyMuPDF 时代等效（scale = dpi/72）。
+                                    # 实测历史：200dpi 下特定扫描页会触发 rapidocr/opencv 原生段错误
+                                    bitmap = page.render(scale=150 / 72)
+                                    buf = io.BytesIO()
+                                    bitmap.to_pil().save(buf, format="PNG")
+                                    text = (_ocr_image_bytes(buf.getvalue()) or "").strip()
                                     method = "ocr"
                                     coverage["ocr_pages"] += 1
                                     if not text:

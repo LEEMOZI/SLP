@@ -109,8 +109,10 @@ pydantic-settings==2.14.2
 pydantic_core==2.46.4
 Pygments==2.20.0
 PyJWT==2.13.0
-pymupdf==1.28.0
 pypdf==6.14.2
+# pypdfium2 替代 PyMuPDF(AGPL)——R1 P0 决策 2026-11-25；PyMuPDF 仅保留为开发/测试依赖
+# （tests/ 生成样件用，不随生产包分发，见 THIRD_PARTY_COMPONENTS.md）
+pypdfium2==5.15.2
 pyperclip==1.11.0
 PyPika==0.51.1
 pyproject_hooks==1.2.0

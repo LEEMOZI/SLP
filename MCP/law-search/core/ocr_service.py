@@ -1,9 +1,12 @@
-"""OCR 服务：扫描版 PDF 与图片的文字提取（RapidOCR + PyMuPDF）。
+"""OCR 服务：扫描版 PDF 与图片的文字提取（RapidOCR + pypdfium2）。
 
 设计约束（与项目约定一致）：
 - 模型懒加载：首次 OCR 才加载 RapidOCR（不拖累 import/冷启动）
 - 文本层优先：PDF 先试原生文本层，只有不足时才逐页渲染 + OCR（扫描版检测）
 - 页数上限：OCR 逐页耗时 1~5s/页，默认单文件最多 OCR 50 页，防止长任务失控
+
+许可说明（R1 P0 决策 2026-11-25）：PDF 引擎由 PyMuPDF(AGPL) 替换为
+pypdfium2（Apache-2.0，PDFium 内核 BSD-3），闭源分发合规。
 
 对外接口：
     extract_text_smart(path, max_ocr_pages=50) -> (text, meta)
@@ -52,14 +55,16 @@ def _ocr_image_bytes(img_bytes: bytes) -> str:
 def _is_scanned_page(page) -> bool:
     """判断 PDF 页是否为扫描页（原生文本层缺失或极少）。"""
     try:
-        text = (page.get_text("text") or "").strip()
+        text = (page.get_textpage().get_text_range() or "").strip()
     except Exception:
         text = ""
     return len(text) < MIN_TEXT_CHARS_PER_PAGE
 
 
 def _extract_pdf(path: str, max_ocr_pages: int) -> Tuple[str, Dict[str, Any]]:
-    import fitz  # PyMuPDF
+    import io
+
+    import pypdfium2 as pdfium  # PDFium 内核（Apache-2.0/BSD），替代 PyMuPDF
 
     meta = {
         "text_layer_pages": 0,
@@ -68,11 +73,11 @@ def _extract_pdf(path: str, max_ocr_pages: int) -> Tuple[str, Dict[str, Any]]:
         "total_pages": 0,
     }
     parts = []
-    with fitz.open(path) as doc:
-        meta["total_pages"] = doc.page_count
+    with pdfium.PdfDocument(path) as doc:
+        meta["total_pages"] = len(doc)
         for page in doc:
             if not _is_scanned_page(page):
-                text = page.get_text("text").strip()
+                text = (page.get_textpage().get_text_range() or "").strip()
                 meta["text_layer_pages"] += 1
                 parts.append(text)
                 continue
@@ -82,8 +87,10 @@ def _extract_pdf(path: str, max_ocr_pages: int) -> Tuple[str, Dict[str, Any]]:
                 continue
             # 150dpi：200dpi 下特定扫描页内容会触发 rapidocr/opencv 原生段错误
             # （实测：22-企业上市审核标准实证解析.pdf 第4页 200dpi 必崩，150dpi 正常且识别字符数一致）
-            pix = page.get_pixmap(dpi=150)
-            text = _ocr_image_bytes(pix.tobytes("png"))
+            bitmap = page.render(scale=150 / 72)
+            buf = io.BytesIO()
+            bitmap.to_pil().save(buf, format="PNG")
+            text = _ocr_image_bytes(buf.getvalue())
             meta["ocr_pages"] += 1
             if text:
                 parts.append(text)

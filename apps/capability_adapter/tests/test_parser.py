@@ -147,9 +147,11 @@ def test_pdf_preserves_failed_page_and_continues(client, monkeypatch):
     original = parser_module._get_text_layer
 
     def fail_second_page(page):
-        if page.number == 1:
+        # 按文本内容识别第二页（不耦合具体 PDF 引擎的页对象 API）
+        text = original(page)
+        if "Second page" in text:
             raise RuntimeError("sensitive native failure")
-        return original(page)
+        return text
 
     monkeypatch.setattr(parser_module, "_get_text_layer", fail_second_page)
 
