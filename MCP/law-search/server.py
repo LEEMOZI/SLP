@@ -24,6 +24,7 @@ import signal
 import sys
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
@@ -31,6 +32,28 @@ from fastmcp import FastMCP, Context
 
 BASE_DIR = Path(__file__).resolve().parent
 LOG_PATH = BASE_DIR / "logs" / "server.log"
+
+
+def _vector_store_signal() -> dict:
+    """/health 公开路由的数据新鲜度信号（R1 安全项 10）。
+
+    只返回时间戳，不返回路径——/health 是无鉴权路由，
+    非回环监听时不得泄露目录结构。向量库文件 mtime 作为
+    "最近一次入库写入"的近似信号；读不到时返回空 dict（缺省即"无信号"）。
+    """
+    try:
+        from config.path_config import CHROMA_PATH
+
+        db_file = Path(CHROMA_PATH) / "chroma.sqlite3"
+        mtime = db_file.stat().st_mtime
+    except Exception:
+        return {}
+    stamp = (
+        datetime.fromtimestamp(mtime, timezone.utc)
+        .isoformat(timespec="seconds")
+        .replace("+00:00", "Z")
+    )
+    return {"vector_store_modified_at": stamp}
 
 
 def configure_logger() -> logging.Logger:
@@ -1607,9 +1630,15 @@ if __name__ == "__main__":
 
         # ---------- 公开健康检查路由（无鉴权，在外层）----------
         async def _health(_request):
-            return JSONResponse(
-                {"ok": True, "service": "law-search-mcp", "transport": args.transport}
-            )
+            payload = {
+                "ok": True,
+                "service": "law-search-mcp",
+                "transport": args.transport,
+            }
+            data_signal = _vector_store_signal()
+            if data_signal:
+                payload["data"] = data_signal
+            return JSONResponse(payload)
 
         async def _root(_request):
             msg = (

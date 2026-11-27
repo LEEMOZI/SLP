@@ -188,11 +188,11 @@ def _build_wrapped_app(asgi_app, token: str, lifespan):
             total = conn.execute("SELECT COUNT(*) AS n FROM sessions").fetchone()["n"]
         finally:
             conn.close()
+        # /health 是无鉴权公开路由：不返回 db_path，避免非回环监听时泄露目录结构（R1 安全项 10）
         return JSONResponse({
             "service": "session-storage",
             "transport": "streamable-http",
             "sessions": total,
-            "db_path": db.DB_PATH,
             "ok": True,
         })
 

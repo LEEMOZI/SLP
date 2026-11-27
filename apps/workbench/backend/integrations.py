@@ -4,6 +4,25 @@ from typing import Any, AsyncGenerator, Dict, Optional
 
 import httpx
 
+# R1 安全项 10：/api/capabilities 白名单脱敏——只放行前端所需键，
+# 上游新增的路径、环境变量、调试字段一律不出网。
+_CAPABILITY_TOP_KEYS = {"version", "parser", "sources", "summary", "review"}
+_CAPABILITY_PARSER_KEYS = {"formats", "version", "ocr_available", "limits"}
+
+
+def sanitize_capabilities(payload: Any) -> Dict[str, Any]:
+    if not isinstance(payload, dict):
+        return {}
+    clean: Dict[str, Any] = {
+        key: value for key, value in payload.items() if key in _CAPABILITY_TOP_KEYS
+    }
+    parser = clean.get("parser")
+    if isinstance(parser, dict):
+        clean["parser"] = {
+            key: value for key, value in parser.items() if key in _CAPABILITY_PARSER_KEYS
+        }
+    return clean
+
 
 class CapabilityError(Exception):
     pass

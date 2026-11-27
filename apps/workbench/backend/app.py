@@ -1,9 +1,11 @@
 import os
 import asyncio
 import json
+import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
@@ -35,7 +37,7 @@ from .delivery import (
     summarize_facts,
 )
 from .health import HealthChecker, ReadinessReport
-from .integrations import CapabilityError, CapabilityGateway
+from .integrations import CapabilityError, CapabilityGateway, sanitize_capabilities
 from .materials import (
     DuplicateMaterialError,
     MaterialDetail,
@@ -115,6 +117,65 @@ from .tasks import (
 )
 
 
+# R1 安全项 10：与三个 MCP 服务同一份弱令牌名单（含历史泄露值与占位值）。
+_WEAK_INTERNAL_TOKENS = {
+    "abcd1234ef",
+    "local-internal-token",
+    "changeme",
+    "secret",
+    "test",
+    "token",
+}
+
+
+class StartupCheckError(RuntimeError):
+    """启动自检失败（R1 安全项 10）：危险配置组合拒绝启动。"""
+
+
+def _is_loopback_host(host: str) -> bool:
+    return host in {"127.0.0.1", "::1", "localhost"}
+
+
+def startup_selfcheck(
+    data_dir: Path,
+    db_path: Path,
+    adapter_url: Optional[str] = None,
+    adapter_token: Optional[str] = None,
+) -> None:
+    """启动自检（R1 安全项 10）：校验数据目录可写、数据库可打开，
+    并拒绝"能力适配器非回环监听 + 空/弱 token"的危险组合。
+    失败抛 StartupCheckError，由 lifespan 传播令 uvicorn 非零退出。"""
+    data_dir = Path(data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    probe = data_dir / ".startup-probe"
+    probe.write_text("ok", encoding="utf-8")
+    probe.unlink()
+
+    connection = sqlite3.connect(str(db_path), timeout=2.0)
+    try:
+        connection.execute("SELECT 1").fetchone()
+    finally:
+        connection.close()
+
+    if adapter_url is None:
+        adapter_url = os.getenv("SLP_CAPABILITY_ADAPTER_URL", "http://127.0.0.1:8790")
+    if adapter_token is None:
+        adapter_token = os.getenv("SLP_CAPABILITY_ADAPTER_TOKEN", "")
+    host = urlparse(adapter_url).hostname or ""
+    if not _is_loopback_host(host):
+        token = adapter_token.strip()
+        weak = (
+            not token
+            or token.lower() in _WEAK_INTERNAL_TOKENS
+            or len(token) < 16
+        )
+        if weak:
+            raise StartupCheckError(
+                "能力适配器监听非回环地址且未配置强内部 token"
+                "（SLP_CAPABILITY_ADAPTER_TOKEN），拒绝启动（R1 安全项 10）"
+            )
+
+
 def create_app(
     repository=None,
     health_checker=None,
@@ -131,7 +192,7 @@ def create_app(
         )
     data_dir = Path(data_dir)
     repository = repository or CaseRepository(data_dir / "workbench.db")
-    health_checker = health_checker or HealthChecker.from_env()
+    health_checker = health_checker or HealthChecker.from_env(db_path=repository.db_path)
     capability_gateway = capability_gateway or CapabilityGateway()
     material_repository = MaterialRepository(repository)
     material_storage = MaterialStorage(data_dir)
@@ -178,6 +239,8 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_):
+        # R1 安全项 10：危险配置组合在启动期即拒绝，不带病服务。
+        startup_selfcheck(data_dir=data_dir, db_path=repository.db_path)
         repository.initialize()
         task_service.repository.initialize()
         task_service.recover_interrupted()
@@ -317,9 +380,11 @@ def create_app(
     @app.get("/api/capabilities")
     async def capabilities():
         try:
-            return await capability_gateway.capabilities()
+            payload = await capability_gateway.capabilities()
         except CapabilityError as error:
             raise HTTPException(status_code=503, detail=str(error)) from error
+        # R1 安全项 10：白名单脱敏——上游多出的键（路径、环境、调试字段）不出网。
+        return sanitize_capabilities(payload)
 
     @app.post(
         "/api/cases/{case_id}/materials",

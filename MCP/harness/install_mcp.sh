@@ -50,6 +50,32 @@ echo "[0/4] 预校验..."
 [[ -d "$PROFILES_DIR" ]]      || { echo "❌ profiles 目录不存在: $PROFILES_DIR" >&2; exit 1; }
 [[ -d "$SKILLS_DIR" ]]        || { echo "❌ skills 目录不存在: $SKILLS_DIR" >&2; exit 1; }
 
+# R1 安全项 9（2026-11-27）：权限校验——registry 不得声明 W/D 级工具。
+# 正式写入一律走 SLP API（负面清单第 3 条）；破坏性重建（ingest_rebuild）只走命令行/launchd。
+# 声明了禁用工具的 registry 拒绝安装，防止未来条目把写权限悄悄加回来。
+echo "   权限校验（R1 安全项 9）..."
+python3 - "$REGISTRY" <<'PY'
+import json, sys
+FORBIDDEN_TOOLS = {
+    "write_file", "edit_file", "create_directory", "move_file",
+    "delete_file", "remove_file", "ingest_rebuild",
+}
+with open(sys.argv[1], encoding="utf-8") as fh:
+    data = json.load(fh)
+offenders = []
+for name, srv in (data.get("mcpServers") or {}).items():
+    tools = (srv.get("capabilities") or {}).get("tools") or []
+    hit = sorted(FORBIDDEN_TOOLS & set(tools))
+    if hit:
+        offenders.append(f"  - {name}: {', '.join(hit)}")
+if offenders:
+    sys.exit(
+        "❌ registry 声明了禁用工具（R1 安全项 9：写文件走 SLP API，破坏性重建走 CLI）：\n"
+        + "\n".join(offenders)
+    )
+print("   ✓ registry 工具声明无写/破坏性工具")
+PY
+
 if command -v dsh >/dev/null 2>&1; then
   echo "   dsh 已安装：$(command -v dsh) ($(dsh --version 2>/dev/null || echo 'version check n/a'))"
 else

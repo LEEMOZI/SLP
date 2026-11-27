@@ -1,16 +1,16 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "_comment": "DeepSeek Harness MCP Server 注册表。双工作台架构：原本地 law-search（stdio）已移除，统一改用 law-search-cloud（streamable-http 远程）作为法律检索入口。",
-  "version": "1.2.0",
-  "_last_updated": "2026-10-11: 新增 law-search(stdio) 与 session-storage 条目；修复 0-AI 僵尸路径",
+  "_comment": "DeepSeek Harness MCP Server 注册表。双工作台架构：本机 DSH 走 law-search（stdio，无网络跳数）；远程客户端统一走 law-search-cloud（streamable-http）。R1 安全项 9（2026-11-27）：filesystem 收紧为只读暂存区、写/破坏性工具移出声明，install_mcp.sh 渲染时强制校验。",
+  "version": "1.3.0",
+  "_last_updated": "2026-11-27: R1 安全项 9 — filesystem 只读暂存区（.dsh-uploads）+ 写工具移除；ingest_rebuild 移出 law-search/cloud 声明；judgment-search 状态对齐实际建库（6862 万份已建成）",
   "mcpServers": {
     "filesystem": {
-      "_status": "已接入 ✅ — MCP 官方 @modelcontextprotocol/server-filesystem（npx 拉起）。暴露两个目录：1-Work（工作台文档区，含合同上传）（合同审查测试上传区）。review_contract 工具的路径白名单与此一致。",
+      "_status": "已接入 ✅ — MCP 官方 @modelcontextprotocol/server-filesystem（npx 拉起）。R1 安全项 9（2026-11-27）收紧为只读专用暂存区：仅暴露 DSH 上传暂存 .dsh-uploads（与 law-search review_contract 白名单一致）；写工具（write_file/edit_file/create_directory/move_file）已从声明移除，正式写入一律走 SLP API（负面清单第 3 条）。install_mcp.sh 渲染时校验，声明禁用工具将拒绝安装。",
       "command": "npx",
       "args": [
         "--yes",
         "@modelcontextprotocol/server-filesystem",
-        "/Users/simon/Documents/1-Work"
+        "/Users/simon/Documents/1-SLP/DSH WorkSpace/.dsh-uploads"
       ],
       "env": {
         "NODE_OPTIONS": "--max-old-space-size=512"
@@ -20,12 +20,8 @@
         "tools": [
           "read_file",
           "read_multiple_files",
-          "write_file",
-          "edit_file",
-          "create_directory",
           "list_directory",
           "directory_tree",
-          "move_file",
           "search_files",
           "get_file_info",
           "list_allowed_directories"
@@ -38,7 +34,7 @@
       }
     },
     "law-search": {
-      "_status": "已接入 ✅ — FastMCP stdio 本地模式（MAC Studio 专用，无网络跳数，2026-10-11 修复 0-AI 僵尸路径）。远程客户端请用 law-search-cloud。工具与 law-search-cloud 完全一致（10 个）。",
+      "_status": "已接入 ✅ — FastMCP stdio 本地模式（MAC Studio 专用，无网络跳数，2026-10-11 修复 0-AI 僵尸路径）。远程客户端请用 law-search-cloud。工具与 law-search-cloud 完全一致（11 个）。R1 安全项 9（2026-11-27）：ingest_rebuild（D 级破坏性重建）移出 MCP 暴露清单，仅经命令行/launchd（com.law-agent.ingest）执行。",
       "command": "/Users/simon/Documents/1-SLP/venv/bin/python",
       "args": [
         "/Users/simon/Documents/1-SLP/MCP/law-search/server.py"
@@ -56,7 +52,6 @@
           "search_case",
           "search_reference",
           "chroma_status",
-          "ingest_rebuild",
           "write_litigation",
           "review_contract",
           "evaluate_evidence",
@@ -72,7 +67,7 @@
       }
     },
     "law-search-cloud": {
-      "_status": "Streamable HTTP + Bearer Token 鉴权已实现 ✅ — 启动方式：bash run_cloud.sh --transport http --host 0.0.0.0（默认 http + 自动生成 token）。支持参数：--transport sse/http、--host、--port、--auth-token（固定或 auto）、--auth-token-file。客户端请求须携带 Authorization: Bearer <token>。工具能力与 law-search（stdio）完全一致。远程客户端（DSH/Cherry Studio/WorkBuddy/Bionic）通过 http://<StudioIP>:8765/mcp 连接。",
+      "_status": "Streamable HTTP + Bearer Token 鉴权已实现 ✅ — 启动方式：bash run_cloud.sh --transport http --host 0.0.0.0（默认 http + 自动生成 token）。支持参数：--transport sse/http、--host、--port、--auth-token（固定或 auto）、--auth-token-file。客户端请求须携带 Authorization: Bearer <token>。工具能力与 law-search（stdio）完全一致（11 个）。R1 安全项 9（2026-11-27）：ingest_rebuild（D 级）移出 MCP 暴露清单，仅经命令行/launchd 执行。远程客户端（DSH/Cherry Studio/WorkBuddy/Bionic）通过 http://<StudioIP>:8765/mcp 连接。",
       "transport": "streamable-http",
       "url": "http://100.66.217.64:8765/mcp",
       "headers": {
@@ -84,7 +79,6 @@
           "search_case",
           "search_reference",
           "chroma_status",
-          "ingest_rebuild",
           "write_litigation",
           "review_contract",
           "evaluate_evidence",
@@ -101,7 +95,7 @@
       }
     },
     "judgment-search": {
-      "_status": "建设中 🚧 — 8800 万份裁判文书（1985-2024），SQLite FTS5 contentless + zstd 压缩全文，按年分库（B' 架构）。5 工具：search_judgment（全文+结构化过滤）/ get_judgment（单份全文）/ export_judgment / export_result / deliver_file（交付链路同 law-search）。HTTP :8766/mcp Bearer 鉴权（${ENV:SLP_MCP_TOKEN}），/files/ 下载需签名或 Bearer（R1）。2026-10-12 修复 docs 双插膨胀 bug 与 unicode61 中文子串漏召回（CJK 逐字索引+短语查询），未建完年份自动跳过。2018 真实规模验证中，通过后启动 37 年全量建库（约 2-4 小时）。",
+      "_status": "已建成 ✅ — 68,627,941 份裁判文书（1985–2021，37 年连续），SQLite FTS5 contentless + zstd 压缩全文，按年分库（B' 架构）。5 工具：search_judgment（全文+结构化过滤）/ get_judgment（单份全文）/ export_judgment / export_result / deliver_file（交付链路同 law-search）。HTTP :8766/mcp Bearer 鉴权（${ENV:SLP_MCP_TOKEN}），/files/ 下载需签名或 Bearer（R1 已收紧）。2026-10-12 修复 docs 双插膨胀 bug 与 unicode61 中文子串漏召回（CJK 逐字索引+短语查询）；高频词排序调优后盗窃罪 0.3s / 民间借贷 利息 0.7s。",
       "transport": "streamable-http",
       "url": "http://100.66.217.64:8766/mcp",
       "headers": {

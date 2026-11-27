@@ -228,6 +228,19 @@
   `scripts/poc_c/docx_editor_engine.py`（契约同 `mock_engine.py`）→ 12/12 案例 PASS、183/183 检查通过。
   受保护/unmatched/ambiguous 均正确报错拒绝。逐例结果与已知限制见 `docs/poc/poc-c/result-docx-editor.md`；
   `THIRD_PARTY_COMPONENTS.md` §3 已登记（0.9.0，运行时依赖仅 defusedxml 0.7.1/PSFL）。
+- **R1 项 8-10 完成（2026-11-27）**：
+  - ⑧ `PROJECT_STATUS.md` 脚本化：`scripts/generate_status.py` 从仓库事实生成（版本/服务拓扑/launchd 清单/
+    安全基线自动核对/可选 --live 健康实测）；`--check` 供 CI 一致性校验；旧叙述版归档至
+    `docs/reports/PROJECT_STATUS_2026-10-12_archived.md`。
+  - ⑨ MCP 权限收紧代码落地：registry 移除 filesystem 写工具（收紧为只读暂存区
+    `DSH WorkSpace/.dsh-uploads`，与 review_contract 白名单一致）与 `ingest_rebuild`（D 级只走 CLI/launchd）；
+    `install_mcp.sh` 渲染前校验，声明禁用工具即拒绝安装；`MCP_PERMISSIONS.md` 台账同步。
+  - ⑩ 配置自检 + 健康四状态：workbench 后端启动自检（数据目录可写/数据库可打开/适配器
+    "非回环 + 空/弱 token"拒绝启动）；`/api/capabilities` 白名单脱敏；`/api/readiness` 新增
+    database / model / data_freshness 三维度（四状态 = services 可达 + 三维度）；law-search /health
+    增加向量库更新时间信号（不含路径），session-storage /health 去除 db_path 泄露。
+  - 验证：pytest workbench 87/87 + adapter 37/37；registry JSON/bash 语法/权限校验通过；
+    law-search 新鲜度信号实测（真实库 2026-11-21T18:03Z，无数据优雅降级）。
+  - 注意：law-search /health 与 session-storage /health 的新字段需**服务重启后**生效（launchd kickstart）。
 - **待办**：PoC-C 人工双端验证（Word/WPS，需用户参与，均值 ≥4.0 后正式采纳）；
-  R1 项 8-10（PROJECT_STATUS 脚本化、MCP 权限收紧代码落地、配置自检+健康四状态）；
   v0.2.3 推送仍待凭证解锁。

@@ -1,9 +1,10 @@
 # MCP 权限清单
 
-> 依据 `MCP/harness/mcp_registry.json` 实际注册内容整理（12 个服务，2026-11-19 核对）。
+> 依据 `MCP/harness/mcp_registry.json` 实际注册内容整理（12 个服务，2026-11-19 核对；2026-11-27 收紧落地）。
 > 本文件是 R1 的**台账**：标注每个工具的读写/外网属性与确认要求。
-> **当前状态：标注完成，代码级限制尚未实现。** Filesystem 仍暴露写工具（R1 待收紧），
-> `law-search` / `law-search-cloud` 的 `ingest_rebuild` 仍可执行破坏性重建。
+> **当前状态：代码级限制已实现（2026-11-27，R1 安全项 9）**——registry 已移除全部写/破坏性工具声明，
+> `install_mcp.sh` 渲染时强制校验（声明禁用工具即拒绝安装）；Filesystem 收紧为只读暂存区（`.dsh-uploads`），
+> `ingest_rebuild` 移出 MCP 暴露清单（仅命令行/launchd）；`/files/` 鉴权与令牌环境注入已于 2026-11-25 上线。
 
 ## 1. 权限分类
 
@@ -18,19 +19,18 @@
 ## 2. 服务与工具
 
 ### filesystem（stdio，npx）
-暴露目录：`/Users/simon/Documents/1-Work`（与 review_contract 白名单一致）
+暴露目录：`/Users/simon/Documents/1-SLP/DSH WorkSpace/.dsh-uploads`
+（**R1 已收紧 2026-11-27**：只读专用暂存区，与 law-search review_contract 白名单一致；
+原暴露的 `/Users/simon/Documents/1-Work` 整个工作区已收回）
 
 | 工具 | 级别 | 说明 |
 |---|---|---|
-| read_file / read_multiple_files | R | 读工作区文件 |
+| read_file / read_multiple_files | R | 读暂存区文件 |
 | list_directory / directory_tree / search_files / get_file_info / list_allowed_directories | R | 目录与元数据 |
-| write_file / edit_file | W | **直接写文件，绕过 SLP API 与审计**；R1 应收紧为只读 |
-| create_directory / move_file | W | 结构变更；R1 应收紧 |
-
-**收紧目标**：本服务仅作"只读暂存区"；正式写入一律走 SLP API（见负面清单第 3 条）。
+| ~~write_file / edit_file / create_directory / move_file~~ | — | **已从声明移除**；正式写入一律走 SLP API（负面清单第 3 条）；install_mcp.sh 校验，重新声明将拒绝安装 |
 
 ### law-search（stdio，本机）
-12 个工具：
+11 个工具（**R1 已收紧 2026-11-27**：`ingest_rebuild` 移出 MCP 暴露清单）：
 
 | 工具 | 级别 | 说明 |
 |---|---|---|
@@ -38,12 +38,12 @@
 | search_external | N | 外部检索，结果可能回写本地库 |
 | read_document | R | 解析本地文档 |
 | chroma_status | R | 库状态 |
-| ingest_rebuild | D | **重建向量库**，可覆盖现有库；禁止模型自动调用 |
+| ~~ingest_rebuild~~ | D | **已移出 MCP 声明**（2026-11-27）：破坏性重建只经命令行/launchd（`com.law-agent.ingest`）人工执行，模型不可调用 |
 | write_litigation / review_contract / evaluate_evidence | W | 生成文书/审查意见/证据评估，写入交付物 |
 | export_result / deliver_file | W | 生成并交付文件到 `~/SLP交付输出/`，返回 `/files/` URL |
 
 ### law-search-cloud（streamable-http，:8765）
-工具集与 law-search 相同（12 个），权限级别相同。
+工具集与 law-search 相同（11 个，同样已移除 `ingest_rebuild`），权限级别相同。
 额外要求（**R1 已实施 2026-11-25**）：Bearer 鉴权必配——非回环监听 + 空/弱 token 直接拒绝启动（token 经 `--auth-token-from-file` 或环境注入，默认 `abcd1234ef` 已从代码移除）；`/files/` 下载需 Bearer 或**短期签名 URL**（HMAC-SHA256，默认 7 天有效，`LAW_FILES_LINK_TTL_S` 可调），并记录下载审计日志。
 
 ### judgment-search（streamable-http，:8766）
@@ -102,6 +102,9 @@
 ## 4. 复核节奏
 
 - **每季度**：对照 `mcp_registry.json` 重新生成本表；新增服务必须补权限标注后才能接入。
-- **每次发布**：确认无工具从 R 变为 W/D 而未评审；确认 `ingest_rebuild` 不在默认暴露清单。
-- **R1 完成标志**：Filesystem 写工具全部移除或改只读挂载；`/files/` 鉴权上线；令牌改为环境变量注入；
-  本文件顶部"代码级限制尚未实现"改为"已实现，见 CI 校验"。
+- **每次发布**：确认无工具从 R 变为 W/D 而未评审；`install_mcp.sh` 权限校验已把
+  `write_file/edit_file/create_directory/move_file/delete_file/remove_file/ingest_rebuild`
+  列为注册表禁用项（声明即拒绝安装）。
+- **R1 完成标志：已达成（2026-11-27）**——Filesystem 写工具移除并收紧为只读暂存区；
+  `/files/` 鉴权上线（2026-11-25）；令牌改为环境变量/密钥文件注入（2026-11-25）；
+  install_mcp.sh 渲染时校验工具声明。剩余：session-storage 导出脱敏随 R2 可观测性落地。

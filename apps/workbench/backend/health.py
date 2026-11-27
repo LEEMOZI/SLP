@@ -1,9 +1,11 @@
 import asyncio
 import os
+import sqlite3
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import List, Optional
+from pathlib import Path
+from typing import Dict, List, Optional
 
 import httpx
 from pydantic import BaseModel
@@ -25,6 +27,19 @@ class ServiceHealth(BaseModel):
     checked_at: str
 
 
+class DimensionHealth(BaseModel):
+    """健康四状态维度（R1 安全项 10）：database / model / data_freshness。
+
+    services 数组承载"服务可达"维度；本模型承载其余三个维度。
+    """
+
+    name: str
+    label: str
+    status: str
+    detail: str
+    checked_at: str
+
+
 class ReadinessReport(BaseModel):
     status: str
     can_manage_cases: bool
@@ -32,10 +47,21 @@ class ReadinessReport(BaseModel):
     total_count: int
     checked_at: str
     services: List[ServiceHealth]
+    dimensions: List[DimensionHealth] = []
 
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _parse_iso(value: str) -> Optional[datetime]:
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
 
 
 class HealthChecker:
@@ -44,13 +70,18 @@ class HealthChecker:
         targets: Optional[List[ServiceTarget]] = None,
         timeout: float = 3.0,
         transport: Optional[httpx.BaseTransport] = None,
+        db_path: Optional[Path] = None,
+        freshness_days: int = 30,
     ):
         self.targets = targets or []
         self.timeout = timeout
         self.transport = transport
+        self.db_path = Path(db_path) if db_path else None
+        self.freshness_days = freshness_days
+        self._payloads: Dict[str, dict] = {}
 
     @classmethod
-    def from_env(cls) -> "HealthChecker":
+    def from_env(cls, db_path: Optional[Path] = None) -> "HealthChecker":
         targets = [
             ServiceTarget(
                 "law-search",
@@ -74,14 +105,26 @@ class HealthChecker:
             ),
         ]
         timeout = float(os.getenv("SLP_WORKBENCH_HEALTH_TIMEOUT", "3"))
-        return cls(targets=targets, timeout=timeout)
+        freshness_days = int(os.getenv("SLP_DATA_FRESHNESS_DAYS", "30"))
+        return cls(
+            targets=targets,
+            timeout=timeout,
+            db_path=db_path,
+            freshness_days=freshness_days,
+        )
 
     async def check(self) -> ReadinessReport:
+        self._payloads = {}
         async with httpx.AsyncClient(timeout=self.timeout, transport=self.transport) as client:
             services = await asyncio.gather(
                 *(self.check_service(client, target) for target in self.targets)
             )
         available_count = sum(service.status == "healthy" for service in services)
+        dimensions = [
+            self.database_dimension(),
+            self.model_dimension(services),
+            self.data_freshness_dimension(),
+        ]
         return ReadinessReport(
             status="ready" if available_count == len(services) else "degraded",
             can_manage_cases=True,
@@ -89,6 +132,7 @@ class HealthChecker:
             total_count=len(services),
             checked_at=utc_now(),
             services=services,
+            dimensions=dimensions,
         )
 
     async def check_service(self, client: httpx.AsyncClient, target: ServiceTarget) -> ServiceHealth:
@@ -98,6 +142,12 @@ class HealthChecker:
             latency_ms = round((time.monotonic() - started) * 1000)
             if response.status_code != 200:
                 return self.result(target, "unavailable", latency_ms, f"HTTP {response.status_code}")
+            try:
+                payload = response.json()
+                if isinstance(payload, dict):
+                    self._payloads[target.name] = payload
+            except ValueError:
+                pass
             detail = "服务正常"
             if target.name == "lm-studio":
                 detail = self.model_detail(response)
@@ -105,6 +155,96 @@ class HealthChecker:
         except httpx.RequestError as error:
             latency_ms = round((time.monotonic() - started) * 1000)
             return self.result(target, "unavailable", latency_ms, f"连接失败：{error}")
+
+    # ------------------------------------------------------------------
+    # 健康四状态维度（R1 安全项 10）
+    # ------------------------------------------------------------------
+
+    def database_dimension(self) -> DimensionHealth:
+        now = utc_now()
+        if self.db_path is None:
+            return DimensionHealth(
+                name="database", label="数据库", status="unknown",
+                detail="未配置数据库路径", checked_at=now,
+            )
+        started = time.monotonic()
+        try:
+            connection = sqlite3.connect(
+                f"file:{self.db_path}?mode=ro", uri=True, timeout=2.0
+            )
+            try:
+                connection.execute("SELECT 1").fetchone()
+            finally:
+                connection.close()
+        except sqlite3.Error as error:
+            return DimensionHealth(
+                name="database", label="数据库", status="unavailable",
+                detail=f"数据库不可用：{error}", checked_at=now,
+            )
+        latency_ms = round((time.monotonic() - started) * 1000)
+        return DimensionHealth(
+            name="database", label="数据库", status="ok",
+            detail=f"SQLite 可读（{latency_ms}ms）", checked_at=now,
+        )
+
+    def model_dimension(self, services: List[ServiceHealth]) -> DimensionHealth:
+        now = utc_now()
+        entry = next((s for s in services if s.name == "lm-studio"), None)
+        if entry is None:
+            return DimensionHealth(
+                name="model", label="模型", status="unknown",
+                detail="未配置本地模型检查目标", checked_at=now,
+            )
+        if entry.status == "healthy":
+            return DimensionHealth(
+                name="model", label="模型", status="ok",
+                detail=entry.detail, checked_at=now,
+            )
+        return DimensionHealth(
+            name="model", label="模型", status="unavailable",
+            detail=entry.detail, checked_at=now,
+        )
+
+    def data_freshness_dimension(self) -> DimensionHealth:
+        now_dt = datetime.now(timezone.utc)
+        now = utc_now()
+        notes: List[str] = []
+        known = 0
+        stale = 0
+
+        law_data = (self._payloads.get("law-search") or {}).get("data") or {}
+        modified_at = _parse_iso(law_data.get("vector_store_modified_at") or "")
+        if modified_at is not None:
+            known += 1
+            age_days = (now_dt - modified_at).days
+            if age_days <= self.freshness_days:
+                notes.append(f"向量库最近更新 {age_days} 天前")
+            else:
+                stale += 1
+                notes.append(f"向量库 {age_days} 天未更新（阈值 {self.freshness_days} 天）")
+        else:
+            notes.append("向量库无更新时间信号")
+
+        judgment = self._payloads.get("judgment-search") or {}
+        docs_total = judgment.get("docs_total")
+        years = judgment.get("years")
+        if isinstance(docs_total, int) and docs_total > 0:
+            known += 1
+            years_text = f"{years} 年" if years else "多年度"
+            notes.append(f"裁判文书 {years_text} / {docs_total:,} 份")
+        else:
+            notes.append("裁判文书库无统计")
+
+        if known == 0:
+            status = "unknown"
+        elif stale:
+            status = "degraded"
+        else:
+            status = "ok"
+        return DimensionHealth(
+            name="data_freshness", label="检索数据新鲜度", status=status,
+            detail="；".join(notes), checked_at=now,
+        )
 
     @staticmethod
     def model_detail(response: httpx.Response) -> str:
