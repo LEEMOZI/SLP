@@ -65,3 +65,6 @@ MCP/law-search/mcp-entry-law-search-cloud.DISABLED.json
 apps/workbench/frontend/src-tauri/target/
 apps/workbench/frontend/src-tauri/gen/
 apps/workbench/frontend/src-tauri/resources/
+
+# PoC 引擎输出（可由适配器重跑生成，不入库）
+docs/poc/poc-c/outputs-*/

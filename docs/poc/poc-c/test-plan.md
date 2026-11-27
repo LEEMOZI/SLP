@@ -19,7 +19,7 @@ OOXML 原生修订（`w:ins` / `w:del`）+ 批注，且**绝不误改原文**。
 
 | 序 | 候选 | 许可证（先核实再跑） | 说明 |
 |---|---|---|---|
-| 1 | docx-editor | MIT（待核实） | 首选；若达标即停 |
+| 1 | docx-editor | MIT（已核实 2026-11-27，GitHub License API） | 首选；自动验证已通过（§3.3），待人工验证 |
 | 2 | docx-trackdiff | 待核实 | 仅首选不达标时评估 |
 | 3 | docx-revisions | 待核实 | 同上；仍不达标则回报风险，不得静默降级 |
 | 0 | 自研 OOXML 适配层（python-docx + lxml 直写 `w:ins/w:del`） | 无外部依赖 | 参照实现已在 `scripts/poc_c/mock_engine.py` 验证可行，作为兜底基线 |
@@ -66,6 +66,7 @@ OOXML 原生修订（`w:ins` / `w:del`）+ 批注，且**绝不误改原文**。
 |---|---|
 | 参照实现 `mock_engine.py`（自研 OOXML 适配层基线） | **183/183 检查通过，12/12 案例 PASS** |
 | 阴性对照 `naive_engine.py`（直改文本、无修订） | **12/12 案例 FAIL**（缺失修订/静默改写/受保护文档被改/粗体丢失/批注丢失均被抓住） |
+| 候选 1 `docx-editor 0.9.0`（适配器 `scripts/poc_c/docx_editor_engine.py`，2026-11-27） | **183/183 检查通过，12/12 案例 PASS**（详见 `result-docx-editor.md`；人工验证待做） |
 
 结论：校验器对"正确实现"与"静默改写"具备区分力，可作引擎选型的自动裁判。
 

@@ -40,7 +40,7 @@
 
 | 组件 | 版本/commit | 许可证 | 用途 | 引入前提 |
 |---|---|---|---|---|
-| docx-editor | 待定（PoC-C 首选） | MIT（调研报告声明，**待核实**） | DOCX 原生修订痕迹 | 通过 PoC-C 全部硬门槛：原件哈希不变、误改 0、无法定位即报错、Word/LibreOffice 双端可读 |
+| docx-editor | 0.9.0（PyPI；github.com/pablospe/docx-editor） | MIT（**已核实** 2026-11-27，GitHub License API spdx_id=MIT）；运行时依赖仅 defusedxml 0.7.1（PSFL） | DOCX 原生修订痕迹（PoC-C 首选） | 自动门槛已过：183/183 检查、12/12 案例 PASS（2026-11-27，`docs/poc/poc-c/result-docx-editor.md`）；待 Word/WPS 人工验证均值 ≥4.0 后采纳 |
 | docx-trackdiff | 待定（备选） | 待核实 | Track Changes 差异引擎 | PoC-C 对照；首选不达标才评估；最终只接一个 |
 | docx-revisions | 待定（备选） | 待核实 | 同上 | 同上 |
 | china-law-mcp | 待定 | MIT（调研报告声明，**待核实**） | 引用核验第二校验器 | PoC-A ≥200 样本、precision ≥99%、关键有效性错误 0 |

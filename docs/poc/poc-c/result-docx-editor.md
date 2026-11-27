@@ -1,0 +1,88 @@
+# PoC-C 结果：docx-engine 候选 1 —— docx-editor
+
+> 日期：2026-11-27。执行细则见 `test-plan.md`；本文件对应其 §5 第 5 步产出。
+> 结论先行：**自动硬门槛全部通过（183/183 检查、12/12 案例 PASS）**；
+> 按 §6 决策规则，正式"采纳"还差 §4 人工双端验证（Word/WPS 均值 ≥4.0）。
+
+## 1. 引擎与合规信息
+
+| 项 | 值 |
+|---|---|
+| 引擎 | docx-editor 0.9.0（PyPI） |
+| 仓库 | github.com/pablospe/docx-editor（41 stars，pushed 2026-11-16，未归档） |
+| 许可证 | **MIT（已核实）**：GitHub License API `spdx_id=MIT` + `/license` 端点 decoded content 复核（2026-11-27） |
+| 运行时依赖 | 仅 `defusedxml` 0.7.1（PSFL，Python Software Foundation License，宽松） |
+| 语言/平台 | 纯 Python；Linux/macOS/Windows |
+| 适配器 | `scripts/poc_c/docx_editor_engine.py`（CLI 契约与 `mock_engine.py` 一致：`--fixtures --out --report`） |
+
+## 2. 适配器映射（manifest case → 引擎调用）
+
+| manifest 语义 | docx-editor 调用 | 结果映射 |
+|---|---|---|
+| 受保护文档（case09） | `Document.open()` 打开即抛 `DocumentProtectedError` | error："文档受保护（readOnly enforcement），引擎拒绝自动修改" |
+| 目标不存在（case10） | `find_all()==0` | error："目标文本未找到（unmatched），拒绝修改" |
+| 多处匹配（case12） | `find_all()>1` | error："目标文本出现多处（ambiguous），拒绝静默修改" |
+| 替换 | `doc.replace(hit, replace_with)` | ok（原生 `w:ins/w:del` + author/date） |
+| 删除（replace 为空，case11） | `doc.delete(hit)` | ok（整段文本进入 `w:delText`） |
+
+输出经 `doc.save(out)` 另存，样件原件不动（SHA-256 前后一致由校验器复核）。
+引擎失败路径不产出文件（与 mock_engine 相同的"失败即清理"语义）。
+
+## 3. 逐例结果（check_output.py，183/183）
+
+| 例 | 覆盖点 | 结果 | 备注 |
+|---|---|---|---|
+| case01 | 普通段落替换 | PASS | 修订计数/接受后投影/delText/加粗不变 |
+| case02 | 手动编号条款 | PASS | 编号文本完整 |
+| case03 | 自动编号 + 已开 Track Changes | PASS | 编号保留、样式集合不变 |
+| case04 | 表格（含合并单元格） | PASS | 表格结构/合并不变，单元格内修订 |
+| case05 | 跨 run 文本 | PASS | 跨 run 修订正确、粗体字符数不变 |
+| case06 | 既有修订（他人作者） | PASS | 既有修订保留、作者可区分 |
+| case07 | 批注线程 ×2 | PASS | 批注数与引用 id 全保留 |
+| case08 | 页眉页脚 | PASS | 逐字不变 |
+| case09 | 受保护文档 | PASS（error 拒绝） | `DocumentProtectedError`，无产物 |
+| case10 | 目标不存在 | PASS（error 拒绝） | unmatched，无产物 |
+| case11 | 整段删除 | PASS | delText 保留全文 |
+| case12 | 多处匹配 | PASS（error 拒绝） | ambiguous，无产物 |
+
+失败清单：无引擎缺陷。开发期 2 处适配器问题（非引擎问题）已修正：
+`version` 为函数而非模块属性；`AmbiguousTextError` 等库异常带必填字段、
+不可直接 raise（改用适配器本地 `EngineRejected`，避免库异常二次包装消息）。
+
+## 4. 已知限制与观察（R4 接入前须知）
+
+1. **PyPI 0.9.0 的 `replace()` 要求先 `find_all()` 取 `SearchResult`**：
+   README 描述的"免 ref 全文搜索"是 main 分支未发布特性。适配器自行做唯一性判定
+   （0 hits → unmatched、>1 → ambiguous），语义与硬门槛一致，反而更贴合 R4 的
+   "无法唯一定位即报错"要求。
+2. **保存 redline 时引擎自动把 settings.xml 的 Track Changes 置为开启**：
+   对 R4 是利好（接收方后续编辑继续被跟踪），但需在导出验收时确认为预期行为。
+3. **容器部件（页眉/页脚/脚注/尾注）编辑不在库 scope 内**：本轮门槛只要求
+   "不被破坏"（case08 通过）。若 R4 需要**修改**页眉页脚文本，需另行评估
+   （风险注记，当前需求为只读保持，已满足）。
+4. **`note=` 参数可把修改理由锚定为批注**（挂在它创建的修订上、接受/拒绝后自动删除）：
+   本轮为对齐 mock 基线未启用；R4 的 `{理由}` 字段可直接映射，属加分项。
+5. `rewrite_paragraph()` 提供整段重写 + 词级 diff，可作为 R4 处理
+   "模型给出整段新文本"场景的备用入口。
+6. 红线（redaction）为永久拒绝设计——与本系统"不得静默直改/不得篡改历史"原则一致。
+
+## 5. 依赖树
+
+```
+docx-editor 0.9.0
+└── defusedxml 0.7.1        # PSFL
+```
+
+## 6. 结论
+
+- **自动验证：达标**（12/12 案例 PASS、183/183 检查通过，2026-11-27）。
+- **下一步（test-plan §4）**：Word 桌面版 + WPS 人工打开逐例验证
+  （修订显示、接受/拒绝行为、格式保留），每例 1-5 分、均值 ≥4.0 → 正式采纳，
+  进入 R4 关键路径 1（适配层固化）；**人工验证需用户参与**。
+- 若人工验证不达标 → 转下一候选 docx-trackdiff（§2 序 2），本结果保留作对照。
+
+### 人工验证记录（待填）
+
+| 样件 | 自动 | Word | LibreOffice/WPS | 人工分 |
+|---|---|---|---|---|
+| case01…case12 | ✅（12/12） | ☐ | ☐ | ☐ |

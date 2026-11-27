@@ -221,3 +221,13 @@
 - **PyMuPDF AGPL P0 已决策（2026-11-25，方案 C 替换）并实施**：`parser.py`/`ocr_service.py` 改用 `pypdfium2`（Apache-2.0/BSD）；
   A/B 验证提取逐字符一致、150dpi 渲染 + RapidOCR 链路通过、加密/损坏错误语义保持；fitz 降级为仅开发/测试依赖，
   严禁入分发包（详见 `THIRD_PARTY_COMPONENTS.md` §4）；真实扫描件大样本回归并入 R3 PoC-B。
+
+### 8.3 执行状态（2026-11-27）
+
+- **PoC-C 候选 1 docx-editor 自动验证达标**：许可证 MIT 核实（GitHub License API）→ 适配器
+  `scripts/poc_c/docx_editor_engine.py`（契约同 `mock_engine.py`）→ 12/12 案例 PASS、183/183 检查通过。
+  受保护/unmatched/ambiguous 均正确报错拒绝。逐例结果与已知限制见 `docs/poc/poc-c/result-docx-editor.md`；
+  `THIRD_PARTY_COMPONENTS.md` §3 已登记（0.9.0，运行时依赖仅 defusedxml 0.7.1/PSFL）。
+- **待办**：PoC-C 人工双端验证（Word/WPS，需用户参与，均值 ≥4.0 后正式采纳）；
+  R1 项 8-10（PROJECT_STATUS 脚本化、MCP 权限收紧代码落地、配置自检+健康四状态）；
+  v0.2.3 推送仍待凭证解锁。
