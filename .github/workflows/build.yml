@@ -85,7 +85,7 @@ jobs:
             --hidden-import apps.capability_adapter.summarizer \
             --hidden-import apps.capability_adapter.review_generator \
             --hidden-import apps.capability_adapter.litigation_generator \
-            --hidden-import fitz \
+            --hidden-import pypdfium2 \
             --hidden-import docx \
             --collect-all apps.capability_adapter \
             apps/workbench/scripts/slp_sidecar_entry.py
