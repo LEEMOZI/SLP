@@ -131,6 +131,15 @@ jobs:
           echo "Bundled resources:"
           ls -lh "$RES_DIR/binaries/"
 
+      - name: Re-sign app (ad-hoc)
+        # 资源是在 tauri build 之后拷进 .app 的，linker 签名不覆盖它们（Gatekeeper 报"已损坏"）。
+        # Developer ID 签名与公证按 2026-11-19 决策③暂缓，此处仅做 ad-hoc 重签保证包内自洽。
+        run: |
+          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP 法律工作台.app"
+          codesign --force --deep --sign - "$APP_DIR"
+          codesign --verify --deep --strict --verbose=2 "$APP_DIR"
+          codesign -dv "$APP_DIR" 2>&1 | grep -E "^(Identifier|flags)="
+
       - name: Create DMG
         run: |
           APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP 法律工作台.app"
@@ -142,6 +151,12 @@ jobs:
             -srcfolder "$APP_DIR" \
             -ov -format UDZO \
             "$DMG_DIR/SLP-Workbench-${VERSION}.dmg"
+          # 门禁：DMG 内的 .app 必须签名自洽（资源密封完整），否则 Gatekeeper 报"已损坏"
+          MK="$RUNNER_TEMP/slp-dmg-verify"
+          rm -rf "$MK"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MK" "$DMG_DIR/SLP-Workbench-${VERSION}.dmg"
+          codesign --verify --deep --strict --verbose=2 "$MK/SLP 法律工作台.app"
+          hdiutil detach "$MK" -quiet
 
       - name: Create updater tarball
         working-directory: apps/workbench/frontend
