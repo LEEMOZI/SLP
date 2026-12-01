@@ -217,7 +217,8 @@
   - ② 令牌字面量全部移除：`mcp_registry.json` 改 `${ENV:*}` 占位符（`install_mcp.sh` 渲染注入，缺变量即报错）；三个 launchd plist 改 `--auth-token-from-file`；`check_build.py`/`sync.js`/cherry/cordis 模板同步去字面量。
   - 验证：静态检查（py_compile / JSON / plist / bash -n）全过；运行时冒烟 14/14（守卫拒绝 exit 2、签名往返、过期/错 token 拒绝、token 文件读取、回环开发模式）；workbench + adapter 既有测试 **115/115 通过**。
 - **剩余人工步骤**：见 `docs/security/token-rotation.md`——生成 `~/.slp/tokens/*.token`、launchd 重载、pkulaw/WK 账户侧轮换、重跑 `install_mcp.sh`、完成后删除 `.gitleaks.toml` 放行段。
-- 待办不变：v0.2.3 推送待凭证解锁（gh/PAT 未就绪）；cargo check 随下次构建验证 lib.rs 改动。
+- ~~待办不变：v0.2.3 推送待凭证解锁（gh/PAT 未就绪）；cargo check 随下次构建验证 lib.rs 改动。~~
+  **已解决（2026-12-01，见 §8.4）**：v0.2.3 已推送并 CI 构建成功；`cargo check` 由 CI `Build frontend`→Tauri 构建链路覆盖。
 - **PyMuPDF AGPL P0 已决策（2026-11-25，方案 C 替换）并实施**：`parser.py`/`ocr_service.py` 改用 `pypdfium2`（Apache-2.0/BSD）；
   A/B 验证提取逐字符一致、150dpi 渲染 + RapidOCR 链路通过、加密/损坏错误语义保持；fitz 降级为仅开发/测试依赖，
   严禁入分发包（详见 `THIRD_PARTY_COMPONENTS.md` §4）；真实扫描件大样本回归并入 R3 PoC-B。
@@ -242,5 +243,28 @@
   - 验证：pytest workbench 87/87 + adapter 37/37；registry JSON/bash 语法/权限校验通过；
     law-search 新鲜度信号实测（真实库 2026-11-21T18:03Z，无数据优雅降级）。
   - 注意：law-search /health 与 session-storage /health 的新字段需**服务重启后**生效（launchd kickstart）。
-- **待办**：PoC-C 人工双端验证（Word/WPS，需用户参与，均值 ≥4.0 后正式采纳）；
-  v0.2.3 推送仍待凭证解锁。
+- **待办**：PoC-C 人工双端验证（Word/WPS，需用户参与，均值 ≥4.0 后正式采纳）。
+
+### 8.4 执行状态（2026-12-01）
+
+- **v0.2.3 已推送并构建成功**：main 快进 `20572b2` → `5239a76`；tag v0.2.3 同步重建
+  （首次推 `54df368` 后 CI 前端构建失败，修复后按"删远端 tag 再推"方式重发）。
+- **CI 失败根因与修复**：`App.tsx` 的检查更新流程 `import { relaunch } from "@tauri-apps/plugin-process"`，
+  但该插件从未安装（npm/Rust/capability 四处全缺）——因 v0.2.3 此前只在本地构建过前端而未跑过 CI。
+  修复提交 `5239a76`：补 `@tauri-apps/plugin-process ^2.4.0` + `tauri-plugin-process = "2"` +
+  `tauri_plugin_process::init()` + `process:allow-restart` 权限；`npm run build` 本地通过。
+- **CI 结果**：`Build & Release` run 46573181285 success（约 5 分钟）。Release **v0.2.3 为草稿**，
+  4 资产齐全：`SLP-Workbench-0.2.3.dmg`（50.0MB，较 v0.2.1 的 70MB 下降——含 PyMuPDF 移除）、
+  updater tarball（48.5MB）、`.sig`、`latest.json`。latest.json 内容核对：version 0.2.3 /
+  darwin-aarch64 / minisign 签名 / tarball URL 正确。
+- **公开 tip 止漏确认**：GitHub `main` 的 `mcp_registry.json` 明文令牌 0 命中，仅
+  `${ENV:PKULAW_TOKEN}`×5、`${ENV:SLP_MCP_TOKEN}`×3、`${ENV:WK_API_TOKEN}`×1 占位符。
+- **Release 台账现状**（2026-12-01 凭证核对）：v0.2.1 已发布；**v0.2.3 草稿待人工发布**；
+  **v0.2.2 从未有 Release（远端也无 tag，仅本地提交历史）**；v0.2.0 草稿残留（建议删除）。
+- **令牌决策**（用户拍板，详见 `docs/security/token-rotation.md` §4/§5）：
+  法宝旧值风险接受保留（每周用量巡检 + 配额告警 + 季度复核 2027-02-27）；
+  WK 暂停/作废待用（恢复 60 秒流程）；Git 历史不重写。
+- **待办**：① 人工发布 v0.2.3 草稿 Release（updater 端点 `releases/latest/download/latest.json`
+  只服务已发布版本；不发布则自动更新不可见）；② 清理 v0.2.0 草稿；③ 令牌轮换人工步骤（生成
+  `~/.slp/tokens/*.token`、launchd 重载、重跑 `install_mcp.sh --apply`、确认旧值失效）；
+  ④ PoC-C 人工双端验证。
