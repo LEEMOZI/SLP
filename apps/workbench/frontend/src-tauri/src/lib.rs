@@ -5,10 +5,9 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::{
-    Emitter, Manager,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    RunEvent, WindowEvent,
+    Emitter, Manager, RunEvent, WindowEvent,
 };
 
 /// 管理所有子进程（sidecar + workbench）
@@ -34,27 +33,18 @@ fn generate_internal_token() -> String {
         }
     };
     for round in 0..8u64 {
-        mix(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos() as u64)
-                .unwrap_or(0)
-                ^ (round << 32)
-                ^ (std::process::id() as u64),
-        );
+        mix(std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0)
+            ^ (round << 32)
+            ^ (std::process::id() as u64));
     }
     format!("{:032x}", state) + &format!("{:032x}", state.wrapping_mul(0x100000001b3))
 }
 
-fn wait_backend_ready(timeout: Duration) -> bool {
-    let deadline = std::time::Instant::now() + timeout;
-    while std::time::Instant::now() < deadline {
-        if TcpStream::connect("127.0.0.1:8780").is_ok() {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(300));
-    }
-    false
+fn port_open(addr: &str) -> bool {
+    TcpStream::connect(addr).is_ok()
 }
 
 /// 判断是否为分发版（resource 目录中有打包的二进制）
@@ -63,9 +53,7 @@ fn is_bundled(resource_dir: &std::path::Path) -> bool {
 }
 
 /// 分发版：从 resource 目录启动 PyInstaller 打包的独立二进制
-fn spawn_bundled_services(
-    resource_dir: &std::path::Path,
-) -> Result<Vec<Child>, String> {
+fn spawn_bundled_services(resource_dir: &std::path::Path) -> Result<Vec<Child>, String> {
     let binaries = resource_dir.join("binaries");
     let frontend_dist = resource_dir.join("frontend/dist");
     let internal_token = generate_internal_token();
@@ -82,11 +70,8 @@ fn spawn_bundled_services(
         .spawn()
         .map_err(|e| format!("failed to spawn sidecar: {}", e))?;
 
-    // 等待 sidecar 就绪
-    let sidecar_ready = wait_port_ready("127.0.0.1:8790", Duration::from_secs(10));
-    if !sidecar_ready {
-        eprintln!("[SLP] Warning: sidecar not ready after 10s");
-    }
+    // 注意：不等待 sidecar 就绪。窗口显示与 workbench 启动都不依赖 :8790，
+    // 早先串行等待会让冷启动无谓多等最多 10 秒（见 v0.2.3 卡顿反馈）。
 
     // 启动 workbench
     let workbench = binaries.join("slp-workbench");
@@ -109,9 +94,7 @@ fn spawn_bundled_services(
 fn spawn_dev_services() -> Result<Vec<Child>, String> {
     let project_root = std::env::var("SLP_PROJECT_ROOT")
         .map(PathBuf::from)
-        .or_else(|_| {
-            std::env::var("HOME").map(|h| PathBuf::from(h).join("Documents/1-SLP"))
-        })
+        .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join("Documents/1-SLP")))
         .map_err(|e| format!("cannot determine project root: {}", e))?;
 
     let script = project_root.join("apps/workbench/scripts/start-services.sh");
@@ -129,19 +112,16 @@ fn spawn_dev_services() -> Result<Vec<Child>, String> {
     Ok(vec![child])
 }
 
-fn wait_port_ready(addr: &str, timeout: Duration) -> bool {
-    let deadline = std::time::Instant::now() + timeout;
-    while std::time::Instant::now() < deadline {
-        if TcpStream::connect(addr).is_ok() {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-    false
-}
-
 pub fn run() {
     let app = tauri::Builder::default()
+        // 单实例守卫必须最先注册：二次双击只唤起已有窗口，不再多起进程/多挂托盘图标
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -151,9 +131,12 @@ pub fn run() {
         .setup(|app| {
             let app_handle = app.handle().clone();
 
-            // 启动后端服务
+            // 启动后端服务：已有实例在跑（:8780 可连）则直接复用，不再拉起重复 sidecar
             let resource_dir = app.path().resource_dir().unwrap_or_default();
-            let services = if is_bundled(&resource_dir) {
+            let services = if port_open("127.0.0.1:8780") {
+                eprintln!("[SLP] Existing backend on :8780, attaching without spawning sidecars");
+                Vec::new()
+            } else if is_bundled(&resource_dir) {
                 match spawn_bundled_services(&resource_dir) {
                     Ok(children) => children,
                     Err(e) => {
@@ -172,23 +155,41 @@ pub fn run() {
             };
             *app.state::<Services>().0.lock().unwrap() = services;
 
-            // 独立线程等待后端就绪：重新加载页面后再显示窗口
-            // （webview 创建即开始导航，此时后端往往未就绪，首次加载会失败且不会自动重试）
+            // 独立线程同步后端就绪：
+            // · 窗口立即显示 + 内联"启动中"占位页（消除"点开像没反应"）
+            // · 端口就绪后 reload 进入真实界面；120s 未就绪显示可读错误页
             std::thread::spawn(move || {
-                let ready = wait_backend_ready(Duration::from_secs(60));
-                if let Some(window) = app_handle.get_webview_window("main") {
-                    if ready {
-                        // 端口就绪后稍作停顿，等 uvicorn 完成初始化，再重新导航
-                        std::thread::sleep(Duration::from_millis(500));
-                        let _ = window.eval("location.reload()");
-                        let _ = window.show();
-                        let _ = window.set_focus();
-                    } else {
-                        eprintln!("[SLP] Backend not ready after 60s, showing window anyway");
-                        let _ = window.eval("location.reload()");
-                        let _ = window.show();
-                        let _ = window.set_focus();
+                let Some(window) = app_handle.get_webview_window("main") else {
+                    return;
+                };
+                let _ = window.show();
+                std::thread::sleep(Duration::from_millis(600));
+                let placeholder = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#101a2c;color:#d9c9a3;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center}em{display:block;font-size:13px;color:#8fa0bd;margin-top:10px;font-style:normal}</style></head><body><main><h2>SLP 法律工作台</h2><em>正在启动本地服务，请稍候…</em></main></body></html>"#;
+                if !port_open("127.0.0.1:8780") {
+                    if let Ok(lit) = serde_json::to_string(placeholder) {
+                        let _ = window.eval(&format!(
+                            "document.open();document.write({});document.close();",
+                            lit
+                        ));
                     }
+                }
+                let deadline = std::time::Instant::now() + Duration::from_secs(120);
+                while std::time::Instant::now() < deadline {
+                    if port_open("127.0.0.1:8780") {
+                        std::thread::sleep(Duration::from_millis(350));
+                        let _ = window.eval("location.reload()");
+                        let _ = window.set_focus();
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                eprintln!("[SLP] Backend not ready after 120s");
+                let error_page = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#f6f5f1;color:#333;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center;max-width:520px}small{color:#777}</style></head><body><main><h3>本地服务启动失败</h3><p>请完全退出（Cmd+Q）后重新打开 SLP 法律工作台。</p><small>若反复失败，查看 ~/.slp-workbench/logs/ 下日志，并把问题反馈给维护者。</small></main></body></html>"#;
+                if let Ok(lit) = serde_json::to_string(error_page) {
+                    let _ = window.eval(&format!(
+                        "document.open();document.write({});document.close();",
+                        lit
+                    ));
                 }
             });
 
@@ -200,7 +201,7 @@ pub fn run() {
 
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
-                .icon_as_template(true)
+                .icon_as_template(false)
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
