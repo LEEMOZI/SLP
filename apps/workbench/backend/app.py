@@ -59,6 +59,7 @@ from .delivery import (
     summarize_facts,
 )
 from .health import HealthChecker, ReadinessReport
+from .home import Home, HomeCounts
 from .integrations import CapabilityError, CapabilityGateway, sanitize_capabilities
 from .materials import (
     DuplicateMaterialError,
@@ -400,6 +401,45 @@ def create_app(
     @app.get("/api/readiness", response_model=ReadinessReport)
     async def readiness():
         return await health_checker.check()
+
+    @app.get("/api/home", response_model=Home)
+    async def home():
+        """首页聚合（R2 第 3 项）：最近案件、进行中咨询、待办计数、服务状态。"""
+        readiness_report = await health_checker.check()
+        recent_cases = repository.list()[:10]
+        open_consultations = consultation_repository.list(status="open")[:5]
+        with repository.connect() as connection:
+            def count(sql: str) -> int:
+                row = connection.execute(sql).fetchone()
+                return row["c"] if row else 0
+
+            active_tasks = count(
+                "SELECT COUNT(*) AS c FROM tasks WHERE status IN ('queued', 'running')"
+            )
+            failed_materials = count(
+                "SELECT COUNT(*) AS c FROM materials WHERE status = 'failed'"
+            )
+            unconfirmed_outputs = 0
+            for parent, versions in (
+                ("research_summaries", "research_summary_versions"),
+                ("contract_reviews", "contract_review_versions"),
+                ("litigation_documents", "litigation_document_versions"),
+            ):
+                unconfirmed_outputs += count(
+                    f"SELECT COUNT(*) AS c FROM {parent} p "
+                    f"JOIN {versions} v ON v.id = p.current_version_id "
+                    "WHERE v.status != 'confirmed'"
+                )
+        return Home(
+            recent_cases=recent_cases,
+            open_consultations=open_consultations,
+            counts=HomeCounts(
+                active_tasks=active_tasks,
+                unconfirmed_outputs=unconfirmed_outputs,
+                failed_materials=failed_materials,
+            ),
+            services=readiness_report,
+        )
 
     @app.get("/api/capabilities")
     async def capabilities():

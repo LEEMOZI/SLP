@@ -300,4 +300,8 @@
 - **咨询转案件（2026-12-04 同日补）**：`POST /api/consultations/{id}/convert`（可选 `name` 覆盖案件名）——
   同一 SQLite 事务内建案件（继承咨询 `client_id`）并回填 `consultations.case_id/status='converted'`；
   同名案件冲突整体回滚、咨询保持 open 可换名重试；重复转换 409。测试 95/95。
-- **未做（R2 后续）**：首页聚合、案件时间线、任务模板、前端 UI；这些依赖本刀数据模型。
+- **首页聚合（2026-12-04 同日补）**：`GET /api/home` —— 最近案件（≤10，排除归档，含扩展字段与
+  `client_name`）、进行中咨询（open，≤5）、计数（`active_tasks`=queued/running；
+  `unconfirmed_outputs`=三类成果 current version 非 confirmed 之和；`failed_materials`）、
+  服务状态（复用 `ReadinessReport` 四状态）。测试 98/98。
+- **未做（R2 后续）**：案件时间线、任务模板、前端 UI；这些依赖本刀数据模型。
