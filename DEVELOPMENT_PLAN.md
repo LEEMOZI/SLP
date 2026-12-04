@@ -321,3 +321,19 @@
 - **验证**：`tsc --noEmit` + `vite build` 通过；独立端口（8799）+ 临时数据目录冒烟全链路通过
   （客户→咨询→转案→PATCH→成员→时间线→home）；后端测试 101/101。
 - **未做**：v0.2.4 桌面包重构建（前端改动需重新打包才能进 DMG）；界面人工走查。
+
+### 8.8 R2 任务模板（2026-12-04）
+
+- **模板目录**（`backend/templates.py`）：7 类（consultation-summary / material-inventory /
+  fact-timeline / evidence-catalog / legal-research / contract-review / litigation-draft），
+  每项标注 `task_type` / `model_role` / `required_inputs` / `available`。
+- **API**：`GET /api/task-templates`；
+  `POST /api/cases/{id}/task-templates/{template_id}`：
+  - `legal-research` → 建研究摘要 + `summarize` 任务（`sources` 必填，复用 SummaryHandler.prepare）
+  - `contract-review` → 建合同审查 + `review` 任务（`material_id` 必填）
+  - `litigation-draft` → 建文书（complaint/defense/representation/legal_opinion，默认标题）
+    + `litigation` 任务
+  - 其余 4 类：显式 `422 template_unavailable` + 原因（生成器未接入，**不静默降级**）
+- **测试**：新增 `tests/test_task_templates.py` 6 项，workbench **107/107 通过**。
+- **R2 后端至此完成**。未做：4 类模板的生成链路（待 R3 事实抽取/材料归档模型）；
+  前端模板入口（可选）；v0.2.4 发布。

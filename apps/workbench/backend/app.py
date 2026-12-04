@@ -125,6 +125,13 @@ from .litigation_documents import (
     validate_version as validate_litigation_version,
 )
 from .task_demo import DemoTaskCreate, register_demo_handler
+from .templates import (
+    LITIGATION_TITLES,
+    TemplateList,
+    TemplateTaskCreate,
+    get_template,
+    template_catalog,
+)
 from .timeline import TimelinePage, build_page, collect_events
 from .task_service import TaskService
 from .tasks import (
@@ -441,6 +448,129 @@ def create_app(
             ),
             services=readiness_report,
         )
+
+    # ------------------------------------------------------------------
+    # R2 任务模板：目录 + 从模板创建生成任务
+    # ------------------------------------------------------------------
+
+    @app.get("/api/task-templates", response_model=TemplateList)
+    def list_task_templates():
+        items = template_catalog()
+        return TemplateList(items=items, total=len(items))
+
+    @app.post(
+        "/api/cases/{case_id}/task-templates/{template_id}",
+        response_model=Task,
+        status_code=201,
+    )
+    async def create_task_from_template(
+        case_id: str,
+        template_id: str,
+        payload: TemplateTaskCreate,
+    ):
+        template = get_template(template_id)
+        if template is None:
+            raise HTTPException(status_code=404, detail="任务模板不存在")
+        if not template.available:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "template_unavailable",
+                    "message": template.unavailable_reason or "该模板暂不可用",
+                },
+            )
+
+        if template.id == "legal-research":
+            if not payload.sources:
+                raise HTTPException(status_code=422, detail="请至少选择一个证据或材料段落")
+            title = (payload.title or "").strip() or "研究摘要"
+            try:
+                summary = summary_repository.create(
+                    case_id,
+                    SummaryCreate(
+                        title=title,
+                        question=(payload.question or "").strip() or title,
+                        sources=payload.sources,
+                    ),
+                )
+                snapshot = summary_handler.prepare(summary.id)
+                task = await task_service.create_task(
+                    case_id=case_id,
+                    task_type="summarize",
+                    title=f"生成研究摘要：{summary.title}",
+                    input_snapshot=snapshot,
+                    model_role=template.model_role,
+                )
+                summary_repository.attach_task(summary.id, task.id)
+                return task
+            except (
+                TaskCaseNotFoundError,
+                CaseArchivedError,
+                SummaryValidationError,
+            ) as error:
+                raise_summary_error(error)
+
+        if template.id == "contract-review":
+            if not payload.material_id:
+                raise HTTPException(status_code=422, detail="请选择要审查的合同材料")
+            title = (payload.title or "").strip() or "合同审查"
+            try:
+                contract_review_repository.require_case(case_id, writable=True)
+                review = contract_review_repository.create(
+                    case_id,
+                    payload.material_id,
+                    title=title,
+                    contract_type=payload.contract_type,
+                    focus_points=payload.focus_points,
+                )
+                snapshot = review_handler.prepare(review.id)
+                task = await task_service.create_task(
+                    case_id=case_id,
+                    task_type="review",
+                    title=f"合同审查：{review.title}",
+                    input_snapshot=snapshot,
+                    model_role=template.model_role,
+                )
+                return task
+            except (
+                TaskCaseNotFoundError,
+                CaseArchivedError,
+                ContractReviewValidationError,
+            ) as error:
+                raise_review_error(error)
+
+        if not payload.doc_type or payload.doc_type not in LITIGATION_TITLES:
+            raise HTTPException(
+                status_code=422,
+                detail="文书类型无效（complaint/defense/representation/legal_opinion）",
+            )
+        title = (payload.title or "").strip() or LITIGATION_TITLES[payload.doc_type]
+        try:
+            litigation_document_repository.require_case(case_id, writable=True)
+            doc = litigation_document_repository.create(
+                case_id,
+                doc_type=payload.doc_type,
+                title=title,
+                parties=payload.parties,
+                claims=payload.claims,
+                facts=payload.facts,
+                focus_points=payload.focus_points,
+            )
+            snapshot = litigation_handler.prepare(doc.id)
+            task = await task_service.create_task(
+                case_id=case_id,
+                task_type="litigation",
+                title=f"诉讼文书起草：{doc.title}",
+                input_snapshot=snapshot,
+                model_role=template.model_role,
+            )
+            return task
+        except (
+            TaskCaseNotFoundError,
+            CaseArchivedError,
+            LitigationDocumentValidationError,
+        ) as error:
+            raise_litigation_error(error)
 
     @app.get("/api/capabilities")
     async def capabilities():
