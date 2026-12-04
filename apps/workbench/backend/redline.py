@@ -80,19 +80,19 @@ def _note(suggestion: RedlineSuggestion) -> Optional[str]:
 def suggestions_from_risks(risks) -> List[RedlineSuggestion]:
     """把合同审查的结构化风险映射为修订建议。
 
-    只有同时具备条款引用（excerpt）与修改建议（suggestion）的风险才可生成修订；
-    缺少任一项的风险不参与（不会退化成“按风险说明直改原文”）。
+    只有同时具备条款引用（excerpt）与**修改后条款（revision）**的风险才可生成修订；
+    `suggestion` 只是修改方向说明，不能当作替换文本使用。缺少任一项的风险不参与。
     """
     suggestions: List[RedlineSuggestion] = []
     for risk in risks:
         excerpt = (getattr(risk, "excerpt", "") or "").strip()
-        replacement = (getattr(risk, "suggestion", "") or "").strip()
-        if not excerpt or not replacement:
+        revision = (getattr(risk, "revision", "") or "").strip()
+        if not excerpt or not revision:
             continue
         suggestions.append(
             RedlineSuggestion(
                 find=excerpt,
-                replace=replacement,
+                replace=revision,
                 reason=getattr(risk, "risk_issue", "") or "",
                 risk=getattr(risk, "level", "") or "",
                 source=getattr(risk, "legal_basis", "") or "",

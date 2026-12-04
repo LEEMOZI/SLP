@@ -170,6 +170,7 @@ def parse_risks_from_body(body: str) -> List[Dict[str, Any]]:
                 ("excerpt", r"风险条款[：:]\s*(.+)"),
                 ("risk_issue", r"风险说明[：:]\s*(.+)"),
                 ("suggestion", r"修改建议[：:]\s*(.+)"),
+                ("revision", r"修改后条款[：:]\s*(.+)"),
                 ("legal_basis", r"法律依据[：:]\s*(.+)"),
             ):
                 m_field = re.match(pattern, line)
@@ -188,6 +189,7 @@ def parse_risks_from_body(body: str) -> List[Dict[str, Any]]:
     for risk in risks:
         risk.setdefault("risk_issue", "")
         risk.setdefault("suggestion", "")
+        risk.setdefault("revision", "")
         risk.setdefault("legal_basis", "")
     return risks
 
@@ -199,6 +201,7 @@ class RiskItem(BaseModel):
     excerpt: str = ""
     risk_issue: str = ""
     suggestion: str = ""
+    revision: str = ""
     legal_basis: str = ""
 
 

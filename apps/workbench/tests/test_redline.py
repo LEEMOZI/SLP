@@ -146,3 +146,31 @@ def test_output_must_differ_from_source(tmp_path):
     source = FIXTURES / "case01-plain.docx"
     with pytest.raises(ValueError):
         apply_suggestions(source, source, [RedlineSuggestion(find="三十日", replace="六十日")])
+
+
+def test_suggestions_from_risks_requires_revision():
+    from apps.workbench.backend.contract_reviews import RiskItem
+    from apps.workbench.backend.redline import suggestions_from_risks
+
+    risks = [
+        RiskItem(
+            level="高危",
+            excerpt="条款A",
+            risk_issue="问题",
+            suggestion="建议修改方向",
+            revision="",
+        ),
+        RiskItem(
+            level="中等",
+            excerpt="条款B",
+            risk_issue="问题",
+            suggestion="建议修改方向",
+            revision="修改后的条款B全文",
+        ),
+    ]
+    suggestions = suggestions_from_risks(risks)
+    assert len(suggestions) == 1
+    assert suggestions[0].find == "条款B"
+    assert suggestions[0].replace == "修改后的条款B全文"
+    assert suggestions[0].reason == "问题"
+    assert suggestions[0].risk == "中等"

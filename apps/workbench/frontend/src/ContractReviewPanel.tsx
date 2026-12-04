@@ -504,6 +504,11 @@ function RiskSection({ level, risks }: { level: RiskLevel; risks: RiskItem[] }) 
                 <strong>建议：</strong>{risk.suggestion}
               </div>
             )}
+            {risk.revision && (
+              <div className="risk-suggestion">
+                <strong>修改后条款：</strong>{risk.revision}
+              </div>
+            )}
             {risk.legal_basis && <div className="risk-basis">法律依据：{risk.legal_basis}</div>}
           </article>
         ))}

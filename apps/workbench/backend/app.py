@@ -1313,7 +1313,7 @@ def create_app(
                 suggestions = suggestions_from_risks(version.risks)
             if not suggestions:
                 raise ContractReviewValidationError(
-                    "没有可生成修订的建议（需同时具备条款引用与修改建议）"
+                    "没有可生成修订的建议（需同时具备条款引用与修改后条款）"
                 )
             source_path = material_storage.original_path(
                 material_repository, review.material_id

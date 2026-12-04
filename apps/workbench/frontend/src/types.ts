@@ -591,6 +591,7 @@ export interface RiskItem {
   excerpt: string;
   risk_issue: string;
   suggestion: string;
+  revision: string;
   legal_basis: string;
 }
 

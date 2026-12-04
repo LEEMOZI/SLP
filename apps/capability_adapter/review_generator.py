@@ -76,8 +76,9 @@ def build_review_prompt(
         "二、风险清单：按 高危 / 中等 / 提示 三级分级。每条风险包含：",
         "    1. 风险条款（引用原文位置或原文摘要）",
         "    2. 风险说明（对我方的具体不利后果）",
-        "    3. 修改建议（给出可直接使用的替代条款文本）",
-        "    4. 法律依据（《法名》第X条，仅限【可用法律依据】中的条文）",
+        "    3. 修改建议（一句话说明修改方向）",
+        "    4. 修改后条款（可直接替换原条款的完整文本；若无需具体改写则写「无」）",
+        "    5. 法律依据（《法名》第X条，仅限【可用法律依据】中的条文）",
         "三、缺失条款提示：常见必要条款缺失清单（如违约责任、争议解决、解除条件等）",
         "四、总体结论：是否建议签署（可签 / 修改后可签 / 建议不签）及核心理由（3 行以内）",
         "",
@@ -87,6 +88,7 @@ def build_review_prompt(
         "3. 若【可用法律依据】中没有能支持某项风险判断的条文，该条的“法律依据”写“（本次检索证据未覆盖，建议人工核对相关法律规定）”，不得编造。",
         "4. 必须完整输出四个部分，尤其是“四、总体结论”不得省略。",
         "5. 直接输出报告正文，不要输出任何解释、前言或后记。",
+        "6. “修改后条款”必须是可直接替换原条款的完整条文正文（不要写“建议……”“可考虑……”式意见）；无需具体改写时写「无」。",
     ])
 
 
@@ -129,6 +131,7 @@ def parse_risks_from_body(body: str) -> List[Dict[str, Any]]:
                 ("excerpt", r"风险条款[：:]\s*(.+)"),
                 ("risk_issue", r"风险说明[：:]\s*(.+)"),
                 ("suggestion", r"修改建议[：:]\s*(.+)"),
+                ("revision", r"修改后条款[：:]\s*(.+)"),
                 ("legal_basis", r"法律依据[：:]\s*(.+)"),
             ):
                 m_field = re.match(pattern, line)
@@ -142,10 +145,14 @@ def parse_risks_from_body(body: str) -> List[Dict[str, Any]]:
             continue
 
     _finalize()
+    empty_revision_marks = {"无", "（无）", "(无)", "-", "—", "无修改", "无需修改"}
     for risk in risks:
         risk.setdefault("risk_issue", "")
         risk.setdefault("suggestion", "")
+        risk.setdefault("revision", "")
         risk.setdefault("legal_basis", "")
+        if str(risk.get("revision", "")).strip() in empty_revision_marks:
+            risk["revision"] = ""
     return risks
 
 

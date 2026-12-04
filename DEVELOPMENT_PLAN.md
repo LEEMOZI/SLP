@@ -384,3 +384,17 @@
   workbench **118/118 通过**；前端 `tsc + vite build` 通过。文档：`docs/r4/redline-adaptor.md`。
 - **已知限制**：审查 `suggestion` 需为可直接替换的条款文本（上游提示词待约束；当前可用显式
   `suggestions`）；修订版尚待 Word/LibreOffice 双端渲染与接受行为回归。
+
+### 8.12 R4 修订语义修正：风险增加 `revision`（2026-12-04）
+
+- **问题**：审查风险只有 `suggestion`（修改方向/建议话术），首版适配层把它当替换文本，
+  会产出"建议调整为…"替换原条款的错误修订。
+- **修正**：风险 schema 增加 `revision`（修改后条款，必须是可直接替换的条文正文；无需改写为「无」）。
+  - 适配器 `review_generator.py`：提示词新增第 4 项「修改后条款」并约束写作（不得写"建议…"式意见）；
+    `parse_risks_from_body` 解析 `修改后条款：`，把「无/（无）/-/无需修改」归一为空。
+  - 后端 `contract_reviews.py`：`RiskItem` 增 `revision`，本地解析副本同步；
+  - `redline.suggestions_from_risks`：只使用 `excerpt + revision`，`suggestion` 不再作替换文本；
+  - 前端：`RiskItem` 类型与风险卡片展示"修改后条款"。
+- 审查 stub 的三条风险补 `revision`；新增单元测试断言"无 revision 不生成建议"。
+- 验证：workbench 118/118 + adapter 38/38（合计 **156/156**）；前端构建待跑。
+- 兼容性：旧审查版本无 `revision` → 不生成修订（可用显式 `suggestions` 覆盖），不误改原文。
