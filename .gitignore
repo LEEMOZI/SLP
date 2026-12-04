@@ -69,5 +69,9 @@ apps/workbench/frontend/src-tauri/resources/
 # PoC 引擎输出（可由适配器重跑生成，不入库）
 docs/poc/poc-c/outputs-*/
 
+# PoC-B 真实脱敏样本（仅本机评估，不入库）
+docs/poc/poc-b/real-samples/*.pdf
+docs/poc/poc-b/real-samples/manifest.json
+
 # Obsidian vault metadata
 .obsidian/

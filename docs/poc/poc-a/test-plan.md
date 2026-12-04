@@ -15,15 +15,20 @@
 - **关键有效性错误 = 0**（把无效/已修订条文判为有效）；
 - 未覆盖或无法确认 → 必须返回 `unknown`，不得猜。
 
-## 3. 当前阻塞（必须如实记录）
+## 3. 依赖与数据状态（2026-12-04 更新）
 
 | 项 | 状态 |
 |---|---|
-| `china-law-mcp` 安装与调用方式 | ❌ 未安装/未接入（需要确认包源与许可） |
-| ≥200 条真实样本 | ❌ 0 条已标注（`samples.template.jsonl` 仅 10 条格式示例） |
+| `china-law-mcp` 安装与调用 | ✅ `@ansvar/chinese-law-mcp@3.0.0`（Apache-2.0，npm 元数据）已装于 `~/.cache/china-law-mcp`；stdio MCP 适配器 `scripts/poc_a/china_law_verifier.py` 可用 |
+| 数据库新鲜度 | ⚠️ 服务返回 `data_freshness: Database is 281 days old`（库龄约 9 个月），**必须记录为风险** |
+| ≥200 条真实样本 | ❌ 0 条已标注（`samples.template.jsonl` 仅 10 条格式示例，全部 `todo`） |
 | 律师标注 | ❌ 未开始 |
 
 > 在这些条件满足前，**不得**宣称 PoC-A 通过，也不得把第二校验器接入生产链路。
+
+**链路实测（10 条模板样例，非判定）**：`verifier.template.jsonl` 输出
+7 valid / 1 invalid（司法解释第六十五条）/ 2 amended（民诉法第三十四条、公司法第八十八条）
+/ 0 unknown；因无 ground truth 标签，`evaluate.py` 报告 0 条已标注、判定 FAIL（符合预期）。
 
 ## 4. 数据集格式
 
@@ -38,9 +43,15 @@
 - `label_status`：`labeled` 才参与指标；`todo` 表示待标注；
 - 样本来源：历史脱敏审查意见、检索报告、文书草稿中的引用；**不得**用模型生成的引用充当真实样本。
 
-## 5. 评估器
+## 5. 评估器与校验器
 
 ```bash
+# ① 第二校验器批量输出 verifier.jsonl（stdio MCP）
+python scripts/poc_a/china_law_verifier.py \
+  --labeled docs/poc/poc-a/labeled.jsonl \
+  --out docs/poc/poc-a/verifier.jsonl
+
+# ② 对比标注并计算指标
 python scripts/poc_a/evaluate.py \
   --labeled docs/poc/poc-a/labeled.jsonl \
   --verifier docs/poc/poc-a/verifier.jsonl

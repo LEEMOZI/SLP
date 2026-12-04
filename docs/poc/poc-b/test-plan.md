@@ -45,28 +45,32 @@ python scripts/poc_b/evaluate.py --engine docling   # 需先安装 docling
 
 ## 2.1 Docling 首轮（2026-12-04，`result-docling.md`）
 
-> 配置：docling 2.156.0；**表格结构模型未启用**（下载受阻），表格结论待复测。
+> 配置：docling 2.156.0；**TableFormer（accurate）已启用**，模型从本地 artifacts 加载
+> （hf-mirror 下载 203MB safetensors + RapidOCR 中文模型）。
 
 | 样本 | 内置 覆盖/CER | Docling 覆盖/CER | 结论 |
 |---|---|---|---|
 | text-basic | 1.000 / 0.000 | 1.000 / 0.000 | 持平 |
-| table-basic | 1.000 / 0.276（命中 1.0） | 0.833 / 1.879（命中 0.833） | **不可比**（未启表格结构） |
+| table-basic | 1.000 / 0.276（命中 1.0） | 0.833 / 1.259（命中 0.833） | **内置更优**（缺“—”类单元格） |
 | two-column | 1.000 / 0.157 | 1.000 / 0.186 | 内置略优 |
 | scan-noisy | 1.000 / 0.000 | 1.000 / 0.000 | 持平 |
 | **scan-low-quality** | **0.000 / 1.000** | **0.000 / 0.259** | **Docling 明显改善 CER，但仍无完整段落** |
 
 **首轮结论（暂定）**：
-- Docling 在低质量扫描上有实质改善（CER 1.0 → 0.259），但段落覆盖率仍为 0，
-  尚不足以替代内置解析；正常文本/噪声扫描无优势，双栏略差；
-- 表格需补 `docling-models`（TableFormer）后复测，当前不做结论；
-- Docling 只应作为**疑难格式可选 adapter**，不进主分发包。
+- 补齐 TableFormer 后，表格单元格命中仍低于内置（0.833 vs 1.000）且 CER 更差；
+  正常文本/噪声扫描无优势，双栏略差；
+- 唯一实质改善是低质量扫描的 CER（1.0 → 0.259），但段落覆盖率仍为 0；
+- **暂不接入**，保持“疑难格式可选 adapter”候选；最终判定待真实脱敏样本轮。
 
-## 3. Docling 接入（待完成）
+## 3. Docling 接入（已完成首轮）
 
-1. 安装：`/Users/simon/Documents/1-SLP/venv/bin/pip install docling`（模型权重较大，需网络）；
-2. 记录版本与模型来源到 `THIRD_PARTY_COMPONENTS.md`（当前为"候选/待核实"）；
-3. 运行 `--engine docling` 生成 `result-docling.md`；
-4. 对比：段落覆盖率、表格命中率、CER、峰值内存（`/usr/bin/time -l`）。
+1. ✅ 安装：docling 2.156.0（清华 PyPI 镜像；依赖 torch 2.15 / transformers 5.25）；
+2. ✅ 记录版本与模型来源到 `THIRD_PARTY_COMPONENTS.md`；
+3. ✅ 模型补齐：layout-heron（HF 缓存）、TableFormer accurate + RapidOCR 中文模型
+   （hf-mirror 直下到 `~/.cache/docling-artifacts`，绕过 HF Xet 停滞）；
+4. ✅ 运行 `--engine docling` 生成 `result-docling.md`；
+5. 待做：峰值内存对比（`/usr/bin/time -l`）与真实脱敏样本轮
+   （接入口径见 `real-samples/README.md`）。
 
 ## 4. 建议达标线（PoC 内部）
 

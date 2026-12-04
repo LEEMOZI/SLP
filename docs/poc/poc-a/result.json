@@ -1,0 +1,14 @@
+{
+  "labeled_total": 0,
+  "unlabeled_total": 10,
+  "verifier_unknown": 0,
+  "coverage": 0.0,
+  "precision_valid": 1.0,
+  "critical_errors": [],
+  "invalid_recall": 1.0,
+  "thresholds": {
+    "precision_valid": 0.99,
+    "critical_errors": 0
+  },
+  "pass": false
+}

@@ -81,6 +81,9 @@ def docling_texts(path: Path):
     import os
 
     options = PdfPipelineOptions()
+    artifacts = os.getenv("POCB_DOCLING_ARTIFACTS")
+    if artifacts:
+        options.artifacts_path = Path(artifacts)
     if os.getenv("POCB_DOCLING_TABLE", "1") == "0":
         # 表格结构模型下载受阻时的降级配置；表格文本仍计入命中，结构还原待补齐后复测
         options.do_table_structure = False

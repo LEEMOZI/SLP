@@ -520,3 +520,25 @@
 - **开发环境注意**：docling 安装把 huggingface-hub 升到 2.5.0，`pip check` 报
   `datasets 5.0.1`（Required-by: FlagEmbedding）与其版本约束冲突；项目代码不 import
   datasets，测试与应用不受影响，属开发 venv 副作用（不进生产依赖）。
+
+### 8.20 R3 收尾：TableFormer 补齐 / 真实样本接口 / PoC-A 校验器（2026-12-04）
+
+- **TableFormer 补齐并复测**：绕过 HF Xet 停滞，经 hf-mirror 直下
+  `tableformer_accurate.safetensors`（203MB）+ `docling-tools` 拉 RapidOCR 中文模型；
+  模型放在 `~/.cache/docling-artifacts`（layout-heron / tableformer / RapidOCR），
+  评估器新增 `POCB_DOCLING_ARTIFACTS`。
+  - 结果：table-basic Docling 0.833/1.259/命中 0.833 vs 内置 1.000/0.276/命中 1.000
+    （**内置更优**）；text/scan-noisy 持平；two-column 内置略优；
+    低质量扫描 CER 1.0→0.259 但覆盖 0。
+  - **结论：Docling 暂不接入**（不替换默认解析，也不作为默认 adapter），
+    等真实脱敏样本轮再评估低质量扫描价值。
+- **真实样本轮接口**：`scripts/poc_b/evaluate_real.py` + `docs/poc/poc-b/real-samples/README.md`
+  （manifest 格式、≥50 份、脱敏要求）；目录内容已 gitignore。
+  **阻塞**：需律师提供脱敏真实扫描件/表格（不得由开发方伪造）。
+- **PoC-A 依赖解决与校验器**：`@ansvar/chinese-law-mcp@3.0.0`（Apache-2.0）装于
+  `~/.cache/china-law-mcp`；新增 `scripts/poc_a/china_law_verifier.py`（stdio MCP →
+  verifier.jsonl）。10 条模板样例实测：7 valid / 1 invalid / 2 amended / 0 unknown。
+  **服务库龄警告约 281 天**（时效风险，必须记录）。
+  **仍缺**：≥200 条真实引用与律师标注；`evaluate.py` 在 0 标注下按设计 FAIL，
+  不得据此宣称 PoC-A 通过。
+- **R3 收尾状态**：代码/评估链路全部完成；PoC-A/B 的**结论**等待真实数据与律师参与。

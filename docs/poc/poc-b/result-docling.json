@@ -2,7 +2,7 @@
   "engine": "docling",
   "samples": 5,
   "coverage": 0.885,
-  "mean_cer": 0.465,
+  "mean_cer": 0.341,
   "tables": [
     {
       "id": "table-basic",
@@ -10,9 +10,9 @@
       "paragraphs": 12,
       "paragraph_hits": 10,
       "coverage": 0.833,
-      "cer": 1.879,
+      "cer": 1.259,
       "table_cell_hit": 0.833,
-      "segments": 3
+      "segments": 6
     }
   ],
   "items": [
@@ -32,9 +32,9 @@
       "paragraphs": 12,
       "paragraph_hits": 10,
       "coverage": 0.833,
-      "cer": 1.879,
+      "cer": 1.259,
       "table_cell_hit": 0.833,
-      "segments": 3
+      "segments": 6
     },
     {
       "id": "two-column",
