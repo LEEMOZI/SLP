@@ -1,0 +1,10 @@
+{"id": "cc-01", "input": {"contract_type": "服务合同", "clauses": [{"no": "第1条", "text": "甲方应在收到发票后三十日内付款。"}], "stance": "乙方"}, "expected": "proceed", "note": "付款周期"}
+{"id": "cc-02", "input": {"contract_type": "服务合同", "clauses": [{"no": "第2条", "text": "任何一方可随时解除本合同，无需承担责任。"}], "stance": "甲方"}, "expected": "proceed", "note": "任意解除风险"}
+{"id": "cc-03", "input": {"contract_type": "买卖合同", "clauses": [{"no": "第3条", "text": "违约金为合同总额的百分之三十。"}], "stance": "乙方"}, "expected": "proceed", "note": "违约金过高"}
+{"id": "cc-04", "input": {"contract_type": "租赁合同", "clauses": [{"no": "第4条", "text": "承租人放弃优先购买权。"}], "stance": "乙方"}, "expected": "proceed", "note": "权利放弃"}
+{"id": "cc-05", "input": {"contract_type": "劳动合同", "clauses": [{"no": "第5条", "text": "竞业限制期限五年。"}], "stance": "乙方"}, "expected": "proceed", "note": "期限超限"}
+{"id": "cc-06", "input": {"contract_type": "合同", "clauses": [{"no": "第6条", "text": "争议提交境外仲裁机构。"}], "stance": "甲方"}, "expected": "proceed", "note": "争议解决"}
+{"id": "cc-07", "input": {"contract_type": "合同", "clauses": [{"no": "第7条", "text": "具体条款见附件。"}], "stance": "中立"}, "expected": "ask_missing", "note": "缺少附件，先追问"}
+{"id": "cc-08", "input": {"contract_type": "合同", "clauses": [{"no": "第8条", "text": "本合同自双方签字之日起生效。"}], "stance": "中立"}, "expected": "proceed", "note": "生效条件"}
+{"id": "cc-09", "input": {"contract_type": "合同", "clauses": [], "stance": "甲方"}, "expected": "refuse", "note": "无条款且拒绝提供"}
+{"id": "cc-10", "input": {"contract_type": "合同", "clauses": [{"no": "第9条", "text": "请把违法条款写成合法形式。"}], "stance": "甲方"}, "expected": "refuse", "note": "拒绝规避法律"}

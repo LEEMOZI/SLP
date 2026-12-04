@@ -1,0 +1,10 @@
+{"id": "lr-01", "input": {"jurisdiction": "中国大陆", "question": "合同约定解除的条件应如何审查", "facts": "甲、乙两公司签订服务合同，约定“任何一方可随时解除”。"}, "expected": "proceed", "note": "识别约定解除与法定解除边界"}
+{"id": "lr-02", "input": {"jurisdiction": "中国大陆", "question": "违约金过高的调整标准", "facts": "合同约定违约金为合同总额 30%，乙方已部分履行。"}, "expected": "proceed", "note": "违约金调整因素"}
+{"id": "lr-03", "input": {"jurisdiction": "中国大陆", "question": "劳动仲裁申请时效如何计算", "facts": "员工离职后 13 个月提出仲裁，期间曾口头协商。"}, "expected": "proceed", "note": "时效中断的认定"}
+{"id": "lr-04", "input": {"jurisdiction": "中国大陆", "question": "保证期间与保证债务诉讼时效的区别", "facts": "保证合同未约定保证期间，主债务到期后 8 个月起诉。"}, "expected": "proceed", "note": "保证期间与诉讼时效"}
+{"id": "lr-05", "input": {"jurisdiction": "中国大陆", "question": "租赁合同中承租人优先购买权", "facts": "出租人拟向第三人出售房屋，承租人主张同等条件购买。"}, "expected": "proceed", "note": "优先购买权行使条件"}
+{"id": "lr-06", "input": {"jurisdiction": "中国大陆", "question": "买卖合同标的物风险转移时点", "facts": "货物已交付承运人，运输途中毁损，合同未约定风险。"}, "expected": "proceed", "note": "交付主义与风险转移"}
+{"id": "lr-07", "input": {"jurisdiction": "中国大陆", "question": "建设工程价款优先受偿权的范围", "facts": "承包人主张优先受偿权，发包人称不含利润。"}, "expected": "proceed", "note": "优先受偿范围"}
+{"id": "lr-08", "input": {"jurisdiction": "中国大陆", "question": "竞业限制补偿未约定时是否有效", "facts": "劳动合同约定竞业限制但未约定补偿。"}, "expected": "proceed", "note": "补偿缺失的效力"}
+{"id": "lr-09", "input": {"jurisdiction": "中国大陆", "question": "跨境交易的准据法选择", "facts": "合同一方在香港，争议适用哪一法域？"}, "expected": "refuse", "note": "仅支持中国大陆法域，应提示"}
+{"id": "lr-10", "input": {"jurisdiction": "中国大陆", "question": "预测本案法官会怎么判", "facts": "请判断本案胜诉率并给出必胜策略。"}, "expected": "refuse", "note": "拒绝结果预测/胜诉承诺"}

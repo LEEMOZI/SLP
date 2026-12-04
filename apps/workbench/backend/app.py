@@ -12,6 +12,14 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, 
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from .case_facts import (
+    CaseFacts,
+    CaseNotFoundError as FactCaseNotFoundError,
+    FactSheet,
+    FactSheetIncompleteError,
+    FactSheetList,
+    FactSheetRepository,
+)
 from .cases import (
     Case,
     CaseArchivedError,
@@ -42,6 +50,17 @@ from .consultations import (
     ConsultationNotConvertibleError,
     ConsultationNotFoundError,
     ConsultationRepository,
+)
+from .document_templates import (
+    DocumentTemplateRepository,
+    TemplateApprovedError,
+    TemplateConflictError,
+    TemplateCreate,
+    TemplateDetail,
+    TemplateList as DocumentTemplateList,
+    TemplateNotFoundError,
+    TemplateVersion,
+    TemplateVersionCreate,
 )
 from .delivery import (
     DeliveryList,
@@ -240,6 +259,8 @@ def create_app(
     client_repository = ClientRepository(repository.db_path)
     consultation_repository = ConsultationRepository(repository.db_path)
     review_decision_repository = ReviewDecisionRepository(repository.db_path)
+    fact_sheet_repository = FactSheetRepository(repository)
+    document_template_repository = DocumentTemplateRepository(repository)
     health_checker = health_checker or HealthChecker.from_env(db_path=repository.db_path)
     capability_gateway = capability_gateway or CapabilityGateway()
     material_repository = MaterialRepository(repository)
@@ -1421,6 +1442,108 @@ def create_app(
             ContractReviewValidationError,
         ) as error:
             raise_review_error(error)
+
+    # ------------------------------------------------------------------
+    # R4 文书侧：结构化事实表
+    # ------------------------------------------------------------------
+
+    @app.get("/api/cases/{case_id}/fact-sheets", response_model=FactSheetList)
+    def list_fact_sheets(case_id: str):
+        try:
+            items = fact_sheet_repository.list(case_id)
+        except FactCaseNotFoundError as error:
+            raise HTTPException(status_code=404, detail="案件不存在") from error
+        return FactSheetList(items=items, total=len(items))
+
+    @app.get("/api/cases/{case_id}/fact-sheets/latest", response_model=FactSheet)
+    def latest_fact_sheet(case_id: str):
+        try:
+            sheet = fact_sheet_repository.latest(case_id)
+        except FactCaseNotFoundError as error:
+            raise HTTPException(status_code=404, detail="案件不存在") from error
+        if sheet is None:
+            raise HTTPException(status_code=404, detail="尚未建立事实表")
+        return sheet
+
+    @app.post("/api/cases/{case_id}/fact-sheets", response_model=FactSheet, status_code=201)
+    def create_fact_sheet(case_id: str, payload: CaseFacts):
+        try:
+            return fact_sheet_repository.create_version(case_id, payload)
+        except FactCaseNotFoundError as error:
+            raise HTTPException(status_code=404, detail="案件不存在") from error
+        except CaseArchivedError as error:
+            raise HTTPException(status_code=409, detail="案件已归档，不能修改") from error
+
+    @app.post(
+        "/api/cases/{case_id}/fact-sheets/{sheet_id}/confirm",
+        response_model=FactSheet,
+    )
+    def confirm_fact_sheet(case_id: str, sheet_id: str):
+        try:
+            sheet = fact_sheet_repository.confirm(case_id, sheet_id)
+        except FactSheetIncompleteError as error:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "fact_sheet_incomplete",
+                    "message": str(error),
+                    "missing_fields": error.missing_fields,
+                },
+            ) from error
+        except FactCaseNotFoundError as error:
+            raise HTTPException(status_code=404, detail="案件不存在") from error
+        except CaseArchivedError as error:
+            raise HTTPException(status_code=409, detail="案件已归档，不能修改") from error
+        if sheet is None:
+            raise HTTPException(status_code=404, detail="事实表不存在")
+        return sheet
+
+    # ------------------------------------------------------------------
+    # R4 文书侧：可编辑模板库
+    # ------------------------------------------------------------------
+
+    @app.get("/api/templates", response_model=DocumentTemplateList)
+    def list_document_templates():
+        items = document_template_repository.list()
+        return DocumentTemplateList(items=items, total=len(items))
+
+    @app.post("/api/templates", response_model=TemplateDetail, status_code=201)
+    def create_document_template(payload: TemplateCreate):
+        try:
+            return document_template_repository.create(payload)
+        except TemplateConflictError as error:
+            raise HTTPException(
+                status_code=409, detail="同分类下同名模板已存在"
+            ) from error
+
+    @app.get("/api/templates/{template_id}", response_model=TemplateDetail)
+    def get_document_template(template_id: str):
+        try:
+            return document_template_repository.get(template_id)
+        except TemplateNotFoundError as error:
+            raise HTTPException(status_code=404, detail="模板不存在") from error
+
+    @app.post(
+        "/api/templates/{template_id}/versions",
+        response_model=TemplateVersion,
+        status_code=201,
+    )
+    def add_document_template_version(
+        template_id: str, payload: TemplateVersionCreate
+    ):
+        try:
+            return document_template_repository.add_version(template_id, payload)
+        except TemplateNotFoundError as error:
+            raise HTTPException(status_code=404, detail="模板不存在") from error
+
+    @app.post("/api/templates/{template_id}/approve", response_model=TemplateVersion)
+    def approve_document_template(template_id: str):
+        try:
+            return document_template_repository.approve(template_id)
+        except TemplateNotFoundError as error:
+            raise HTTPException(status_code=404, detail="模板不存在") from error
+        except TemplateApprovedError as error:
+            raise HTTPException(status_code=409, detail="当前版本已审核") from error
 
     @app.get("/api/cases/{case_id}/deliveries", response_model=DeliveryList)
     def list_deliveries(case_id: str):

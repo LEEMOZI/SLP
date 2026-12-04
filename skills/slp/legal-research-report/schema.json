@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "legal-research-report",
+  "type": "object",
+  "required": ["question", "facts", "jurisdiction"],
+  "properties": {
+    "question": {"type": "string", "minLength": 5, "maxLength": 500},
+    "facts": {"type": "string", "minLength": 10, "maxLength": 8000},
+    "jurisdiction": {"type": "string", "const": "中国大陆"},
+    "as_of": {"type": "string", "format": "date"},
+    "focus": {"type": "array", "items": {"type": "string"}, "maxItems": 10}
+  },
+  "additionalProperties": false
+}

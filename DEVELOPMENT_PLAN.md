@@ -413,3 +413,24 @@
   LibreOffice/Word 待补）。
 - **验证**：workbench **120/120** + adapter 38/38 = **158/158**；前端 `tsc + vite build` 通过。
 - **待人工**：用 WPS 打开样本完成检查表；第二端（LibreOffice/Word）补测。
+
+### 8.14 R4 文书侧与 Skill MVP 脚手架（2026-12-04）
+
+- **结构化事实表**（迁移 v11 `case_fact_sheets`）：版本化（draft/confirmed），字段
+  当事人/请求/金额/时间线/证据/管辖/争议焦点/备注；`missing_fields` 计算，
+  **关键项缺失时确认返回 422 `fact_sheet_incomplete` + 缺失清单**（先询问，不补造）。
+  API：`GET /api/cases/{id}/fact-sheets`（历史）、`GET .../latest`、
+  `POST .../fact-sheets`（新 draft 版本）、`POST .../fact-sheets/{id}/confirm`。
+- **可编辑模板库**（迁移 v12 `document_templates` + `document_template_versions`）：
+  模板版本化（draft/approved），字段 body / variables（key/label/required）/ 适用条件 /
+  维护人 / 审核日期；同分类同名唯一；审核后 reviewed_at 落库。
+  API：`GET/POST /api/templates`、`GET /api/templates/{id}`、
+  `POST /api/templates/{id}/versions`、`POST /api/templates/{id}/approve`。
+- **Skill MVP 脚手架**：`skills/slp/` 三项（法律检索报告 / 事实与证据梳理 / 合同条款审查），
+  每项含 SKILL.md（输入 schema、输出格式、引用格式、拒绝条件、审阅闸门）、`schema.json`、
+  `examples.jsonl`（10 条脱敏合成样例：proceed / ask_missing / refuse，不含标准法律答案）。
+  校验脚本：`scripts/skills/make_skill_examples.py`、`scripts/skills/validate_skills.py`（实跑 OK）。
+  **未接入任务向导**：按规划须律师审阅通过后注册（当前模板注册表不含这三项 Skill）。
+- **验证**：workbench **126/126**（新增 `test_r4_documents.py` 6 项：事实表缺失/确认/归一化/
+  归档只读/404、模板创建/版本/审核/校验）；Skill 结构校验通过。
+- **待人工**：律师审阅三项 Skill；WPS 修订样本核验；第二端验证（已决定暂缓）。

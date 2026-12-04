@@ -13,6 +13,8 @@ MIGRATION_VERSIONS = {
     8: "litigation_documents",
     9: "clients_contacts_consultations_members",
     10: "review_risk_decisions",
+    11: "case_fact_sheets",
+    12: "document_template_library",
 }
 
 
@@ -506,4 +508,64 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (10, MIGRATION_VERSIONS[10]),
+        )
+
+    if 11 not in applied:
+        # R4 文书侧：结构化案件事实表（版本化；缺失关键项不确认）。
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS case_fact_sheets (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(id),
+                version_number INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'draft',
+                facts TEXT NOT NULL DEFAULT '{}',
+                missing_fields TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL,
+                confirmed_at TEXT,
+                UNIQUE(case_id, version_number)
+            );
+            CREATE INDEX IF NOT EXISTS idx_case_fact_sheets
+            ON case_fact_sheets(case_id, version_number DESC);
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (11, MIGRATION_VERSIONS[11]),
+        )
+
+    if 12 not in applied:
+        # R4 文书侧：可编辑模板库（模板 + 不可变版本，审核留痕）。
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS document_templates (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                normalized_name TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT '其他',
+                current_version_id TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(category, normalized_name)
+            );
+            CREATE TABLE IF NOT EXISTS document_template_versions (
+                id TEXT PRIMARY KEY,
+                template_id TEXT NOT NULL REFERENCES document_templates(id),
+                version_number INTEGER NOT NULL,
+                body TEXT NOT NULL,
+                variables TEXT NOT NULL DEFAULT '[]',
+                applicable_conditions TEXT NOT NULL DEFAULT '',
+                maintainer TEXT NOT NULL DEFAULT '',
+                reviewed_at TEXT,
+                status TEXT NOT NULL DEFAULT 'draft',
+                created_at TEXT NOT NULL,
+                UNIQUE(template_id, version_number)
+            );
+            CREATE INDEX IF NOT EXISTS idx_template_versions
+            ON document_template_versions(template_id, version_number DESC);
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (12, MIGRATION_VERSIONS[12]),
         )
