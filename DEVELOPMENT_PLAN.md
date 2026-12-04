@@ -309,3 +309,15 @@
   summary/review/litigation 的 created/confirmed、delivery.exported；支持逗号分隔 `types` 过滤、
   `cursor/limit` 分页（按时间倒序，`next_cursor`）。无新表，只读。测试 101/101。
 - **未做（R2 后续）**：任务模板、前端 UI；这些依赖本刀数据模型。
+
+### 8.7 R2 前端接入（2026-12-04）
+
+- **首页概览**（`HomeOverview.tsx`）：`/api/home` 计数卡片（进行中任务/待审核成果/解析失败材料/进行中咨询）、
+  最近案件快捷打开、咨询「转为案件」按钮（确认后调用 convert 并打开新案件）。
+- **案件扩展字段**：案件头部展示案号/类型/管辖/阶段/客户/负责人/对方与保密级别徽标；
+  「编辑信息」对话框（`CaseEditDialog.tsx`）调用 `PATCH /api/cases/{id}`，含客户下拉。
+- **客户与联系人**（`ClientsDialog.tsx`）：新建/列出客户、查看与新增联系人（`/api/clients*`）。
+- **案件时间线**（`CaseTimeline.tsx`）：`/api/cases/{id}/timeline` 只读列表 + 「加载更多」分页。
+- **验证**：`tsc --noEmit` + `vite build` 通过；独立端口（8799）+ 临时数据目录冒烟全链路通过
+  （客户→咨询→转案→PATCH→成员→时间线→home）；后端测试 101/101。
+- **未做**：v0.2.4 桌面包重构建（前端改动需重新打包才能进 DMG）；界面人工走查。

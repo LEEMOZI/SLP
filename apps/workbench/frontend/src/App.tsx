@@ -4,13 +4,26 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import CaseDashboard from "./CaseDashboard";
+import CaseEditDialog from "./CaseEditDialog";
+import CaseTimeline from "./CaseTimeline";
+import ClientsDialog from "./ClientsDialog";
+import HomeOverview from "./HomeOverview";
 import ContractReviewPanel from "./ContractReviewPanel";
 import LitigationDraftingPanel from "./LitigationDraftingPanel";
 import MaterialsPanel from "./MaterialsPanel";
 import ResearchPanel from "./ResearchPanel";
 import SearchPanel from "./SearchPanel";
 import TaskCenter from "./TaskCenter";
-import type { CaseItem, ReadinessReport, SourceReference, TaskItem } from "./types";
+import type {
+  CaseItem,
+  CaseUpdatePayload,
+  ClientItem,
+  ConsultationItem,
+  HomeData,
+  ReadinessReport,
+  SourceReference,
+  TaskItem,
+} from "./types";
 
 type WorkspaceTab = "materials" | "search" | "research" | "contract" | "litigation" | "tasks";
 
@@ -44,6 +57,13 @@ export default function App() {
   const [stagedSources, setStagedSources] = useState<SourceReference[]>([]);
   const [researchRefreshToken, setResearchRefreshToken] = useState(0);
   const [addingResearch, setAddingResearch] = useState(false);
+  const [home, setHome] = useState<HomeData | null>(null);
+  const [loadingHome, setLoadingHome] = useState(true);
+  const [clients, setClients] = useState<ClientItem[]>([]);
+  const [clientsDialogOpen, setClientsDialogOpen] = useState(false);
+  const [caseEditorOpen, setCaseEditorOpen] = useState(false);
+  const [savingCase, setSavingCase] = useState(false);
+  const [convertingId, setConvertingId] = useState<string | null>(null);
 
   const loadCases = useCallback(async () => {
     setLoadingCases(true);
@@ -71,6 +91,25 @@ export default function App() {
     }
   }, []);
 
+  const loadHome = useCallback(async () => {
+    setLoadingHome(true);
+    try {
+      setHome(await api.home());
+    } catch {
+      // 首页概览失败不阻塞案件操作
+    } finally {
+      setLoadingHome(false);
+    }
+  }, []);
+
+  const loadClients = useCallback(async () => {
+    try {
+      setClients((await api.listClients()).items);
+    } catch {
+      // 客户列表失败时编辑对话框降级为“未关联客户”
+    }
+  }, []);
+
   useEffect(() => {
     void loadCases();
   }, [loadCases]);
@@ -78,6 +117,10 @@ export default function App() {
   useEffect(() => {
     void loadReadiness();
   }, [loadReadiness]);
+
+  useEffect(() => {
+    void loadHome();
+  }, [loadHome]);
 
   useEffect(() => {
     setActiveSummaryId(null);
@@ -126,6 +169,7 @@ export default function App() {
       setNotice(`案件“${created.name}”已创建`);
       setError("");
       await loadCases();
+      await loadHome();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "案件创建失败");
     } finally {
@@ -139,6 +183,7 @@ export default function App() {
       setSelectedCase(opened);
       setError("");
       await loadCases();
+      await loadHome();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "案件打开失败");
     }
@@ -152,8 +197,50 @@ export default function App() {
       setNotice(`案件“${archived.name}”已归档`);
       setError("");
       await loadCases();
+      await loadHome();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "案件归档失败");
+    }
+  }
+
+  async function handleConvertConsultation(item: ConsultationItem) {
+    if (!window.confirm(`将咨询“${item.title}”转为案件？`)) return;
+    setConvertingId(item.id);
+    try {
+      const created = await api.convertConsultation(item.id);
+      const opened = await api.openCase(created.id);
+      setSelectedCase(opened);
+      setNotice(`咨询“${item.title}”已转为案件`);
+      setError("");
+      await loadCases();
+      await loadHome();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "咨询转案件失败");
+    } finally {
+      setConvertingId(null);
+    }
+  }
+
+  async function openCaseEditor() {
+    setCaseEditorOpen(true);
+    await loadClients();
+  }
+
+  async function handleSaveCase(payload: CaseUpdatePayload) {
+    if (!selectedCase) return;
+    setSavingCase(true);
+    try {
+      const updated = await api.updateCase(selectedCase.id, payload);
+      setSelectedCase(updated);
+      setCaseEditorOpen(false);
+      setNotice("案件信息已更新");
+      setError("");
+      await loadCases();
+      await loadHome();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "案件信息保存失败");
+    } finally {
+      setSavingCase(false);
     }
   }
 
@@ -281,6 +368,15 @@ export default function App() {
         {view === "tasks" ? (
           <TaskCenter cases={cases} onRetryTask={handleRetryTask} />
         ) : (
+        <>
+        <HomeOverview
+          home={home}
+          loading={loadingHome}
+          convertingId={convertingId}
+          onOpenCase={(caseId) => void handleOpen(caseId)}
+          onConvert={(item) => void handleConvertConsultation(item)}
+          onOpenClients={() => { setClientsDialogOpen(true); void loadClients(); }}
+        />
         <div className="workspace-layout">
           <aside className="case-panel" aria-labelledby="case-list-title">
             <div className="case-panel-heading">
@@ -336,11 +432,28 @@ export default function App() {
                     <div className="case-title-row">
                       <h2>{selectedCase.name}</h2>
                       {selectedCase.archived_at && <span className="archived-badge">已归档</span>}
+                      {selectedCase.confidentiality !== "normal" && (
+                        <span className={`archived-badge confidentiality-${selectedCase.confidentiality}`}>
+                          {selectedCase.confidentiality === "secret" ? "绝密" : "保密"}
+                        </span>
+                      )}
                     </div>
                     <p>案件编号 {selectedCase.id}</p>
+                    <div className="case-tags">
+                      {selectedCase.case_no && <span className="case-tag">案号：{selectedCase.case_no}</span>}
+                      {selectedCase.case_type && <span className="case-tag">{selectedCase.case_type}</span>}
+                      {selectedCase.jurisdiction && <span className="case-tag">{selectedCase.jurisdiction}</span>}
+                      {selectedCase.stage && <span className="case-tag">阶段：{selectedCase.stage}</span>}
+                      {selectedCase.client_name && <span className="case-tag">客户：{selectedCase.client_name}</span>}
+                      {selectedCase.lead_user && <span className="case-tag">负责人：{selectedCase.lead_user}</span>}
+                      {selectedCase.opposing_party && <span className="case-tag">对方：{selectedCase.opposing_party}</span>}
+                    </div>
                   </div>
                   {!selectedCase.archived_at && (
-                    <button className="button danger-quiet" type="button" onClick={() => void handleArchive()}>归档案件</button>
+                    <div className="workspace-actions">
+                      <button className="button secondary" type="button" onClick={() => void openCaseEditor()}>编辑信息</button>
+                      <button className="button danger-quiet" type="button" onClick={() => void handleArchive()}>归档案件</button>
+                    </div>
                   )}
                 </div>
                 <div className="case-metadata">
@@ -349,6 +462,7 @@ export default function App() {
                   <div><span>最近更新</span><strong>{formatDate(selectedCase.updated_at)}</strong></div>
                 </div>
                 <CaseDashboard caseId={selectedCase.id} refreshToken={researchRefreshToken} />
+                <CaseTimeline caseId={selectedCase.id} refreshToken={researchRefreshToken} />
                 <div className="workspace-tabs" role="tablist" aria-label="案件功能">
                   <button type="button" role="tab" aria-selected={workspaceTab === "materials"} className={workspaceTab === "materials" ? "active" : ""} onClick={() => { setWorkspaceTab("materials"); setRetryTask(null); }}>材料</button>
                   <button type="button" role="tab" aria-selected={workspaceTab === "search"} className={workspaceTab === "search" ? "active" : ""} onClick={() => { setWorkspaceTab("search"); setRetryTask(null); }}>检索</button>
@@ -418,6 +532,7 @@ export default function App() {
             )}
           </section>
         </div>
+        </>
         )}
       </main>
 
@@ -455,6 +570,23 @@ export default function App() {
             </form>
           </section>
         </div>
+      )}
+
+      {caseEditorOpen && selectedCase && (
+        <CaseEditDialog
+          caseItem={selectedCase}
+          clients={clients}
+          busy={savingCase}
+          onSave={(payload) => void handleSaveCase(payload)}
+          onClose={() => setCaseEditorOpen(false)}
+        />
+      )}
+
+      {clientsDialogOpen && (
+        <ClientsDialog
+          onClose={() => setClientsDialogOpen(false)}
+          onChanged={() => { void loadClients(); }}
+        />
       )}
     </div>
   );

@@ -1,3 +1,5 @@
+export type Confidentiality = "normal" | "confidential" | "secret";
+
 export interface CaseItem {
   id: string;
   name: string;
@@ -5,6 +7,107 @@ export interface CaseItem {
   updated_at: string;
   last_opened_at: string | null;
   archived_at: string | null;
+  case_no: string;
+  case_type: string;
+  jurisdiction: string;
+  stage: string;
+  client_id: string | null;
+  client_name: string | null;
+  lead_user: string;
+  opposing_party: string;
+  confidentiality: Confidentiality;
+}
+
+export interface CaseUpdatePayload {
+  case_no?: string;
+  case_type?: string;
+  jurisdiction?: string;
+  stage?: string;
+  client_id?: string | null;
+  lead_user?: string;
+  opposing_party?: string;
+  confidentiality?: Confidentiality;
+}
+
+export interface ClientItem {
+  id: string;
+  name: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClientList {
+  items: ClientItem[];
+  total: number;
+}
+
+export interface ContactItem {
+  id: string;
+  client_id: string | null;
+  name: string;
+  role: string;
+  phone: string;
+  email: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContactList {
+  items: ContactItem[];
+  total: number;
+}
+
+export interface ContactCreate {
+  name: string;
+  role?: string;
+  phone?: string;
+  email?: string;
+  notes?: string;
+}
+
+export interface ConsultationItem {
+  id: string;
+  client_id: string | null;
+  title: string;
+  summary: string;
+  status: "open" | "converted" | "closed";
+  case_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConsultationList {
+  items: ConsultationItem[];
+  total: number;
+}
+
+export interface HomeCounts {
+  active_tasks: number;
+  unconfirmed_outputs: number;
+  failed_materials: number;
+}
+
+export interface HomeData {
+  recent_cases: CaseItem[];
+  open_consultations: ConsultationItem[];
+  counts: HomeCounts;
+  services: ReadinessReport;
+}
+
+export interface TimelineEvent {
+  id: string;
+  type: string;
+  title: string;
+  at: string;
+  detail: Record<string, unknown>;
+}
+
+export interface TimelinePage {
+  items: TimelineEvent[];
+  total: number;
+  next_cursor: number | null;
 }
 
 export interface CaseList {

@@ -660,3 +660,56 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .recent-item.status-cancelled .recent-status-icon { color: var(--muted); }
 .recent-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-time { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+
+/* ===== R2 首页概览 ===== */
+.home-overview { margin-bottom: 26px; }
+.home-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.home-count-card { padding: 16px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.home-count-card strong { display: block; color: var(--ink); font-family: Georgia, serif; font-size: 24px; }
+.home-count-card span { color: var(--muted); font-size: 12px; }
+.home-count-card.attention { background: #fbf7ec; border-color: #e3d6b6; }
+.home-count-card.danger { background: #fdf3f2; border-color: #efceca; }
+.home-block { margin-top: 16px; }
+.home-block h3 { margin: 0 0 10px; color: #3d544e; font-size: 14px; }
+.home-case-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.home-case-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; color: #334a45; background: #fff; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; }
+.home-case-chip em { color: #8b7952; font-size: 10px; font-style: normal; }
+.home-case-chip:hover { background: #f7faf8; border-color: #b9cdc3; }
+.consultation-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.consultation-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.consultation-item strong { display: block; color: #2d4440; font-size: 13px; }
+.consultation-item span { display: block; margin-top: 4px; color: #8b9894; font-size: 10px; }
+
+/* ===== R2 案件扩展字段 ===== */
+.case-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.case-tag { padding: 4px 8px; color: #4a625b; background: #f2f6f3; border: 1px solid #dfe9e2; border-radius: 5px; font-size: 10px; }
+.workspace-actions { display: flex; gap: 8px; }
+.archived-badge.confidentiality-confidential { color: #7a6330; background: #f6efdd; }
+.archived-badge.confidentiality-secret { color: #83362f; background: #fbeceb; }
+
+/* ===== R2 编辑/客户对话框 ===== */
+.dialog-wide { width: min(720px, 100%); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.clients-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; }
+.clients-column, .contacts-column { min-width: 0; }
+.contacts-column h3 { margin: 0 0 10px; color: #2d4440; font-size: 15px; }
+.inline-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.client-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+.client-list-item { padding: 10px 12px; text-align: left; background: #f8faf8; border: 1px solid transparent; border-radius: 8px; }
+.client-list-item:hover { background: #eef3ef; }
+.client-list-item.selected { background: var(--accent-soft); border-color: #c7ddd3; }
+.client-list-item strong { display: block; color: #2d4440; font-size: 13px; }
+.client-list-item span { display: block; margin-top: 4px; overflow: hidden; color: #87948f; font-size: 10px; white-space: nowrap; text-overflow: ellipsis; }
+.contact-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; margin: 0 0 14px; padding: 0; overflow-y: auto; list-style: none; }
+.contact-item { padding: 10px 12px; background: #f8faf8; border-radius: 8px; }
+.contact-item strong { display: block; color: #2d4440; font-size: 13px; }
+.contact-item span { display: block; margin-top: 4px; color: #87948f; font-size: 10px; }
+
+/* ===== R2 案件时间线 ===== */
+.timeline-panel { margin-top: 18px; }
+.timeline-list { display: flex; flex-direction: column; margin: 0 0 12px; padding: 0; list-style: none; }
+.timeline-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px dashed #e5ece7; }
+.timeline-item:last-child { border-bottom: 0; }
+.timeline-icon { width: 26px; height: 26px; flex: 0 0 auto; display: grid; place-items: center; background: #f1f6f2; border-radius: 7px; font-size: 13px; }
+.timeline-body strong { display: block; color: #334a45; font-size: 12px; font-weight: 600; }
+.timeline-body span { display: block; margin-top: 3px; color: #94a09c; font-size: 10px; }

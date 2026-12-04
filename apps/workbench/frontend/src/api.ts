@@ -4,6 +4,14 @@ import type {
   CaseDashboardData,
   CaseItem,
   CaseList,
+  CaseUpdatePayload,
+  ClientItem,
+  ClientList,
+  ConsultationItem,
+  ConsultationList,
+  ContactCreate,
+  ContactItem,
+  ContactList,
   ContractReviewCreate,
   ContractReviewDetail,
   ContractReviewList,
@@ -11,6 +19,7 @@ import type {
   DeliveryVersion,
   DemoOutcome,
   EvidenceDetail,
+  HomeData,
   LitigationDocumentCreate,
   LitigationDocumentDetail,
   LitigationDocumentList,
@@ -31,6 +40,7 @@ import type {
   TaskDetail,
   TaskItem,
   TaskList,
+  TimelinePage,
 } from "./types";
 
 export class ApiRequestError extends Error {
@@ -95,11 +105,36 @@ export function createRequestKey() {
 
 export const api = {
   readiness: () => request<ReadinessReport>("/api/readiness"),
+  home: () => request<HomeData>("/api/home"),
   capabilities: () => request<Capabilities>("/api/capabilities"),
   listCases: (includeArchived: boolean) =>
     request<CaseList>(`/api/cases?include_archived=${includeArchived}`),
   createCase: (name: string) =>
     request<CaseItem>("/api/cases", { method: "POST", body: JSON.stringify({ name }) }),
+  updateCase: (caseId: string, payload: CaseUpdatePayload) =>
+    request<CaseItem>(`/api/cases/${caseId}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  caseTimeline: (caseId: string, cursor = 0, limit = 20, types?: string) => {
+    const params = new URLSearchParams({ cursor: String(cursor), limit: String(limit) });
+    if (types) params.set("types", types);
+    return request<TimelinePage>(`/api/cases/${caseId}/timeline?${params}`);
+  },
+  listClients: () => request<ClientList>("/api/clients"),
+  createClient: (name: string, notes = "") =>
+    request<ClientItem>("/api/clients", { method: "POST", body: JSON.stringify({ name, notes }) }),
+  listContacts: (clientId: string) =>
+    request<ContactList>(`/api/clients/${clientId}/contacts`),
+  createContact: (clientId: string, payload: ContactCreate) =>
+    request<ContactItem>(`/api/clients/${clientId}/contacts`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listConsultations: (status = "open") =>
+    request<ConsultationList>(`/api/consultations?status=${encodeURIComponent(status)}`),
+  convertConsultation: (consultationId: string, name?: string) =>
+    request<CaseItem>(`/api/consultations/${consultationId}/convert`, {
+      method: "POST",
+      body: JSON.stringify(name ? { name } : {}),
+    }),
   openCase: (caseId: string) =>
     request<CaseItem>(`/api/cases/${caseId}/open`, { method: "POST" }),
   archiveCase: (caseId: string) =>
