@@ -268,3 +268,17 @@
   只服务已发布版本；不发布则自动更新不可见）；② 清理 v0.2.0 草稿；③ 令牌轮换人工步骤（生成
   `~/.slp/tokens/*.token`、launchd 重载、重跑 `install_mcp.sh --apply`、确认旧值失效）；
   ④ PoC-C 人工双端验证。
+
+### 8.5 v0.2.3 收官（2026-12-04）
+
+- **tag 对齐**：v0.2.3 原指 `5239a76`，但发布资产由 `c59322b`（新图标 + 启动修复）构建；
+  已按用户确认 force-push tag 至 `c59322b`，远端 `main` 与 tag 一致（后续 docs 提交除外）。
+- **Release 说明补全**：v0.2.3 notes 改为正式更新说明（图标/启动/双托盘/单实例/签名修复/安全合入/安装与校验值）。
+- **主检出同步**：`/Users/simon/Documents/1-SLP` 由 `20572b2` → `c59322b`；tracked 未提交改动存
+  `git stash`（pre-sync-20261204），patch 与 51 个冲突类未跟踪文件备份在 `~/slp-sync-backup-20261204/`。
+- **launchd 重载**：LaunchAgents 三个 plist 实际仍是旧版（此前第 2 步未落地），已替换为仓库新版
+  （`--auth-token-from-file`）并 `bootout/bootstrap` 重载。实测：`8765 /health` 返回
+  `data.vector_store_modified_at`；`8767 /health` 不再返回 `db_path`；`8766` 正常。
+- **仍待人工**：应用安装/升级验收（启动占位页、单托盘、v0.2.2→v0.2.3）；WK 后台暂停/作废；
+  法宝每周用量巡检入台账；DSH 端 `install_mcp.sh --apply`（需 `SLP_MCP_TOKEN` / `PKULAW_TOKEN` / `WK_API_TOKEN`）；
+  PoC-C 人工双端验证。
