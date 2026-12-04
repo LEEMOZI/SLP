@@ -304,4 +304,8 @@
   `client_name`）、进行中咨询（open，≤5）、计数（`active_tasks`=queued/running；
   `unconfirmed_outputs`=三类成果 current version 非 confirmed 之和；`failed_materials`）、
   服务状态（复用 `ReadinessReport` 四状态）。测试 98/98。
-- **未做（R2 后续）**：案件时间线、任务模板、前端 UI；这些依赖本刀数据模型。
+- **案件时间线（2026-12-04 同日补）**：`GET /api/cases/{id}/timeline`（`backend/timeline.py`）——
+  聚合 case.created/archived、material.uploaded/parsed、consultation.created、
+  summary/review/litigation 的 created/confirmed、delivery.exported；支持逗号分隔 `types` 过滤、
+  `cursor/limit` 分页（按时间倒序，`next_cursor`）。无新表，只读。测试 101/101。
+- **未做（R2 后续）**：任务模板、前端 UI；这些依赖本刀数据模型。
