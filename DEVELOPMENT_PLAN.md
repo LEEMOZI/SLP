@@ -447,3 +447,18 @@
   `reject` 置灰划线并标注不纳入修订版。
 - **验证**：`tsc --noEmit` + `vite build` 通过（51 modules）；后端 126/126（本轮无后端变更）。
 - **未做**：整篇文档级 diff（当前为条款级）；模板变量渲染/生成（本轮仅库管理）；界面人工走查。
+
+### 8.16 v0.2.5 发布（2026-12-04）
+
+- 版本 0.2.5（`5e5fa90`，tag 同名）；CI run `47311609072` success。
+- **Release v0.2.5 已发布**：DMG 53,972,031B（sha256 `c7f7e9b3…`）、tarball 52,423,131B、`.sig`、
+  `latest.json`（匿名端点 version=0.2.5）。
+- 验证：`hdiutil verify` VALID；`codesign --verify --deep --strict` valid on disk + satisfies DR；
+  `CFBundleShortVersionString=0.2.5`。
+- **打包关键项核验**：`pyi-archive_viewer` 确认 onefile 内含
+  `docx_editor/ooxml/templates/{comments,commentsExtended,commentsExtensible,…}.xml`；
+  从 DMG 提取的 `slp-workbench` 二进制真机启动成功（`/api/readiness` 4/4），
+  证明 `docx-editor` 模块导入与数据收集均生效。
+- 覆盖内容：R4 全部（修订适配层/风险决策/条款差异视图/结构化事实表/模板库）+ R2 全部。
+- 待人工：桌面版跑「审查→决策→生成修订版 DOCX」；WPS 核验 `redline-sample.docx`；
+  律师审阅三项 Skill；第二端验证继续暂缓。
