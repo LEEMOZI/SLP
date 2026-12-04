@@ -29,6 +29,9 @@ import type {
   MaterialUploadResult,
   ReadinessReport,
   RedlineExportResult,
+  RiskDecision,
+  RiskDecisionList,
+  RiskDecisionUpsert,
   CitationIssue,
   SearchAttemptView,
   SearchCreate,
@@ -226,6 +229,13 @@ export const api = {
     request<RedlineExportResult>(`/api/reviews/${reviewId}/redline`, {
       method: "POST",
       body: JSON.stringify({}),
+    }),
+  listRiskDecisions: (reviewId: string) =>
+    request<RiskDecisionList>(`/api/reviews/${reviewId}/decisions`),
+  putRiskDecision: (reviewId: string, riskIndex: number, payload: RiskDecisionUpsert) =>
+    request<RiskDecision>(`/api/reviews/${reviewId}/decisions/${riskIndex}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
     }),
   generateReview: (reviewId: string, clientRequestId?: string) =>
     request<TaskDetail>(`/api/reviews/${reviewId}/generate`, {

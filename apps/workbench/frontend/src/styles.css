@@ -439,6 +439,14 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .risk-card.risk-medium .risk-excerpt { color: #96600d; }
 .risk-issue, .risk-suggestion, .risk-basis { font-size: 9px; color: #44544c; line-height: 1.55; margin: 2px 0; overflow-wrap: anywhere; }
 .risk-suggestion strong { color: #37544b; }
+.risk-decision { margin-top: 6px; padding: 4px 7px; border-radius: 5px; font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.risk-decision.accept { color: #2f6b4f; background: #eef7f1; }
+.risk-decision.edit { color: #7a6330; background: #fbf7ec; }
+.risk-decision.reject { color: #8a3a34; background: #fdf1ef; }
+.decision-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.decision-actions .button { padding: 4px 9px; font-size: 9px; }
+.risk-edit { margin-top: 6px; }
+.risk-edit .text-input { width: 100%; margin-bottom: 6px; font-size: 10px; }
 .review-editor { margin-top: 16px; padding: 12px; background: #fafcfa; border: 1px solid var(--line); border-radius: 9px; }
 .review-editor h4 { font-size: 10px; color: #37544b; margin: 0 0 6px; }
 .review-body { width: 100%; padding: 9px; font-size: 10px; line-height: 1.7; font-family: ui-monospace, Menlo, sans-serif; border: 1px solid #dbe4e0; border-radius: 6px; background: #fff; min-height: 220px; resize: vertical; }

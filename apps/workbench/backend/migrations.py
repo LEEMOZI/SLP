@@ -12,6 +12,7 @@ MIGRATION_VERSIONS = {
     7: "delivery_polymorphic",
     8: "litigation_documents",
     9: "clients_contacts_consultations_members",
+    10: "review_risk_decisions",
 }
 
 
@@ -481,4 +482,28 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (9, MIGRATION_VERSIONS[9]),
+        )
+
+    if 10 not in applied:
+        # R4 辅助界面：逐条风险决策（接受/编辑/驳回），按审查版本留痕。
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS review_risk_decisions (
+                id TEXT PRIMARY KEY,
+                review_id TEXT NOT NULL REFERENCES contract_reviews(id),
+                version_id TEXT NOT NULL REFERENCES contract_review_versions(id),
+                risk_index INTEGER NOT NULL,
+                decision TEXT NOT NULL,
+                revision TEXT NOT NULL DEFAULT '',
+                reason TEXT NOT NULL DEFAULT '',
+                decided_at TEXT NOT NULL,
+                UNIQUE(version_id, risk_index)
+            );
+            CREATE INDEX IF NOT EXISTS idx_review_risk_decisions
+            ON review_risk_decisions(review_id, version_id);
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (10, MIGRATION_VERSIONS[10]),
         )

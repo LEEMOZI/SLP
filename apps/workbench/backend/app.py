@@ -132,6 +132,12 @@ from .redline import (
     apply_suggestions,
     suggestions_from_risks,
 )
+from .review_decisions import (
+    ReviewDecisionRepository,
+    RiskDecision,
+    RiskDecisionList,
+    RiskDecisionUpsert,
+)
 from .task_demo import DemoTaskCreate, register_demo_handler
 from .templates import (
     LITIGATION_TITLES,
@@ -233,6 +239,7 @@ def create_app(
     repository = repository or CaseRepository(data_dir / "workbench.db")
     client_repository = ClientRepository(repository.db_path)
     consultation_repository = ConsultationRepository(repository.db_path)
+    review_decision_repository = ReviewDecisionRepository(repository.db_path)
     health_checker = health_checker or HealthChecker.from_env(db_path=repository.db_path)
     capability_gateway = capability_gateway or CapabilityGateway()
     material_repository = MaterialRepository(repository)
@@ -1310,7 +1317,8 @@ def create_app(
             if payload is not None and payload.suggestions is not None:
                 suggestions = payload.suggestions
             else:
-                suggestions = suggestions_from_risks(version.risks)
+                decisions = review_decision_repository.list(review.id, version.id)
+                suggestions = suggestions_from_risks(version.risks, decisions)
             if not suggestions:
                 raise ContractReviewValidationError(
                     "没有可生成修订的建议（需同时具备条款引用与修改后条款）"
@@ -1356,6 +1364,56 @@ def create_app(
                 task_id=version.task_id,
             )
             return RedlineExportResult(delivery=delivery, report=report)
+        except (
+            ContractReviewNotFoundError,
+            TaskCaseNotFoundError,
+            CaseArchivedError,
+            ContractReviewValidationError,
+        ) as error:
+            raise_review_error(error)
+
+    @app.get(
+        "/api/reviews/{review_id}/decisions",
+        response_model=RiskDecisionList,
+    )
+    def list_review_decisions(review_id: str):
+        try:
+            contract_review_repository.get(review_id)
+            detail = contract_review_repository.detail(review_id)
+            version = detail.current_version
+            if version is None:
+                raise ContractReviewValidationError("尚无审查版本")
+            items = review_decision_repository.list(review_id, version.id)
+            return RiskDecisionList(items=items, total=len(items))
+        except (
+            ContractReviewNotFoundError,
+            TaskCaseNotFoundError,
+            CaseArchivedError,
+            ContractReviewValidationError,
+        ) as error:
+            raise_review_error(error)
+
+    @app.put(
+        "/api/reviews/{review_id}/decisions/{risk_index}",
+        response_model=RiskDecision,
+    )
+    def put_review_decision(
+        review_id: str,
+        risk_index: int,
+        payload: RiskDecisionUpsert,
+    ):
+        try:
+            review = contract_review_repository.get(review_id)
+            contract_review_repository.require_case(review.case_id, writable=True)
+            detail = contract_review_repository.detail(review_id)
+            version = detail.current_version
+            if version is None:
+                raise ContractReviewValidationError("尚无审查版本")
+            if risk_index < 0 or risk_index >= len(version.risks):
+                raise HTTPException(status_code=404, detail="风险条目不存在")
+            return review_decision_repository.upsert(
+                review_id, version.id, risk_index, payload
+            )
         except (
             ContractReviewNotFoundError,
             TaskCaseNotFoundError,

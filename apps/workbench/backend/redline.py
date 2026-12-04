@@ -77,16 +77,26 @@ def _note(suggestion: RedlineSuggestion) -> Optional[str]:
     return "；".join(parts) if parts else None
 
 
-def suggestions_from_risks(risks) -> List[RedlineSuggestion]:
-    """把合同审查的结构化风险映射为修订建议。
+def suggestions_from_risks(risks, decisions=None) -> List[RedlineSuggestion]:
+    """把合同审查风险 + 逐条决策映射为修订建议。
 
-    只有同时具备条款引用（excerpt）与**修改后条款（revision）**的风险才可生成修订；
-    `suggestion` 只是修改方向说明，不能当作替换文本使用。缺少任一项的风险不参与。
+    - 只有同时具备条款引用（excerpt）与修改后条款（revision）的风险才可生成修订；
+    - 传入 decisions 时：reject 跳过；edit 用决策中的 revision 覆盖；accept 用风险自带 revision；
+    - `suggestion` 只是修改方向说明，不能当作替换文本。
     """
+    decision_map = {
+        decision.risk_index: decision for decision in (decisions or [])
+    }
     suggestions: List[RedlineSuggestion] = []
-    for risk in risks:
+    for index, risk in enumerate(risks):
         excerpt = (getattr(risk, "excerpt", "") or "").strip()
         revision = (getattr(risk, "revision", "") or "").strip()
+        decision = decision_map.get(index)
+        if decision is not None:
+            if decision.decision == "reject":
+                continue
+            if decision.decision == "edit":
+                revision = (decision.revision or "").strip()
         if not excerpt or not revision:
             continue
         suggestions.append(

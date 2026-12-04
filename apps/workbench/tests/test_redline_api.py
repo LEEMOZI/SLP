@@ -193,3 +193,87 @@ def test_no_applicable_suggestions_returns_422(redline_client):
     detail = response.json()["detail"]
     assert detail["code"] == "no_redline_applied"
     assert detail["report"]["applied"] == 0
+
+
+# ---------------------------------------------------------------------------
+# 逐条决策（接受/编辑/驳回）与版本轨迹
+# ---------------------------------------------------------------------------
+
+
+def test_risk_decisions_upsert_and_validation(redline_client):
+    client = redline_client
+    _case, _material_id, review_id = _prepare_review(client, RISK_PARAGRAPHS)
+
+    empty = client.get(f"/api/reviews/{review_id}/decisions").json()
+    assert empty == {"items": [], "total": 0}
+
+    accepted = client.put(
+        f"/api/reviews/{review_id}/decisions/0", json={"decision": "accept"}
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["decision"] == "accept"
+
+    edited = client.put(
+        f"/api/reviews/{review_id}/decisions/1",
+        json={"decision": "edit", "revision": "经编辑的第八条全文。"},
+    )
+    assert edited.status_code == 200
+    assert edited.json()["revision"] == "经编辑的第八条全文。"
+
+    rejected = client.put(
+        f"/api/reviews/{review_id}/decisions/2",
+        json={"decision": "reject", "reason": "商业上接受该风险"},
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()["reason"] == "商业上接受该风险"
+
+    # 同一风险 upsert 覆盖
+    changed = client.put(
+        f"/api/reviews/{review_id}/decisions/0",
+        json={"decision": "reject", "reason": "改为驳回"},
+    )
+    assert changed.json()["decision"] == "reject"
+    listed = client.get(f"/api/reviews/{review_id}/decisions").json()
+    assert listed["total"] == 3
+
+    edit_without_revision = client.put(
+        f"/api/reviews/{review_id}/decisions/1", json={"decision": "edit"}
+    )
+    assert edit_without_revision.status_code == 422
+    reject_without_reason = client.put(
+        f"/api/reviews/{review_id}/decisions/1", json={"decision": "reject"}
+    )
+    assert reject_without_reason.status_code == 422
+    assert (
+        client.put(f"/api/reviews/{review_id}/decisions/99", json={"decision": "accept"})
+        .status_code
+        == 404
+    )
+
+
+def test_redline_respects_decisions(redline_client):
+    client = redline_client
+    _case, _material_id, review_id = _prepare_review(client, RISK_PARAGRAPHS)
+
+    assert client.put(
+        f"/api/reviews/{review_id}/decisions/0",
+        json={"decision": "reject", "reason": "接受该风险"},
+    ).status_code == 200
+    assert client.put(
+        f"/api/reviews/{review_id}/decisions/1",
+        json={"decision": "edit", "revision": "经编辑的第八条全文。"},
+    ).status_code == 200
+    assert client.put(
+        f"/api/reviews/{review_id}/decisions/2", json={"decision": "accept"}
+    ).status_code == 200
+
+    response = client.post(f"/api/reviews/{review_id}/redline")
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["report"]["applied"] == 2  # reject 的 0 被排除
+
+    xml = _document_xml(
+        client.get(f"/api/deliveries/{body['delivery']['id']}/download").content
+    )
+    assert "经编辑的第八条全文。" in xml
+    assert "第 12 条 违约金以实际损失的 1.3 倍为限。" not in xml  # 被驳回

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ContractReview, ContractReviewDetail, DeliveryVersion, Material, RiskItem } from "./types";
+import type { ContractReview, ContractReviewDetail, DeliveryVersion, Material, RiskDecision, RiskDecisionUpsert, RiskItem } from "./types";
 import { api, ApiRequestError } from "./api";
 
 type RiskLevel = RiskItem["level"];
@@ -32,6 +32,10 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
   const [materials, setMaterials] = useState<Material[]>([]);
   const [deliveries, setDeliveries] = useState<DeliveryVersion[]>([]);
   const [exportIssues, setExportIssues] = useState<{ issues: { code: string; message: string; handle?: string | null }[]; format: "markdown" | "docx" } | null>(null);
+  const [decisions, setDecisions] = useState<RiskDecision[]>([]);
+  const [editingRisk, setEditingRisk] = useState<number | null>(null);
+  const [editRevision, setEditRevision] = useState("");
+  const [decisionBusy, setDecisionBusy] = useState<number | null>(null);
 
   useEffect(() => {
     if (!caseId) return;
@@ -207,10 +211,69 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
 
   const current = detail?.current_version;
   const risksByLevel = useMemo(() => {
-    const grouped: Record<RiskLevel, RiskItem[]> = { "高危": [], "中等": [], "提示": [] };
-    for (const risk of current?.risks || []) grouped[risk.level].push(risk);
+    const grouped: Record<RiskLevel, Array<{ risk: RiskItem; index: number }>> = {
+      "高危": [],
+      "中等": [],
+      "提示": [],
+    };
+    (current?.risks || []).forEach((risk, index) => {
+      grouped[risk.level].push({ risk, index });
+    });
     return grouped;
   }, [current]);
+
+  useEffect(() => {
+    const reviewId = detail?.review.id;
+    if (!reviewId) {
+      setDecisions([]);
+      return;
+    }
+    let active = true;
+    api.listRiskDecisions(reviewId)
+      .then((result) => {
+        if (active) setDecisions(result.items);
+      })
+      .catch(() => {
+        if (active) setDecisions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [detail?.review.id, detail?.current_version?.id]);
+
+  function decisionFor(index: number) {
+    return decisions.find((item) => item.risk_index === index);
+  }
+
+  async function decideRisk(index: number, payload: RiskDecisionUpsert) {
+    if (!detail) return;
+    setDecisionBusy(index);
+    setError("");
+    try {
+      const updated = await api.putRiskDecision(detail.review.id, index, payload);
+      setDecisions((currentDecisions) => {
+        const rest = currentDecisions.filter((item) => item.risk_index !== index);
+        return [...rest, updated].sort((left, right) => left.risk_index - right.risk_index);
+      });
+      const label = payload.decision === "accept" ? "接受" : payload.decision === "edit" ? "编辑" : "驳回";
+      setNotice(`风险 #${index + 1} 已记录决策：${label}`);
+      setEditingRisk(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "决策保存失败");
+    } finally {
+      setDecisionBusy(null);
+    }
+  }
+
+  function handleReject(index: number) {
+    const reason = window.prompt("驳回原因（必填）");
+    if (reason === null) return;
+    if (!reason.trim()) {
+      setError("驳回必须填写原因");
+      return;
+    }
+    void decideRisk(index, { decision: "reject", reason: reason.trim() });
+  }
 
   return (
     <section className="panel contract-review-panel" aria-label="合同审查">
@@ -351,7 +414,29 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
             {RISK_LEVEL_ORDER.some((l) => risksByLevel[l].length > 0) ? (
               RISK_LEVEL_ORDER
                 .filter((l) => risksByLevel[l].length > 0)
-                .map((level) => <RiskSection key={level} level={level} risks={risksByLevel[level]} />)
+                .map((level) => (
+                  <RiskSection
+                    key={level}
+                    level={level}
+                    items={risksByLevel[level]}
+                    decisionFor={decisionFor}
+                    archived={archived}
+                    busyIndex={decisionBusy}
+                    editingIndex={editingRisk}
+                    editRevision={editRevision}
+                    onAccept={(index) => void decideRisk(index, { decision: "accept" })}
+                    onStartEdit={(index, revision) => {
+                      setEditingRisk(index);
+                      setEditRevision(revision);
+                    }}
+                    onEditChange={setEditRevision}
+                    onSaveEdit={(index) =>
+                      void decideRisk(index, { decision: "edit", revision: editRevision })
+                    }
+                    onCancelEdit={() => setEditingRisk(null)}
+                    onReject={handleReject}
+                  />
+                ))
             ) : (
               <div className="panel-group">
                 <h4>结构化风险清单为空 — 可能尚未生成或模型返回格式不标准</h4>
@@ -487,31 +572,121 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
   );
 }
 
-function RiskSection({ level, risks }: { level: RiskLevel; risks: RiskItem[] }) {
+interface RiskSectionProps {
+  level: RiskLevel;
+  items: Array<{ risk: RiskItem; index: number }>;
+  decisionFor: (index: number) => RiskDecision | undefined;
+  archived: boolean;
+  busyIndex: number | null;
+  editingIndex: number | null;
+  editRevision: string;
+  onAccept: (index: number) => void;
+  onStartEdit: (index: number, revision: string) => void;
+  onEditChange: (value: string) => void;
+  onSaveEdit: (index: number) => void;
+  onCancelEdit: () => void;
+  onReject: (index: number) => void;
+}
+
+function RiskSection({
+  level,
+  items,
+  decisionFor,
+  archived,
+  busyIndex,
+  editingIndex,
+  editRevision,
+  onAccept,
+  onStartEdit,
+  onEditChange,
+  onSaveEdit,
+  onCancelEdit,
+  onReject,
+}: RiskSectionProps) {
   return (
     <section className={`risk-section ${RISK_LEVEL_CLASS[level]}`}>
       <h4>
         <span className={`risk-level-badge ${RISK_LEVEL_CLASS[level]}`}>{level}风险</span>
-        <span className="risk-count">{risks.length}</span>
+        <span className="risk-count">{items.length}</span>
       </h4>
       <div className="risk-cards">
-        {risks.map((risk, idx) => (
-          <article key={idx} className={`risk-card ${RISK_LEVEL_CLASS[level]}`}>
-            <div className="risk-excerpt">条款：{risk.excerpt || "（未标注）"}</div>
-            {risk.risk_issue && <div className="risk-issue">风险说明：{risk.risk_issue}</div>}
-            {risk.suggestion && (
-              <div className="risk-suggestion">
-                <strong>建议：</strong>{risk.suggestion}
-              </div>
-            )}
-            {risk.revision && (
-              <div className="risk-suggestion">
-                <strong>修改后条款：</strong>{risk.revision}
-              </div>
-            )}
-            {risk.legal_basis && <div className="risk-basis">法律依据：{risk.legal_basis}</div>}
-          </article>
-        ))}
+        {items.map(({ risk, index }) => {
+          const decision = decisionFor(index);
+          return (
+            <article key={index} className={`risk-card ${RISK_LEVEL_CLASS[level]}`}>
+              <div className="risk-excerpt">条款：{risk.excerpt || "（未标注）"}</div>
+              {risk.risk_issue && <div className="risk-issue">风险说明：{risk.risk_issue}</div>}
+              {risk.suggestion && (
+                <div className="risk-suggestion">
+                  <strong>建议：</strong>{risk.suggestion}
+                </div>
+              )}
+              {risk.revision && (
+                <div className="risk-suggestion">
+                  <strong>修改后条款：</strong>{risk.revision}
+                </div>
+              )}
+              {risk.legal_basis && <div className="risk-basis">法律依据：{risk.legal_basis}</div>}
+              {decision && (
+                <div className={`risk-decision ${decision.decision}`}>
+                  {decision.decision === "accept" && "已接受：将纳入修订版"}
+                  {decision.decision === "edit" && `已编辑：${decision.revision}`}
+                  {decision.decision === "reject" && `已驳回：${decision.reason}`}
+                </div>
+              )}
+              {editingIndex === index ? (
+                <div className="risk-edit">
+                  <textarea
+                    className="text-input"
+                    rows={3}
+                    value={editRevision}
+                    onChange={(event) => onEditChange(event.target.value)}
+                  />
+                  <div className="decision-actions">
+                    <button
+                      className="button primary"
+                      type="button"
+                      disabled={busyIndex === index || !editRevision.trim()}
+                      onClick={() => onSaveEdit(index)}
+                    >
+                      保存修改后条款
+                    </button>
+                    <button className="button secondary" type="button" onClick={onCancelEdit}>
+                      取消
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="decision-actions">
+                  <button
+                    className="button secondary"
+                    type="button"
+                    disabled={archived || busyIndex === index}
+                    onClick={() => onAccept(index)}
+                  >
+                    接受
+                  </button>
+                  <button
+                    className="button secondary"
+                    type="button"
+                    disabled={archived || busyIndex === index}
+                    onClick={() => onStartEdit(index, decision?.revision || risk.revision || "")}
+                  >
+                    编辑
+                  </button>
+                  <button
+                    className="button danger-quiet"
+                    type="button"
+                    disabled={archived || busyIndex === index}
+                    onClick={() => onReject(index)}
+                  >
+                    驳回
+                  </button>
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
     </section>
   );

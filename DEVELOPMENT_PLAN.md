@@ -398,3 +398,18 @@
 - 审查 stub 的三条风险补 `revision`；新增单元测试断言"无 revision 不生成建议"。
 - 验证：workbench 118/118 + adapter 38/38（合计 **156/156**）；前端构建待跑。
 - 兼容性：旧审查版本无 `revision` → 不生成修订（可用显式 `suggestions` 覆盖），不误改原文。
+
+### 8.13 R4 辅助界面 + 关键路径 2 回归材料（2026-12-04）
+
+- **逐条决策（辅助界面）**：迁移 v10 新增 `review_risk_decisions`
+  （review_id/version_id/risk_index 唯一，decision=accept|edit|reject，revision/reason/decided_at 留痕）。
+  API：`GET /api/reviews/{id}/decisions`、`PUT /api/reviews/{id}/decisions/{risk_index}`
+  （edit 必须给 revision；reject 必须给 reason；越界 404；归档 409）。
+  `redline` 导出按决策执行：reject 排除、edit 用决策 revision 覆盖、accept 用风险自带 revision。
+  前端风险卡片新增「接受 / 编辑 / 驳回」与决策徽标（编辑为内联文本域，驳回需填原因）。
+- **关键路径 2 回归材料**：`scripts/r4/make_redline_sample.py` 生成
+  `docs/r4/samples/redline-sample.docx`（普通替换 / 整段删除 / 表格单元格替换 / 页眉保持，3 条批注；
+  实跑 3/3 applied）；`docs/r4/export-verification.md` 提供逐项检查表与判定规则（WPS 先行，
+  LibreOffice/Word 待补）。
+- **验证**：workbench **120/120** + adapter 38/38 = **158/158**；前端 `tsc + vite build` 通过。
+- **待人工**：用 WPS 打开样本完成检查表；第二端（LibreOffice/Word）补测。

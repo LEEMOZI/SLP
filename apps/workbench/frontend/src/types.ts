@@ -595,6 +595,30 @@ export interface RiskItem {
   legal_basis: string;
 }
 
+export type RiskDecisionKind = "accept" | "edit" | "reject";
+
+export interface RiskDecision {
+  id: string;
+  review_id: string;
+  version_id: string;
+  risk_index: number;
+  decision: RiskDecisionKind;
+  revision: string;
+  reason: string;
+  decided_at: string;
+}
+
+export interface RiskDecisionList {
+  items: RiskDecision[];
+  total: number;
+}
+
+export interface RiskDecisionUpsert {
+  decision: RiskDecisionKind;
+  revision?: string;
+  reason?: string;
+}
+
 export interface LawSource extends SummarySource {
   law_name?: string;
   article?: number | null;
