@@ -340,3 +340,14 @@
   （类型/当事人/请求/事实/要点）均可在案件页直接创建任务；归档案件隐藏入口。
 - **R2 后端至此完成**。未做：4 类模板的生成链路（待 R3 事实抽取/材料归档模型）；
   v0.2.4 发布。
+
+### 8.9 v0.2.4 发布（2026-12-04）
+
+- 版本 0.2.4（`11cc1d5`，tag 同名）；CI run `47293360314` success（约 7 分钟）。
+- **Release v0.2.4 已发布**（draft→published）：DMG 53,416,578B（sha256 `b7ab8ad2…`）、
+  tarball 51,875,875B、`.sig`、`latest.json`（匿名端点 version=0.2.4）。
+- 验证：`hdiutil verify` VALID；`codesign --verify --deep --strict` valid on disk + satisfies DR；
+  `CFBundleShortVersionString=0.2.4`；包内 `icon.icns` 与仓库同一 SHA-256（`7f5c10c2…`）。
+- 覆盖内容：R2 全部（客户/联系人/咨询/转案/首页聚合/时间线/任务模板与前端入口）+ v0.2.3 的
+  图标、启动占位页、单实例、双托盘修复、签名自洽。
+- 待人工：安装/升级验收（v0.2.3→v0.2.4 或 v0.2.2→v0.2.4）；界面走查。
