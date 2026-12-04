@@ -161,48 +161,52 @@ class CaseRepository:
         return MatterMember(**dict(row))
 
     def create(self, payload: CaseCreate) -> Case:
+        with self.connect() as connection:
+            return self.create_in(connection, payload)
+
+    def create_in(self, connection, payload: CaseCreate) -> Case:
+        """在调用方事务内建案件（含 owner 成员行），供咨询转案件等组合操作用。"""
         case_id = str(uuid.uuid4())
         now = utc_now()
         try:
-            with self.connect() as connection:
-                connection.execute(
-                    """
-                    INSERT INTO cases (
-                        id, name, normalized_name, created_at, updated_at,
-                        case_no, case_type, jurisdiction, stage, client_id,
-                        lead_user, opposing_party, confidentiality
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        case_id,
-                        payload.name,
-                        payload.name.casefold(),
-                        now,
-                        now,
-                        payload.case_no,
-                        payload.case_type,
-                        payload.jurisdiction,
-                        payload.stage,
-                        payload.client_id,
-                        payload.lead_user,
-                        payload.opposing_party,
-                        payload.confidentiality,
-                    ),
+            connection.execute(
+                """
+                INSERT INTO cases (
+                    id, name, normalized_name, created_at, updated_at,
+                    case_no, case_type, jurisdiction, stage, client_id,
+                    lead_user, opposing_party, confidentiality
                 )
-                # 单用户阶段：建唯一 owner 成员行，为多用户协作留模型
-                owner_name = payload.lead_user or os.getenv("SLP_OWNER_NAME", "本机用户")
-                connection.execute(
-                    """
-                    INSERT OR IGNORE INTO matter_members
-                        (id, case_id, member_name, role, created_at)
-                    VALUES (?, ?, ?, 'owner', ?)
-                    """,
-                    (str(uuid.uuid4()), case_id, owner_name, now),
-                )
-                row = connection.execute(
-                    f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)
-                ).fetchone()
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    case_id,
+                    payload.name,
+                    payload.name.casefold(),
+                    now,
+                    now,
+                    payload.case_no,
+                    payload.case_type,
+                    payload.jurisdiction,
+                    payload.stage,
+                    payload.client_id,
+                    payload.lead_user,
+                    payload.opposing_party,
+                    payload.confidentiality,
+                ),
+            )
+            # 单用户阶段：建唯一 owner 成员行，为多用户协作留模型
+            owner_name = payload.lead_user or os.getenv("SLP_OWNER_NAME", "本机用户")
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO matter_members
+                    (id, case_id, member_name, role, created_at)
+                VALUES (?, ?, ?, 'owner', ?)
+                """,
+                (str(uuid.uuid4()), case_id, owner_name, now),
+            )
+            row = connection.execute(
+                f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)
+            ).fetchone()
         except sqlite3.IntegrityError as error:
             raise CaseConflictError(payload.name) from error
         return self.to_case(row)

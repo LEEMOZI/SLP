@@ -88,6 +88,59 @@ def test_consultation_create_get_and_filter(client):
     assert bad_client.json()["detail"] == "客户不存在"
 
 
+def test_consultation_convert_to_case(client):
+    client_item = _create_client(client)
+    consultation = client.post(
+        "/api/consultations",
+        json={"title": "股权回购咨询", "client_id": client_item["id"]},
+    ).json()
+
+    converted = client.post(f"/api/consultations/{consultation['id']}/convert")
+    assert converted.status_code == 201
+    case = converted.json()
+    assert case["name"] == "股权回购咨询"
+    assert case["client_id"] == client_item["id"]
+    assert case["client_name"] == "合成甲公司"
+
+    refreshed = client.get(f"/api/consultations/{consultation['id']}").json()
+    assert refreshed["status"] == "converted"
+    assert refreshed["case_id"] == case["id"]
+
+    case_ids = {item["id"] for item in client.get("/api/cases").json()["items"]}
+    assert case["id"] in case_ids
+    assert client.get("/api/consultations?status=open").json()["total"] == 0
+
+    duplicate = client.post(f"/api/consultations/{consultation['id']}/convert")
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == "咨询已转案件或已关闭，不能重复转换"
+
+    missing = client.post("/api/consultations/00000000-0000-0000-0000-000000000000/convert")
+    assert missing.status_code == 404
+
+
+def test_consultation_convert_conflict_rolls_back(client):
+    client.post("/api/cases", json={"name": "已存在案件"})
+    consultation = client.post("/api/consultations", json={"title": "冲突咨询"}).json()
+
+    conflict = client.post(
+        f"/api/consultations/{consultation['id']}/convert", json={"name": "已存在案件"}
+    )
+    assert conflict.status_code == 409
+    assert conflict.json()["detail"] == "同名案件已存在，请使用其他名称"
+
+    # 事务回滚：咨询保持 open，可换名重试
+    state = client.get(f"/api/consultations/{consultation['id']}").json()
+    assert state["status"] == "open"
+    assert state["case_id"] is None
+
+    converted = client.post(
+        f"/api/consultations/{consultation['id']}/convert",
+        json={"name": "冲突咨询（已立项）"},
+    )
+    assert converted.status_code == 201
+    assert converted.json()["name"] == "冲突咨询（已立项）"
+
+
 # ---------------------------------------------------------------------------
 # 案件扩展字段 + 成员
 # ---------------------------------------------------------------------------

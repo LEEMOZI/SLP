@@ -297,4 +297,7 @@
 - **兼容性验证**：真实库副本（`~/.slp-workbench/dev/workbench.db`，1 个案件）迁移成功、二次运行幂等、旧数据无损。
 - **测试**：workbench **93/93 通过**（新增 `tests/test_r2_directory.py` 7 项：客户/联系人/咨询 CRUD、
   案件扩展字段与 PATCH、owner 成员、归档只读、无效客户校验）。
-- **未做（R2 后续）**：首页聚合、案件时间线、任务模板、咨询转案件、前端 UI；这些依赖本刀数据模型。
+- **咨询转案件（2026-12-04 同日补）**：`POST /api/consultations/{id}/convert`（可选 `name` 覆盖案件名）——
+  同一 SQLite 事务内建案件（继承咨询 `client_id`）并回填 `consultations.case_id/status='converted'`；
+  同名案件冲突整体回滚、咨询保持 open 可换名重试；重复转换 409。测试 95/95。
+- **未做（R2 后续）**：首页聚合、案件时间线、任务模板、前端 UI；这些依赖本刀数据模型。

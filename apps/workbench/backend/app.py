@@ -35,8 +35,10 @@ from .clients import (
 )
 from .consultations import (
     Consultation,
+    ConsultationConvertRequest,
     ConsultationCreate,
     ConsultationList,
+    ConsultationNotConvertibleError,
     ConsultationNotFoundError,
     ConsultationRepository,
 )
@@ -1215,6 +1217,31 @@ def create_app(
         if item is None:
             raise HTTPException(status_code=404, detail="咨询不存在")
         return item
+
+    @app.post(
+        "/api/consultations/{consultation_id}/convert",
+        response_model=Case,
+        status_code=201,
+    )
+    def convert_consultation(
+        consultation_id: str,
+        payload: Optional[ConsultationConvertRequest] = None,
+    ):
+        try:
+            case = consultation_repository.convert(
+                consultation_id, name=payload.name if payload else None
+            )
+        except ConsultationNotConvertibleError as error:
+            raise HTTPException(
+                status_code=409, detail="咨询已转案件或已关闭，不能重复转换"
+            ) from error
+        except CaseConflictError as error:
+            raise HTTPException(
+                status_code=409, detail="同名案件已存在，请使用其他名称"
+            ) from error
+        if case is None:
+            raise HTTPException(status_code=404, detail="咨询不存在")
+        return case
 
     @app.get("/api/cases/{case_id}", response_model=Case)
     def get_case(case_id: str):

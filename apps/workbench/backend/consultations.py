@@ -6,7 +6,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-from .cases import utc_now
+from .cases import Case, CaseCreate, CaseRepository, utc_now
 from .clients import ClientNotFoundError
 
 
@@ -45,6 +45,19 @@ class ConsultationList(BaseModel):
 
 class ConsultationNotFoundError(Exception):
     pass
+
+
+class ConsultationNotConvertibleError(Exception):
+    pass
+
+
+class ConsultationConvertRequest(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=160)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value):
+        return _normalize(value)
 
 
 class ConsultationRepository:
@@ -109,3 +122,33 @@ class ConsultationRepository:
                 "SELECT * FROM consultations WHERE id = ?", (consultation_id,)
             ).fetchone()
         return self.to_consultation(row) if row else None
+
+    def convert(self, consultation_id: str, name: Optional[str] = None) -> Optional[Case]:
+        """转为案件：建案件 + 回填 consultation 关联，同一事务内完成。
+
+        - 咨询不存在 → None；已转案件/已关闭 → ConsultationNotConvertibleError
+        - 同名案件 → 事务回滚，咨询保持 open（CaseConflictError 上抛）
+        """
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM consultations WHERE id = ?", (consultation_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            if row["case_id"] is not None or row["status"] != "open":
+                raise ConsultationNotConvertibleError(consultation_id)
+            case = CaseRepository(self.db_path).create_in(
+                connection,
+                CaseCreate(name=name or row["title"], client_id=row["client_id"]),
+            )
+            cursor = connection.execute(
+                """
+                UPDATE consultations
+                SET case_id = ?, status = 'converted', updated_at = ?
+                WHERE id = ? AND status = 'open' AND case_id IS NULL
+                """,
+                (case.id, utc_now(), consultation_id),
+            )
+            if cursor.rowcount != 1:
+                raise ConsultationNotConvertibleError(consultation_id)
+        return case
