@@ -502,3 +502,21 @@
   在条件满足前不得宣称 PoC-A 通过。
 - **R3 状态**：模板链路、E2E 基建、PoC-A/B 评估框架完成；PoC-A/B 的**结论**分别阻塞于
   外部依赖与真实标注数据；Skill 三项待律师审阅。
+
+### 8.19 PoC-B 首轮 A/B：Docling 2.156.0（2026-12-04）
+
+- **环境**：docling 2.156.0（MIT）安装于开发 venv（镜像加速）；其依赖把 torch 2.13→2.15、
+  transformers 4.46→5.25。**未改生产 requirements / 分发包**；THIRD_PARTY 已登记（§3）。
+- **首轮配置**：`POCB_DOCLING_TABLE=0`——`docling-models`（TableFormer）下载在 HF Xet 上受阻
+  （67MB 后停滞），表格结构未参与评估；表格结论待补模型复测。
+- **结果（合成样本，`result-docling.md`）**：
+  - text-basic / scan-noisy：覆盖 1.0、CER 0.0（与内置持平）
+  - two-column：覆盖 1.0、CER 0.186（内置 0.157，略差）
+  - **scan-low-quality：CER 1.0 → 0.259（明显改善），但段落覆盖仍 0.0**
+  - table-basic：0.833/1.879（未启表格结构，不可比）
+- **暂定结论**：Docling 仅在低质量扫描上有实质 OCR 改善，尚不足以替换/默认接入；
+  只作为疑难格式可选 adapter，不进主分发包。下一步：补齐 TableFormer 后复测表格 +
+  真实脱敏扫描件轮；PoC-A 仍需 china-law-mcp 包源确认与 200 条真实标注。
+- **开发环境注意**：docling 安装把 huggingface-hub 升到 2.5.0，`pip check` 报
+  `datasets 5.0.1`（Required-by: FlagEmbedding）与其版本约束冲突；项目代码不 import
+  datasets，测试与应用不受影响，属开发 venv 副作用（不进生产依赖）。

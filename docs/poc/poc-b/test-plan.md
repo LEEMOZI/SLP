@@ -43,6 +43,24 @@ python scripts/poc_b/evaluate.py --engine docling   # 需先安装 docling
 也是 Docling（或预处理增强）需要证明价值的场景。表格文本可提取但线性化顺序导致 CER 偏高，
 需按单元格命中率评估而非 CER。
 
+## 2.1 Docling 首轮（2026-12-04，`result-docling.md`）
+
+> 配置：docling 2.156.0；**表格结构模型未启用**（下载受阻），表格结论待复测。
+
+| 样本 | 内置 覆盖/CER | Docling 覆盖/CER | 结论 |
+|---|---|---|---|
+| text-basic | 1.000 / 0.000 | 1.000 / 0.000 | 持平 |
+| table-basic | 1.000 / 0.276（命中 1.0） | 0.833 / 1.879（命中 0.833） | **不可比**（未启表格结构） |
+| two-column | 1.000 / 0.157 | 1.000 / 0.186 | 内置略优 |
+| scan-noisy | 1.000 / 0.000 | 1.000 / 0.000 | 持平 |
+| **scan-low-quality** | **0.000 / 1.000** | **0.000 / 0.259** | **Docling 明显改善 CER，但仍无完整段落** |
+
+**首轮结论（暂定）**：
+- Docling 在低质量扫描上有实质改善（CER 1.0 → 0.259），但段落覆盖率仍为 0，
+  尚不足以替代内置解析；正常文本/噪声扫描无优势，双栏略差；
+- 表格需补 `docling-models`（TableFormer）后复测，当前不做结论；
+- Docling 只应作为**疑难格式可选 adapter**，不进主分发包。
+
 ## 3. Docling 接入（待完成）
 
 1. 安装：`/Users/simon/Documents/1-SLP/venv/bin/pip install docling`（模型权重较大，需网络）；

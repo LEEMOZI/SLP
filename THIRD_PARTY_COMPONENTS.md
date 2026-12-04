@@ -44,7 +44,7 @@
 | docx-trackdiff | 待定（备选，未启用） | 待核实 | Track Changes 差异引擎 | docx-editor 已选定并进入 R4；本项仅在第二端验证不达标时评估 |
 | docx-revisions | 待定（备选） | 待核实 | 同上 | 同上 |
 | china-law-mcp | 待定 | MIT（调研报告声明，**待核实**） | 引用核验第二校验器 | PoC-A ≥200 样本、precision ≥99%、关键有效性错误 0 |
-| Docling | 待定 | MIT（调研报告声明，**待核实**） | 疑难格式解析 adapter | PoC-B 段落定位/表格保真/OCR/峰值内存达标 |
+| Docling | 2.156.0（仅 PoC 开发环境；含 docling-core 2.109.0 / docling-ibm-models 4.0.5） | MIT（pip 元数据核实 2026-12-04）；依赖 transformers 5.25.1（Apache-2.0）、torch 2.15.0 | 疑难格式解析 adapter（PoC-B 评估中） | **仅装在开发 venv，未进生产 requirements/分发包**；表格结构模型下载受阻待复测；首轮低质量扫描 CER 1.0→0.259 但段落覆盖仍 0 |
 | MarkItDown | 待定 | MIT（待核实） | 轻型格式兜底 | 暂缓；仅 Docling 不适用时评估 |
 | docxcompose | 待定 | 待核实 | DOCX 内容拼接 | 暂缓；先评估自研拼接成本 |
 | docxtpl | 待定 | 待核实 | 模板渲染 | 暂缓；模板库阶段再评估 |

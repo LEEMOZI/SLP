@@ -67,7 +67,9 @@ def builtin_texts(path: Path):
 
 def docling_texts(path: Path):
     try:
-        from docling.document_converter import DocumentConverter
+        from docling.document_converter import DocumentConverter, PdfFormatOption
+        from docling.datamodel.base_models import InputFormat
+        from docling.datamodel.pipeline_options import PdfPipelineOptions
     except ImportError:
         print(
             "Docling 未安装。安装示例：\n"
@@ -76,7 +78,15 @@ def docling_texts(path: Path):
             file=sys.stderr,
         )
         raise SystemExit(3)
-    converter = DocumentConverter()
+    import os
+
+    options = PdfPipelineOptions()
+    if os.getenv("POCB_DOCLING_TABLE", "1") == "0":
+        # 表格结构模型下载受阻时的降级配置；表格文本仍计入命中，结构还原待补齐后复测
+        options.do_table_structure = False
+    converter = DocumentConverter(
+        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)}
+    )
     result = converter.convert(str(path))
     markdown = result.document.export_to_markdown()
     return [line for line in markdown.splitlines() if line.strip()]
