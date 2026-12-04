@@ -145,6 +145,106 @@ export interface RedlineExportResult {
   report: RedlineReport;
 }
 
+export interface FactParty {
+  role: string;
+  name: string;
+  notes: string;
+}
+
+export interface FactAmount {
+  label: string;
+  amount: string;
+  currency: string;
+}
+
+export interface FactEvent {
+  date: string;
+  event: string;
+}
+
+export interface CaseFacts {
+  parties: FactParty[];
+  claims: string[];
+  amounts: FactAmount[];
+  timeline: FactEvent[];
+  evidence: string[];
+  jurisdiction: string;
+  issues: string[];
+  notes: string;
+}
+
+export interface FactSheet {
+  id: string;
+  case_id: string;
+  version_number: number;
+  status: "draft" | "confirmed";
+  facts: CaseFacts;
+  missing_fields: string[];
+  created_at: string;
+  confirmed_at: string | null;
+}
+
+export interface FactSheetList {
+  items: FactSheet[];
+  total: number;
+}
+
+export interface TemplateVariable {
+  key: string;
+  label: string;
+  required: boolean;
+}
+
+export interface TemplateVersionItem {
+  id: string;
+  template_id: string;
+  version_number: number;
+  body: string;
+  variables: TemplateVariable[];
+  applicable_conditions: string;
+  maintainer: string;
+  reviewed_at: string | null;
+  status: "draft" | "approved";
+  created_at: string;
+}
+
+export interface TemplateItem {
+  id: string;
+  name: string;
+  category: string;
+  current_version_id: string | null;
+  current_version_number: number | null;
+  created_at: string;
+  updated_at: string;
+  current_version: TemplateVersionItem | null;
+}
+
+export interface TemplateDetail {
+  template: TemplateItem;
+  versions: TemplateVersionItem[];
+}
+
+export interface DocumentTemplateList {
+  items: TemplateItem[];
+  total: number;
+}
+
+export interface TemplateCreatePayload {
+  name: string;
+  category: string;
+  body: string;
+  variables: TemplateVariable[];
+  applicable_conditions: string;
+  maintainer: string;
+}
+
+export interface TemplateVersionPayload {
+  body: string;
+  variables: TemplateVariable[];
+  applicable_conditions: string;
+  maintainer: string;
+}
+
 export interface TemplateTaskCreate {
   title?: string;
   question?: string;

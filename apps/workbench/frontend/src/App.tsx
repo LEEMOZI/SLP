@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import CaseDashboard from "./CaseDashboard";
 import CaseEditDialog from "./CaseEditDialog";
+import CaseFactSheetPanel from "./CaseFactSheetPanel";
 import CaseTimeline from "./CaseTimeline";
 import ClientsDialog from "./ClientsDialog";
 import HomeOverview from "./HomeOverview";
@@ -15,6 +16,7 @@ import ResearchPanel from "./ResearchPanel";
 import SearchPanel from "./SearchPanel";
 import TaskCenter from "./TaskCenter";
 import TaskTemplatesPanel from "./TaskTemplatesPanel";
+import TemplatesDialog from "./TemplatesDialog";
 import type {
   CaseItem,
   CaseUpdatePayload,
@@ -62,6 +64,7 @@ export default function App() {
   const [loadingHome, setLoadingHome] = useState(true);
   const [clients, setClients] = useState<ClientItem[]>([]);
   const [clientsDialogOpen, setClientsDialogOpen] = useState(false);
+  const [templatesDialogOpen, setTemplatesDialogOpen] = useState(false);
   const [caseEditorOpen, setCaseEditorOpen] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
   const [convertingId, setConvertingId] = useState<string | null>(null);
@@ -377,6 +380,7 @@ export default function App() {
           onOpenCase={(caseId) => void handleOpen(caseId)}
           onConvert={(item) => void handleConvertConsultation(item)}
           onOpenClients={() => { setClientsDialogOpen(true); void loadClients(); }}
+          onOpenTemplates={() => setTemplatesDialogOpen(true)}
         />
         <div className="workspace-layout">
           <aside className="case-panel" aria-labelledby="case-list-title">
@@ -464,6 +468,11 @@ export default function App() {
                 </div>
                 <CaseDashboard caseId={selectedCase.id} refreshToken={researchRefreshToken} />
                 <CaseTimeline caseId={selectedCase.id} refreshToken={researchRefreshToken} />
+                <CaseFactSheetPanel
+                  caseId={selectedCase.id}
+                  archived={Boolean(selectedCase.archived_at)}
+                  refreshToken={researchRefreshToken}
+                />
                 {!selectedCase.archived_at && (
                   <TaskTemplatesPanel
                     caseId={selectedCase.id}
@@ -599,6 +608,10 @@ export default function App() {
           onClose={() => setClientsDialogOpen(false)}
           onChanged={() => { void loadClients(); }}
         />
+      )}
+
+      {templatesDialogOpen && (
+        <TemplatesDialog onClose={() => setTemplatesDialogOpen(false)} />
       )}
     </div>
   );

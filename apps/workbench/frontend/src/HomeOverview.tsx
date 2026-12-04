@@ -7,6 +7,7 @@ interface Props {
   onOpenCase: (caseId: string) => void;
   onConvert: (consultation: ConsultationItem) => void;
   onOpenClients: () => void;
+  onOpenTemplates: () => void;
 }
 
 function formatTime(value: string) {
@@ -18,7 +19,7 @@ function formatTime(value: string) {
   });
 }
 
-export default function HomeOverview({ home, loading, convertingId, onOpenCase, onConvert, onOpenClients }: Props) {
+export default function HomeOverview({ home, loading, convertingId, onOpenCase, onConvert, onOpenClients, onOpenTemplates }: Props) {
   return (
     <section className="home-overview" aria-labelledby="home-title">
       <div className="section-heading">
@@ -27,9 +28,14 @@ export default function HomeOverview({ home, loading, convertingId, onOpenCase, 
           <h2 id="home-title">工作台概览</h2>
           <p>汇总进行中的工作任务、待审核成果与咨询线索。</p>
         </div>
-        <button className="button secondary" type="button" onClick={onOpenClients}>
-          客户与联系人
-        </button>
+        <div className="workspace-actions">
+          <button className="button secondary" type="button" onClick={onOpenClients}>
+            客户与联系人
+          </button>
+          <button className="button secondary" type="button" onClick={onOpenTemplates}>
+            文书模板库
+          </button>
+        </div>
       </div>
 
       <div className="home-counts">

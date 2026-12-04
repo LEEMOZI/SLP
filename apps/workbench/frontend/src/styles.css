@@ -737,3 +737,26 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .segment-item input { margin-top: 2px; }
 .segment-item span { line-height: 1.5; }
 .notice.warning { color: #7a6330; background: #fbf7ec; border-color: #e8dcbe; }
+
+/* ===== R4 结构化事实表 ===== */
+.fact-sheet-panel { margin-top: 18px; }
+.fact-grid { display: flex; flex-direction: column; gap: 6px; }
+.fact-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.fact-row { display: flex; align-items: center; gap: 6px; }
+.fact-row .text-input { flex: 1; min-width: 0; }
+.fact-missing { margin: 8px 0; padding: 6px 8px; color: #7a6330; background: #fbf7ec; border: 1px solid #e8dcbe; border-radius: 6px; font-size: 10px; }
+.fact-history { margin-top: 10px; color: #6b7a75; font-size: 10px; }
+.fact-history ul { margin: 6px 0 0; padding-left: 16px; }
+
+/* ===== R4 模板库 ===== */
+.template-create-form { margin-top: 8px; }
+.template-preview { margin-bottom: 10px; }
+.template-meta { margin-bottom: 6px; color: #7c8a85; font-size: 10px; }
+.template-variables { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.template-body { max-height: 220px; margin: 8px 0; padding: 10px; overflow: auto; background: #f8faf8; border: 1px solid #e2ebe5; border-radius: 8px; font-size: 10px; line-height: 1.6; white-space: pre-wrap; }
+
+/* ===== R4 条款差异视图 ===== */
+.risk-diff { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.diff-old { padding: 4px 7px; color: #8a3a34; background: #fdf1ef; border-radius: 5px; font-size: 9px; line-height: 1.5; text-decoration: line-through; overflow-wrap: anywhere; }
+.diff-new { padding: 4px 7px; color: #2f6b4f; background: #eef7f1; border-radius: 5px; font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.diff-new.rejected { color: #98a39f; background: #f3f4f3; text-decoration: line-through; }

@@ -18,7 +18,11 @@ import type {
   DeliveryList,
   DeliveryVersion,
   DemoOutcome,
+  DocumentTemplateList,
   EvidenceDetail,
+  FactSheet,
+  FactSheetList,
+  CaseFacts,
   HomeData,
   LitigationDocumentCreate,
   LitigationDocumentDetail,
@@ -45,6 +49,10 @@ import type {
   TaskItem,
   TaskList,
   TaskTemplateList,
+  TemplateCreatePayload,
+  TemplateDetail,
+  TemplateVersionItem,
+  TemplateVersionPayload,
   TemplateTaskCreate,
   TimelinePage,
 } from "./types";
@@ -236,6 +244,36 @@ export const api = {
     request<RiskDecision>(`/api/reviews/${reviewId}/decisions/${riskIndex}`, {
       method: "PUT",
       body: JSON.stringify(payload),
+    }),
+  listFactSheets: (caseId: string) =>
+    request<FactSheetList>(`/api/cases/${caseId}/fact-sheets`),
+  latestFactSheet: (caseId: string) =>
+    request<FactSheet>(`/api/cases/${caseId}/fact-sheets/latest`),
+  createFactSheet: (caseId: string, facts: CaseFacts) =>
+    request<FactSheet>(`/api/cases/${caseId}/fact-sheets`, {
+      method: "POST",
+      body: JSON.stringify(facts),
+    }),
+  confirmFactSheet: (caseId: string, sheetId: string) =>
+    request<FactSheet>(`/api/cases/${caseId}/fact-sheets/${sheetId}/confirm`, {
+      method: "POST",
+    }),
+  listDocumentTemplates: () => request<DocumentTemplateList>("/api/templates"),
+  getDocumentTemplate: (templateId: string) =>
+    request<TemplateDetail>(`/api/templates/${templateId}`),
+  createDocumentTemplate: (payload: TemplateCreatePayload) =>
+    request<TemplateDetail>("/api/templates", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  addDocumentTemplateVersion: (templateId: string, payload: TemplateVersionPayload) =>
+    request<TemplateVersionItem>(`/api/templates/${templateId}/versions`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  approveDocumentTemplate: (templateId: string) =>
+    request<TemplateVersionItem>(`/api/templates/${templateId}/approve`, {
+      method: "POST",
     }),
   generateReview: (reviewId: string, clientRequestId?: string) =>
     request<TaskDetail>(`/api/reviews/${reviewId}/generate`, {

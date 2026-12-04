@@ -634,6 +634,16 @@ function RiskSection({
                   {decision.decision === "reject" && `已驳回：${decision.reason}`}
                 </div>
               )}
+              <div className="risk-diff" aria-label="原文与修订稿对照">
+                <div className="diff-old">{risk.excerpt || "（未标注原文）"}</div>
+                <div className={`diff-new ${decision?.decision === "reject" ? "rejected" : ""}`}>
+                  {decision?.decision === "edit"
+                    ? decision.revision
+                    : decision?.decision === "reject"
+                      ? "已驳回：不纳入修订版"
+                      : risk.revision || "（未提供修改后条款）"}
+                </div>
+              </div>
               {editingIndex === index ? (
                 <div className="risk-edit">
                   <textarea
