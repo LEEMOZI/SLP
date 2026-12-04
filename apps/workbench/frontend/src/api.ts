@@ -40,6 +40,8 @@ import type {
   TaskDetail,
   TaskItem,
   TaskList,
+  TaskTemplateList,
+  TemplateTaskCreate,
   TimelinePage,
 } from "./types";
 
@@ -107,6 +109,12 @@ export const api = {
   readiness: () => request<ReadinessReport>("/api/readiness"),
   home: () => request<HomeData>("/api/home"),
   capabilities: () => request<Capabilities>("/api/capabilities"),
+  listTaskTemplates: () => request<TaskTemplateList>("/api/task-templates"),
+  createTaskFromTemplate: (caseId: string, templateId: string, payload: TemplateTaskCreate) =>
+    request<TaskItem>(`/api/cases/${caseId}/task-templates/${templateId}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   listCases: (includeArchived: boolean) =>
     request<CaseList>(`/api/cases?include_archived=${includeArchived}`),
   createCase: (name: string) =>

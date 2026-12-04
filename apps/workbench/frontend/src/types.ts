@@ -110,6 +110,35 @@ export interface TimelinePage {
   next_cursor: number | null;
 }
 
+export interface TaskTemplate {
+  id: string;
+  name: string;
+  description: string;
+  task_type: string;
+  model_role: string | null;
+  required_inputs: string[];
+  available: boolean;
+  unavailable_reason: string | null;
+}
+
+export interface TaskTemplateList {
+  items: TaskTemplate[];
+  total: number;
+}
+
+export interface TemplateTaskCreate {
+  title?: string;
+  question?: string;
+  sources?: SourceReference[];
+  material_id?: string;
+  contract_type?: string;
+  focus_points?: string;
+  doc_type?: string;
+  parties?: string;
+  claims?: string;
+  facts?: string;
+}
+
 export interface CaseList {
   items: CaseItem[];
   total: number;

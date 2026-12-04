@@ -713,3 +713,19 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .timeline-icon { width: 26px; height: 26px; flex: 0 0 auto; display: grid; place-items: center; background: #f1f6f2; border-radius: 7px; font-size: 13px; }
 .timeline-body strong { display: block; color: #334a45; font-size: 12px; font-weight: 600; }
 .timeline-body span { display: block; margin-top: 3px; color: #94a09c; font-size: 10px; }
+
+/* ===== R2 任务模板 ===== */
+.templates-panel { margin-top: 18px; }
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.template-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.template-card:hover:not(:disabled) { background: #f7faf8; border-color: #b9cdc3; }
+.template-card strong { color: #2d4440; font-size: 13px; }
+.template-card span { color: #87948f; font-size: 10px; line-height: 1.5; }
+.template-card em { align-self: flex-start; padding: 2px 6px; color: #8a6d3b; background: #f8f1e2; border-radius: 4px; font-size: 9px; font-style: normal; }
+.template-card.unavailable { opacity: 0.65; cursor: not-allowed; }
+.template-card.unavailable:hover { background: #fff; border-color: var(--line); }
+.segment-list { display: flex; flex-direction: column; gap: 4px; max-height: 220px; margin-bottom: 12px; padding: 8px; overflow-y: auto; background: #f8faf8; border-radius: 8px; }
+.segment-item { display: flex; gap: 8px; align-items: flex-start; padding: 4px 6px; font-size: 11px; color: #44554f; cursor: pointer; }
+.segment-item input { margin-top: 2px; }
+.segment-item span { line-height: 1.5; }
+.notice.warning { color: #7a6330; background: #fbf7ec; border-color: #e8dcbe; }

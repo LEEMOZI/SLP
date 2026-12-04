@@ -14,6 +14,7 @@ import MaterialsPanel from "./MaterialsPanel";
 import ResearchPanel from "./ResearchPanel";
 import SearchPanel from "./SearchPanel";
 import TaskCenter from "./TaskCenter";
+import TaskTemplatesPanel from "./TaskTemplatesPanel";
 import type {
   CaseItem,
   CaseUpdatePayload,
@@ -463,6 +464,17 @@ export default function App() {
                 </div>
                 <CaseDashboard caseId={selectedCase.id} refreshToken={researchRefreshToken} />
                 <CaseTimeline caseId={selectedCase.id} refreshToken={researchRefreshToken} />
+                {!selectedCase.archived_at && (
+                  <TaskTemplatesPanel
+                    caseId={selectedCase.id}
+                    onCreated={(_task, template) => {
+                      setNotice(`已按模板“${template.name}”创建任务`);
+                      setError("");
+                      setResearchRefreshToken((current) => current + 1);
+                      void loadHome();
+                    }}
+                  />
+                )}
                 <div className="workspace-tabs" role="tablist" aria-label="案件功能">
                   <button type="button" role="tab" aria-selected={workspaceTab === "materials"} className={workspaceTab === "materials" ? "active" : ""} onClick={() => { setWorkspaceTab("materials"); setRetryTask(null); }}>材料</button>
                   <button type="button" role="tab" aria-selected={workspaceTab === "search"} className={workspaceTab === "search" ? "active" : ""} onClick={() => { setWorkspaceTab("search"); setRetryTask(null); }}>检索</button>
