@@ -18,7 +18,27 @@ from .cases import (
     CaseCreate,
     CaseList,
     CaseRepository,
+    CaseUpdate,
+    MatterMemberList,
     utc_now,
+)
+from .clients import (
+    Client,
+    ClientConflictError,
+    ClientCreate,
+    ClientList,
+    ClientNotFoundError,
+    ClientRepository,
+    Contact,
+    ContactCreate,
+    ContactList,
+)
+from .consultations import (
+    Consultation,
+    ConsultationCreate,
+    ConsultationList,
+    ConsultationNotFoundError,
+    ConsultationRepository,
 )
 from .delivery import (
     DeliveryList,
@@ -192,6 +212,8 @@ def create_app(
         )
     data_dir = Path(data_dir)
     repository = repository or CaseRepository(data_dir / "workbench.db")
+    client_repository = ClientRepository(repository.db_path)
+    consultation_repository = ConsultationRepository(repository.db_path)
     health_checker = health_checker or HealthChecker.from_env(db_path=repository.db_path)
     capability_gateway = capability_gateway or CapabilityGateway()
     material_repository = MaterialRepository(repository)
@@ -1110,10 +1132,89 @@ def create_app(
 
     @app.post("/api/cases", response_model=Case, status_code=201)
     def create_case(payload: CaseCreate):
+        if payload.client_id is not None and client_repository.get_client(payload.client_id) is None:
+            raise HTTPException(status_code=422, detail="客户不存在")
         try:
-            return repository.create(payload.name)
+            return repository.create(payload)
         except CaseConflictError as error:
             raise HTTPException(status_code=409, detail="同名案件已存在，请使用其他名称") from error
+
+    @app.patch("/api/cases/{case_id}", response_model=Case)
+    def update_case(case_id: str, payload: CaseUpdate):
+        if "client_id" in payload.model_fields_set and payload.client_id is not None:
+            if client_repository.get_client(payload.client_id) is None:
+                raise HTTPException(status_code=422, detail="客户不存在")
+        try:
+            case = repository.update_details(case_id, payload)
+        except CaseArchivedError as error:
+            raise HTTPException(status_code=409, detail="案件已归档，不能修改") from error
+        if case is None:
+            raise HTTPException(status_code=404, detail="案件不存在")
+        return case
+
+    @app.get("/api/cases/{case_id}/members", response_model=MatterMemberList)
+    def list_case_members(case_id: str):
+        members = repository.list_members(case_id)
+        if members is None:
+            raise HTTPException(status_code=404, detail="案件不存在")
+        return MatterMemberList(items=members, total=len(members))
+
+    # ------------------------------------------------------------------
+    # R2 第一刀：客户 / 联系人 / 咨询（最小模型，单用户）
+    # ------------------------------------------------------------------
+
+    @app.get("/api/clients", response_model=ClientList)
+    def list_clients():
+        items = client_repository.list_clients()
+        return ClientList(items=items, total=len(items))
+
+    @app.post("/api/clients", response_model=Client, status_code=201)
+    def create_client(payload: ClientCreate):
+        try:
+            return client_repository.create_client(payload)
+        except ClientConflictError as error:
+            raise HTTPException(status_code=409, detail="同名客户已存在，请使用其他名称") from error
+
+    @app.get("/api/clients/{client_id}", response_model=Client)
+    def get_client(client_id: str):
+        item = client_repository.get_client(client_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="客户不存在")
+        return item
+
+    @app.get("/api/clients/{client_id}/contacts", response_model=ContactList)
+    def list_contacts(client_id: str):
+        try:
+            items = client_repository.list_contacts(client_id)
+        except ClientNotFoundError as error:
+            raise HTTPException(status_code=404, detail="客户不存在") from error
+        return ContactList(items=items, total=len(items))
+
+    @app.post("/api/clients/{client_id}/contacts", response_model=Contact, status_code=201)
+    def create_contact(client_id: str, payload: ContactCreate):
+        try:
+            return client_repository.create_contact(client_id, payload)
+        except ClientNotFoundError as error:
+            raise HTTPException(status_code=404, detail="客户不存在") from error
+
+    @app.get("/api/consultations", response_model=ConsultationList)
+    def list_consultations(status: Optional[str] = Query(default=None)):
+        items = consultation_repository.list(status=status)
+        return ConsultationList(items=items, total=len(items))
+
+    @app.post("/api/consultations", response_model=Consultation, status_code=201)
+    def create_consultation(payload: ConsultationCreate):
+        try:
+            return consultation_repository.create(payload)
+        except ClientNotFoundError as error:
+            raise HTTPException(status_code=422, detail="客户不存在") from error
+
+    @app.get("/api/consultations/{consultation_id}", response_model=Consultation)
+    def get_consultation(consultation_id: str):
+        item = consultation_repository.get(consultation_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="咨询不存在")
+        return item
 
     @app.get("/api/cases/{case_id}", response_model=Case)
     def get_case(case_id: str):

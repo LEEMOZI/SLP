@@ -224,6 +224,7 @@ def test_fr05_schema_is_upgraded_with_idempotency_columns(repository):
 
 def test_task_creation_idempotency_returns_existing_and_rejects_changed_request(repository):
     from apps.workbench.backend.task_service import TaskService
+    from apps.workbench.backend.cases import CaseCreate
     from apps.workbench.backend.tasks import (
         TaskIdempotencyConflictError,
         TaskOutcome,
@@ -233,7 +234,7 @@ def test_task_creation_idempotency_returns_existing_and_rejects_changed_request(
     repository.initialize()
     task_repository = TaskRepository(repository)
     task_repository.initialize()
-    case = repository.create("幂等测试")
+    case = repository.create(CaseCreate(name="幂等测试"))
 
     async def scenario():
         service = TaskService(task_repository)

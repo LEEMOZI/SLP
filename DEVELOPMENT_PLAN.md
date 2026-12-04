@@ -282,3 +282,19 @@
 - **仍待人工**：应用安装/升级验收（启动占位页、单托盘、v0.2.2→v0.2.3）；WK 后台暂停/作废；
   法宝每周用量巡检入台账；DSH 端 `install_mcp.sh --apply`（需 `SLP_MCP_TOKEN` / `PKULAW_TOKEN` / `WK_API_TOKEN`）；
   PoC-C 人工双端验证。
+
+### 8.6 R2 第一刀：客户/联系人/咨询/案件成员（2026-12-04）
+
+- **迁移 v9**（`clients_contacts_consultations_members`）：新增 `clients` / `contacts` / `consultations` /
+  `matter_members` 四表；`cases` 增 8 列（`case_no` / `case_type` / `jurisdiction` / `stage` / `client_id` /
+  `lead_user` / `opposing_party` / `confidentiality`，均带默认值，兼容旧库；列级幂等，可重放）。
+- **后端模块**：新增 `apps/workbench/backend/clients.py`（客户+联系人仓储）、`consultations.py`（咨询仓储）；
+  `cases.py` 扩展 `CaseCreate`/`Case`（响应带 `client_name`，LEFT JOIN clients），新增 `CaseUpdate`（PATCH 语义，
+  归档只读）；案件创建自动写唯一 owner 成员（`lead_user` 或 `SLP_OWNER_NAME`，默认“本机用户”）。
+- **API**：`GET/POST /api/clients`、`GET /api/clients/{id}`、`GET/POST /api/clients/{id}/contacts`、
+  `GET/POST /api/consultations`（`status` 过滤）、`GET /api/consultations/{id}`、
+  `PATCH /api/cases/{id}`、`GET /api/cases/{id}/members`。
+- **兼容性验证**：真实库副本（`~/.slp-workbench/dev/workbench.db`，1 个案件）迁移成功、二次运行幂等、旧数据无损。
+- **测试**：workbench **93/93 通过**（新增 `tests/test_r2_directory.py` 7 项：客户/联系人/咨询 CRUD、
+  案件扩展字段与 PATCH、owner 成员、归档只读、无效客户校验）。
+- **未做（R2 后续）**：首页聚合、案件时间线、任务模板、咨询转案件、前端 UI；这些依赖本刀数据模型。

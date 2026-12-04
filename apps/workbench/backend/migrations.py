@@ -11,6 +11,7 @@ MIGRATION_VERSIONS = {
     6: "contract_reviews",
     7: "delivery_polymorphic",
     8: "litigation_documents",
+    9: "clients_contacts_consultations_members",
 }
 
 
@@ -399,4 +400,85 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (8, MIGRATION_VERSIONS[8]),
+        )
+
+    if 9 not in applied:
+        # R2 第一刀：客户/联系人/咨询/案件成员 + 案件扩展字段。
+        # 单用户阶段仍建唯一 owner 成员行，为后续协作留模型。
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS clients (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                normalized_name TEXT NOT NULL UNIQUE,
+                notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS contacts (
+                id TEXT PRIMARY KEY,
+                client_id TEXT REFERENCES clients(id),
+                name TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT '',
+                phone TEXT NOT NULL DEFAULT '',
+                email TEXT NOT NULL DEFAULT '',
+                notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_contacts_client
+            ON contacts(client_id, created_at DESC);
+
+            CREATE TABLE IF NOT EXISTS consultations (
+                id TEXT PRIMARY KEY,
+                client_id TEXT REFERENCES clients(id),
+                title TEXT NOT NULL,
+                summary TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'open',
+                case_id TEXT REFERENCES cases(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_consultations_status
+            ON consultations(status, updated_at DESC);
+
+            CREATE TABLE IF NOT EXISTS matter_members (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(id),
+                member_name TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'owner',
+                created_at TEXT NOT NULL,
+                UNIQUE(case_id, member_name)
+            );
+            CREATE INDEX IF NOT EXISTS idx_matter_members_case
+            ON matter_members(case_id, created_at);
+            """
+        )
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        if "cases" in tables:
+            existing_columns = _columns(connection, "cases")
+            for column, ddl in (
+                ("case_no", "TEXT NOT NULL DEFAULT ''"),
+                ("case_type", "TEXT NOT NULL DEFAULT ''"),
+                ("jurisdiction", "TEXT NOT NULL DEFAULT ''"),
+                ("stage", "TEXT NOT NULL DEFAULT ''"),
+                ("client_id", "TEXT REFERENCES clients(id)"),
+                ("lead_user", "TEXT NOT NULL DEFAULT ''"),
+                ("opposing_party", "TEXT NOT NULL DEFAULT ''"),
+                ("confidentiality", "TEXT NOT NULL DEFAULT 'normal'"),
+            ):
+                if column not in existing_columns:
+                    connection.execute(f"ALTER TABLE cases ADD COLUMN {column} {ddl}")
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_cases_client ON cases(client_id)"
+            )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (9, MIGRATION_VERSIONS[9]),
         )
