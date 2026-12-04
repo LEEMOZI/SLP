@@ -147,7 +147,10 @@ def _sanitize_filename(value: str) -> str:
 def download_filename(delivery: "DeliveryVersion") -> str:
     ext = "md" if delivery.format == "markdown" else "docx"
     base = _sanitize_filename(delivery.summary_title)
-    kind_tag = "review" if delivery.kind == "contract_review" else "summary"
+    kind_tag = {
+        "contract_review": "review",
+        "redline": "redline",
+    }.get(delivery.kind, "summary")
     return f"{base}_v{delivery.version_number}_{kind_tag}_{delivery.format}_{delivery.status}.{ext}"
 
 
@@ -446,7 +449,7 @@ class DeliveryVersion(BaseModel):
     case_id: str
     summary_id: Optional[str] = None
     review_id: Optional[str] = None
-    kind: Literal["summary", "contract_review"] = "summary"
+    kind: Literal["summary", "contract_review", "litigation_document", "redline"] = "summary"
     version_id: str
     summary_title: str
     version_number: int

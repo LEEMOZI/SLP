@@ -2,6 +2,7 @@ import os
 import asyncio
 import json
 import sqlite3
+import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -123,6 +124,13 @@ from .litigation_documents import (
     LitigationDocumentVersionCreate,
     LitigationHandler,
     validate_version as validate_litigation_version,
+)
+from .redline import (
+    RedlineExportResult,
+    RedlineRejected,
+    RedlineRequest,
+    apply_suggestions,
+    suggestions_from_risks,
 )
 from .task_demo import DemoTaskCreate, register_demo_handler
 from .templates import (
@@ -1272,6 +1280,87 @@ def create_app(
             CaseArchivedError,
             ContractReviewValidationError,
             ContractReviewConfirmationError,
+        ) as error:
+            raise_review_error(error)
+
+    # ------------------------------------------------------------------
+    # R4 关键路径 1：修订引擎适配层（结构化建议 → DOCX 原生修订 + 批注）
+    # ------------------------------------------------------------------
+
+    @app.post(
+        "/api/reviews/{review_id}/redline",
+        response_model=RedlineExportResult,
+        status_code=201,
+    )
+    def export_review_redline(review_id: str, payload: Optional[RedlineRequest] = None):
+        try:
+            review = contract_review_repository.get(review_id)
+            contract_review_repository.require_case(review.case_id, writable=True)
+            detail = contract_review_repository.detail(review_id)
+            version = detail.current_version
+            if version is None:
+                raise ContractReviewValidationError("尚无审查版本，不能生成修订版")
+            material = material_repository.get(review.material_id)
+            if material is None:
+                raise ContractReviewValidationError("关联材料不存在")
+            if (material.format or "").lower() != "docx":
+                raise ContractReviewValidationError(
+                    "只有 DOCX 格式的合同支持生成 Word 修订版"
+                )
+            if payload is not None and payload.suggestions is not None:
+                suggestions = payload.suggestions
+            else:
+                suggestions = suggestions_from_risks(version.risks)
+            if not suggestions:
+                raise ContractReviewValidationError(
+                    "没有可生成修订的建议（需同时具备条款引用与修改建议）"
+                )
+            source_path = material_storage.original_path(
+                material_repository, review.material_id
+            )
+            delivery_id = new_id()
+            with tempfile.TemporaryDirectory(dir=str(data_dir)) as tmp_dir:
+                output_path = Path(tmp_dir) / f"{delivery_id}.docx"
+                try:
+                    report = apply_suggestions(source_path, output_path, suggestions)
+                except RedlineRejected as error:
+                    raise ContractReviewValidationError(str(error)) from error
+                if report.applied == 0:
+                    raise HTTPException(
+                        status_code=422,
+                        detail={
+                            "code": "no_redline_applied",
+                            "message": "所有建议均无法唯一定位，未生成修订版",
+                            "report": report.model_dump(),
+                        },
+                    )
+                content = output_path.read_bytes()
+            storage = delivery_storage.save(delivery_id, "docx", content)
+            delivery = delivery_repository.create(
+                delivery_id=delivery_id,
+                case_id=review.case_id,
+                summary_id=None,
+                review_id=review.id,
+                kind="redline",
+                version_id=version.id,
+                summary_title=review.title,
+                version_number=version.version_number,
+                fmt="docx",
+                status="draft",
+                storage=storage,
+                facts={},
+                issues=[],
+                exported_at=utc_now(),
+                generator_provider=version.generator_provider,
+                actual_model=version.actual_model,
+                task_id=version.task_id,
+            )
+            return RedlineExportResult(delivery=delivery, report=report)
+        except (
+            ContractReviewNotFoundError,
+            TaskCaseNotFoundError,
+            CaseArchivedError,
+            ContractReviewValidationError,
         ) as error:
             raise_review_error(error)
 

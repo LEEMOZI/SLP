@@ -21,6 +21,7 @@
 | pypdfium2 | 5.15.2 | Apache-2.0（PDFium 内核 BSD-3） | PDF 文本提取 + 扫描页渲染（OCR 前处理） | **已替代 PyMuPDF**（R1 P0 决策 2026-11-25，方案 C） |
 | PyMuPDF (`fitz`) | 1.28.0 | **AGPL-3.0 或 Artifex 商业许可（双许可）** | **仅开发/测试**：tests 生成 PDF 样件 | ⚠️ **禁止进入任何分发包**（PyInstaller/DMG/requirements 生产段均不得含 fitz）；生产代码已改用 pypdfium2 |
 | python-docx | 1.2.0 | MIT | DOCX 读写 | 不支持原生 Track Changes 生成，PoC 需 lxml 直接补 OOXML |
+| docx-editor | 0.9.0（PyPI，依赖 defusedxml 0.7.1/PSFL） | MIT（已核实 2026-11-27，GitHub License API） | R4 修订适配层：结构化建议 → DOCX 原生修订 + 批注 | 2026-12-04 进入生产依赖（requirements + PyInstaller `--collect-data docx_editor`）；正式采纳待第二端人工验证 |
 | zstandard | 0.25.0 | BSD-3-Clause | 全文压缩 | — |
 | ChromaDB | 1.5.9 | Apache-2.0 | 向量检索 | 依赖树另做 SBOM |
 | pytest | 8.4 | MIT | 测试 | 仅开发期 |
@@ -40,8 +41,7 @@
 
 | 组件 | 版本/commit | 许可证 | 用途 | 引入前提 |
 |---|---|---|---|---|
-| docx-editor | 0.9.0（PyPI；github.com/pablospe/docx-editor） | MIT（**已核实** 2026-11-27，GitHub License API spdx_id=MIT）；运行时依赖仅 defusedxml 0.7.1（PSFL） | DOCX 原生修订痕迹（PoC-C 选定引擎） | 自动门槛已过（183/183、12/12，2026-11-27）；**WPS 人工验证 9/9 全部合格（2026-12-04）**；第二端（Word/LibreOffice/Word 在线）补测通过后状态改"在用"；R4 适配层可先行开发 |
-| docx-trackdiff | 待定（备选） | 待核实 | Track Changes 差异引擎 | PoC-C 对照；首选不达标才评估；最终只接一个 |
+| docx-trackdiff | 待定（备选，未启用） | 待核实 | Track Changes 差异引擎 | docx-editor 已选定并进入 R4；本项仅在第二端验证不达标时评估 |
 | docx-revisions | 待定（备选） | 待核实 | 同上 | 同上 |
 | china-law-mcp | 待定 | MIT（调研报告声明，**待核实**） | 引用核验第二校验器 | PoC-A ≥200 样本、precision ≥99%、关键有效性错误 0 |
 | Docling | 待定 | MIT（调研报告声明，**待核实**） | 疑难格式解析 adapter | PoC-B 段落定位/表格保真/OCR/峰值内存达标 |

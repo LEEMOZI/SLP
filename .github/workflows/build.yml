@@ -99,6 +99,7 @@ jobs:
             --hidden-import apps.workbench.backend \
             --hidden-import apps.workbench.backend.app \
             --collect-all apps.workbench.backend \
+            --collect-data docx_editor \
             apps/workbench/scripts/slp_workbench_entry.py
 
       - name: Collect Tauri resources

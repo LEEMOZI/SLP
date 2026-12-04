@@ -126,6 +126,25 @@ export interface TaskTemplateList {
   total: number;
 }
 
+export interface RedlineSuggestionOutcome {
+  index: number;
+  status: "applied" | "skipped";
+  reason: string | null;
+}
+
+export interface RedlineReport {
+  input_sha256: string;
+  output_sha256: string | null;
+  applied: number;
+  skipped: number;
+  outcomes: RedlineSuggestionOutcome[];
+}
+
+export interface RedlineExportResult {
+  delivery: DeliveryVersion;
+  report: RedlineReport;
+}
+
 export interface TemplateTaskCreate {
   title?: string;
   question?: string;
@@ -546,7 +565,7 @@ export interface DeliveryVersion {
   case_id: string;
   summary_id: string | null;
   review_id: string | null;
-  kind: "summary" | "contract_review" | "litigation_document";
+  kind: "summary" | "contract_review" | "litigation_document" | "redline";
   version_id: string;
   summary_title: string;
   version_number: number;

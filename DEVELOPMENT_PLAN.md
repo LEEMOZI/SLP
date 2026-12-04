@@ -366,3 +366,21 @@
 - **R4 可先行**：引擎选型事实已定，可开始修订适配层（结构化建议 → DOCX 修订 + 批注）设计/实现；
   仅"正式采纳"结论待补测。
 - 结果文档：`docs/poc/poc-c/result-docx-editor.md`（WPS 列 9/9 ✓，第二端待补测）。
+
+### 8.11 R4 关键路径 1 第一刀：修订引擎适配层（2026-12-04）
+
+- **`backend/redline.py`**：结构化建议 `{find, replace, reason, risk, source}` → DOCX 原生修订
+  （w:ins/w:del）+ 单行批注（docx-editor 0.9.0）。规则：唯一匹配才应用；unmatched/ambiguous
+  跳过并报原因；受保护文档整体拒绝；无可用修订不产出文件；原件 SHA-256 前后校验不变。
+- **API**：`POST /api/reviews/{id}/redline`——缺省从审查风险映射
+  （excerpt→find、suggestion→replace、risk_issue→reason、level→risk、legal_basis→source），
+  支持 body `suggestions` 显式覆盖；仅 DOCX 材料；产出 `delivery.kind="redline"`（draft，
+  交付列表可下载）；全不可定位返回 422 `no_redline_applied` + report。
+- **前端**：合同审查面板新增「生成修订版 DOCX」按钮；交付列表展示 redline 条目并标「修订版」。
+- **依赖/打包**：`requirements.txt` 增 `docx-editor==0.9.0`；CI PyInstaller 增
+  `--collect-data docx_editor`（包内 `ooxml/templates/*.xml` 必需）；`DeliveryVersion.kind`
+  补 `litigation_document`（既有遗漏，此前诉讼文书导出响应会校验失败）与 `redline`。
+- **验证**：新增 `tests/test_redline.py` 7 项 + `tests/test_redline_api.py` 4 项；
+  workbench **118/118 通过**；前端 `tsc + vite build` 通过。文档：`docs/r4/redline-adaptor.md`。
+- **已知限制**：审查 `suggestion` 需为可直接替换的条款文本（上游提示词待约束；当前可用显式
+  `suggestions`）；修订版尚待 Word/LibreOffice 双端渲染与接受行为回归。

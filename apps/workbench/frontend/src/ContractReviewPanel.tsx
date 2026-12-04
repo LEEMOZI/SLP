@@ -21,7 +21,7 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
   const [detail, setDetail] = useState<ContractReviewDetail | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [action, setAction] = useState<null | "create" | "generate" | "save" | "confirm" | "export">(null);
+  const [action, setAction] = useState<null | "create" | "generate" | "save" | "confirm" | "export" | "redline">(null);
   const [adding, setAdding] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftType, setDraftType] = useState("服务合同");
@@ -39,7 +39,7 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
     api.listReviews(caseId).then((r) => { if (current) setReviews(r.items); });
     api.listMaterials(caseId).then((r) => { if (current) setMaterials(r.items); });
     api.listDeliveries(caseId)
-      .then((result) => { if (current) setDeliveries(result.items.filter((d) => d.kind === "contract_review")); })
+      .then((result) => { if (current) setDeliveries(result.items.filter((d) => d.kind === "contract_review" || d.kind === "redline")); })
       .catch(() => { if (current) setDeliveries([]); });
     return () => { current = false; };
   }, [caseId, refreshToken]);
@@ -159,6 +159,23 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
       } else {
         setError(cause instanceof Error ? cause.message : "确认失败");
       }
+    } finally {
+      setAction(null);
+    }
+  }
+
+  async function handleRedline() {
+    if (!detail || archived) return;
+    setAction("redline");
+    setError("");
+    try {
+      const result = await api.exportRedline(detail.review.id);
+      setDeliveries((currentDeliveries) => [result.delivery, ...currentDeliveries]);
+      setNotice(
+        `修订版已生成：应用 ${result.report.applied} 条修订、跳过 ${result.report.skipped} 条（跳过的建议未修改原文）`
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "生成修订版失败");
     } finally {
       setAction(null);
     }
@@ -398,6 +415,14 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
                   >
                     导出 DOCX
                   </button>
+                  <button
+                    className="button secondary"
+                    type="button"
+                    disabled={archived || action !== null || current.status !== "confirmed"}
+                    onClick={() => void handleRedline()}
+                  >
+                    {action === "redline" ? "生成中…" : "生成修订版 DOCX"}
+                  </button>
                 </div>
               </div>
             </section>
@@ -432,6 +457,7 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
                       <div className="delivery-item-heading">
                         <span className={`delivery-format ${item.format}`}>{item.format === "markdown" ? "MD" : "DOCX"}</span>
                         <strong>{item.summary_title}</strong>
+                        {item.kind === "redline" && <span className="delivery-status draft">修订版</span>}
                         {item.status === "official" ? (
                           <span className="delivery-status official">正式交付</span>
                         ) : (

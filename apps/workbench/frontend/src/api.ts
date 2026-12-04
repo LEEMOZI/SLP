@@ -28,6 +28,7 @@ import type {
   MaterialList,
   MaterialUploadResult,
   ReadinessReport,
+  RedlineExportResult,
   CitationIssue,
   SearchAttemptView,
   SearchCreate,
@@ -221,6 +222,11 @@ export const api = {
       body: JSON.stringify({ body, base_version_id: baseVersionId ?? null }),
     }),
   confirmReview: (reviewId: string) => request<ContractReviewDetail>(`/api/reviews/${reviewId}/confirm`, { method: "POST" }),
+  exportRedline: (reviewId: string) =>
+    request<RedlineExportResult>(`/api/reviews/${reviewId}/redline`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
   generateReview: (reviewId: string, clientRequestId?: string) =>
     request<TaskDetail>(`/api/reviews/${reviewId}/generate`, {
       method: "POST",
