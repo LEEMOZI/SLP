@@ -1,0 +1,70 @@
+{
+  "engine": "builtin",
+  "samples": 5,
+  "coverage": 0.962,
+  "mean_cer": 0.287,
+  "tables": [
+    {
+      "id": "table-basic",
+      "kind": "table",
+      "paragraphs": 12,
+      "paragraph_hits": 12,
+      "coverage": 1.0,
+      "cer": 0.276,
+      "table_cell_hit": 1.0,
+      "segments": 1
+    }
+  ],
+  "items": [
+    {
+      "id": "text-basic",
+      "kind": "text",
+      "paragraphs": 4,
+      "paragraph_hits": 4,
+      "coverage": 1.0,
+      "cer": 0.0,
+      "table_cell_hit": null,
+      "segments": 1
+    },
+    {
+      "id": "table-basic",
+      "kind": "table",
+      "paragraphs": 12,
+      "paragraph_hits": 12,
+      "coverage": 1.0,
+      "cer": 0.276,
+      "table_cell_hit": 1.0,
+      "segments": 1
+    },
+    {
+      "id": "two-column",
+      "kind": "two_column",
+      "paragraphs": 8,
+      "paragraph_hits": 8,
+      "coverage": 1.0,
+      "cer": 0.157,
+      "table_cell_hit": null,
+      "segments": 1
+    },
+    {
+      "id": "scan-noisy",
+      "kind": "scan",
+      "paragraphs": 1,
+      "paragraph_hits": 1,
+      "coverage": 1.0,
+      "cer": 0.0,
+      "table_cell_hit": null,
+      "segments": 1
+    },
+    {
+      "id": "scan-low-quality",
+      "kind": "scan_low_quality",
+      "paragraphs": 1,
+      "paragraph_hits": 0,
+      "coverage": 0.0,
+      "cer": 1.0,
+      "table_cell_hit": null,
+      "segments": 0
+    }
+  ]
+}

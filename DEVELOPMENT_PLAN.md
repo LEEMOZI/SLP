@@ -482,3 +482,23 @@
   前端 `tsc + vite build` 通过。
 - **R3 剩余**：PoC-A（china-law-mcp 引用核验）、PoC-B（Docling 解析 A/B）、
   端到端/合约测试基建；Skill 律师审阅。
+
+### 8.18 R3 剩余基建：E2E + PoC-A/B 评估框架（2026-12-04）
+
+- **端到端契约测试**：新增 `pytest.ini` 标记 `e2e`；`apps/workbench/tests/e2e/test_live_services.py`
+  只读校验真实服务契约（law-search 的 `data.vector_store_modified_at` 且不泄露路径、
+  judgment `docs_total>60M`、session 无 `db_path`、LM Studio 可达）。
+  默认跳过，`SLP_E2E=1 pytest apps/workbench/tests/e2e -m e2e` 启用；**本机实跑 4/4 通过**。
+- **PoC-B 评估框架**：`scripts/poc_b/make_samples.py` 生成 5 个合成样本
+  （文本/表格/双栏/150dpi 噪声扫描+印章/低质量扫描）+ ground truth；
+  `scripts/poc_b/evaluate.py` 支持 `builtin`（现有 pypdfium2+OCR）与 `docling`（未安装，明确退出提示）。
+  指标：段落覆盖率 / CER / 表格单元格命中。**内置基线**：正常样本覆盖 1.0；
+  表格命中 1.0（CER 0.276 因线性化）；**低质量扫描覆盖 0.0、CER 1.0（真实缺口）**。
+  计划与达标线：`docs/poc/poc-b/test-plan.md`；基线：`docs/poc/poc-b/result-builtin.md`。
+- **PoC-A 评估框架**：`docs/poc/poc-a/dataset.schema.json`（valid/invalid/amended/unknown +
+  label_status）、`scripts/poc_a/evaluate.py`（precision/关键有效性错误/unknown 覆盖率，
+  未达标 exit 1）、10 条格式示例（`samples.template.jsonl`，全部 `todo`，**0 条已标注**）。
+  计划：`docs/poc/poc-a/test-plan.md`。**阻塞**：china-law-mcp 未安装、真实 200 条样本与律师标注未开始；
+  在条件满足前不得宣称 PoC-A 通过。
+- **R3 状态**：模板链路、E2E 基建、PoC-A/B 评估框架完成；PoC-A/B 的**结论**分别阻塞于
+  外部依赖与真实标注数据；Skill 三项待律师审阅。

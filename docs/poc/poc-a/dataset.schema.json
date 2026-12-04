@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SLP PoC-A citation sample",
+  "type": "object",
+  "required": ["id", "citation", "context", "expected", "label_status"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "citation": {
+      "type": "object",
+      "required": ["law_name", "article"],
+      "properties": {
+        "law_name": {"type": "string", "minLength": 2},
+        "article": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "context": {"type": "string", "maxLength": 500},
+    "expected": {"enum": ["valid", "invalid", "amended", "unknown"]},
+    "label_status": {"enum": ["labeled", "todo"]},
+    "note": {"type": "string", "maxLength": 300}
+  },
+  "additionalProperties": false
+}
