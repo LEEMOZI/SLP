@@ -482,6 +482,12 @@ export default function App() {
                       setResearchRefreshToken((current) => current + 1);
                       void loadHome();
                     }}
+                    onExported={(delivery, template) => {
+                      setNotice(`已生成“${template.name}”：${delivery.summary_title}`);
+                      setError("");
+                      setResearchRefreshToken((current) => current + 1);
+                      void loadHome();
+                    }}
                   />
                 )}
                 <div className="workspace-tabs" role="tablist" aria-label="案件功能">

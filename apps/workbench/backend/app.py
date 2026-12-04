@@ -158,6 +158,7 @@ from .review_decisions import (
     RiskDecisionUpsert,
 )
 from .task_demo import DemoTaskCreate, register_demo_handler
+from .template_exports import build_export
 from .templates import (
     LITIGATION_TITLES,
     TemplateList,
@@ -513,6 +514,14 @@ def create_app(
                 detail={
                     "code": "template_unavailable",
                     "message": template.unavailable_reason or "该模板暂不可用",
+                },
+            )
+        if template.task_type == "export":
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "template_is_export",
+                    "message": "该模板为确定性导出，请使用 POST /api/cases/{case_id}/template-exports/{template_id}",
                 },
             )
 
@@ -1544,6 +1553,50 @@ def create_app(
             raise HTTPException(status_code=404, detail="模板不存在") from error
         except TemplateApprovedError as error:
             raise HTTPException(status_code=409, detail="当前版本已审核") from error
+
+    @app.post(
+        "/api/cases/{case_id}/template-exports/{template_id}",
+        response_model=DeliveryVersion,
+        status_code=201,
+    )
+    def export_case_template(case_id: str, template_id: str):
+        template = get_template(template_id)
+        if template is None or template.task_type != "export":
+            raise HTTPException(status_code=404, detail="导出模板不存在")
+        case = repository.get(case_id)
+        if case is None:
+            raise HTTPException(status_code=404, detail="案件不存在")
+        if case.archived_at is not None:
+            raise HTTPException(status_code=409, detail="案件已归档，不能导出")
+        try:
+            title, content = build_export(
+                template_id,
+                case.name,
+                case_id=case_id,
+                material_repository=material_repository,
+                fact_sheet_repository=fact_sheet_repository,
+                consultation_repository=consultation_repository,
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        delivery_id = new_id()
+        storage = delivery_storage.save(delivery_id, "docx", content)
+        return delivery_repository.create(
+            delivery_id=delivery_id,
+            case_id=case_id,
+            summary_id=None,
+            review_id=None,
+            kind="template_export",
+            version_id="",
+            summary_title=title,
+            version_number=1,
+            fmt="docx",
+            status="draft",
+            storage=storage,
+            facts={},
+            issues=[],
+            exported_at=utc_now(),
+        )
 
     @app.get("/api/cases/{case_id}/deliveries", response_model=DeliveryList)
     def list_deliveries(case_id: str):

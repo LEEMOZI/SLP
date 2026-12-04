@@ -665,7 +665,7 @@ export interface DeliveryVersion {
   case_id: string;
   summary_id: string | null;
   review_id: string | null;
-  kind: "summary" | "contract_review" | "litigation_document" | "redline";
+  kind: "summary" | "contract_review" | "litigation_document" | "redline" | "template_export";
   version_id: string;
   summary_title: string;
   version_number: number;

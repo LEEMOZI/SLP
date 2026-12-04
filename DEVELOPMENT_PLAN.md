@@ -462,3 +462,23 @@
 - 覆盖内容：R4 全部（修订适配层/风险决策/条款差异视图/结构化事实表/模板库）+ R2 全部。
 - 待人工：桌面版跑「审查→决策→生成修订版 DOCX」；WPS 核验 `redline-sample.docx`；
   律师审阅三项 Skill；第二端验证继续暂缓。
+
+### 8.17 R3 第一刀：四类模板生成链路（确定性导出，2026-12-04）
+
+- **模板转为可用**（`templates.py`）：consultation-summary / material-inventory /
+  fact-timeline / evidence-catalog 标记 `task_type="export"`、`available=True`；
+  `/api/task-templates` 创建端点对 export 类型返回 422 `template_is_export`
+  （引导到专用导出端点）。
+- **确定性导出**（`template_exports.py`，docx 由 python-docx 生成）：
+  - 材料清单：materials 表（名称/格式/大小/解析状态/上传时间）
+  - 证据目录：evidence_items 按 group_name 分组，**证明目的列留空由律师填写**
+  - 事实时间线：需**已确认**的结构化事实表；含争议焦点与备注
+  - 咨询摘要：案件关联咨询记录（标题/状态/登记时间/摘要）
+- **API**：`POST /api/cases/{case_id}/template-exports/{template_id}` → 201 `DeliveryVersion`
+  （`kind="template_export"`，可下载；归档 409；不适用 422 带原因）。
+- **前端**：模板卡片对 export 类型显示「生成 DOCX」，点击直接生成并提示；
+  交付列表/时间线可见。
+- **验证**：新增 `test_template_exports.py` 5 项；模板测试更新；workbench **131/131**；
+  前端 `tsc + vite build` 通过。
+- **R3 剩余**：PoC-A（china-law-mcp 引用核验）、PoC-B（Docling 解析 A/B）、
+  端到端/合约测试基建；Skill 律师审阅。

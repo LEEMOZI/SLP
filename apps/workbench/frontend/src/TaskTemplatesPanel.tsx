@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "./api";
-import type { Material, MaterialSegment, TaskItem, TaskTemplate, TemplateTaskCreate } from "./types";
+import type { DeliveryVersion, Material, MaterialSegment, TaskItem, TaskTemplate, TemplateTaskCreate } from "./types";
 
 interface Props {
   caseId: string;
   onCreated: (task: TaskItem, template: TaskTemplate) => void;
+  onExported: (delivery: DeliveryVersion, template: TaskTemplate) => void;
 }
 
 const DOC_TYPE_OPTIONS = [
@@ -14,7 +15,7 @@ const DOC_TYPE_OPTIONS = [
   { value: "legal_opinion", label: "法律意见书" },
 ];
 
-export default function TaskTemplatesPanel({ caseId, onCreated }: Props) {
+export default function TaskTemplatesPanel({ caseId, onCreated, onExported }: Props) {
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -33,6 +34,7 @@ export default function TaskTemplatesPanel({ caseId, onCreated }: Props) {
   const [facts, setFacts] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [exportingId, setExportingId] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -158,25 +160,48 @@ export default function TaskTemplatesPanel({ caseId, onCreated }: Props) {
 
   const availableCount = templates.filter((item) => item.available).length;
 
+  async function handleTemplateClick(template: TaskTemplate) {
+    if (!template.available) return;
+    if (template.task_type !== "export") {
+      setActive(template);
+      return;
+    }
+    setExportingId(template.id);
+    setError("");
+    try {
+      const delivery = await api.exportTemplate(caseId, template.id);
+      onExported(delivery, template);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "导出失败");
+    } finally {
+      setExportingId(null);
+    }
+  }
+
   return (
     <section className="panel templates-panel" aria-label="任务模板">
       <header className="panel-section-heading">
         <h4>任务模板</h4>
         <span>{loading ? "加载中…" : `${availableCount} 个可用`}</span>
       </header>
-      {loadError && <div className="notice error" role="alert">{loadError}</div>}
+      {(loadError || error) && (
+        <div className="notice error" role="alert">{loadError || error}</div>
+      )}
       <div className="template-grid">
         {templates.map((template) => (
           <button
             type="button"
             key={template.id}
             className={`template-card ${template.available ? "" : "unavailable"}`}
-            onClick={() => template.available && setActive(template)}
-            disabled={!template.available}
+            onClick={() => void handleTemplateClick(template)}
+            disabled={!template.available || exportingId === template.id}
             title={template.unavailable_reason ?? template.description}
           >
             <strong>{template.name}</strong>
             <span>{template.description}</span>
+            {template.task_type === "export" && (
+              <em>{exportingId === template.id ? "生成中…" : "生成 DOCX"}</em>
+            )}
             {!template.available && <em>暂不可用</em>}
           </button>
         ))}

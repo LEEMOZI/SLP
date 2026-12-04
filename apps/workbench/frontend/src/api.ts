@@ -127,6 +127,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  exportTemplate: (caseId: string, templateId: string) =>
+    request<DeliveryVersion>(`/api/cases/${caseId}/template-exports/${templateId}`, {
+      method: "POST",
+    }),
   listCases: (includeArchived: boolean) =>
     request<CaseList>(`/api/cases?include_archived=${includeArchived}`),
   createCase: (name: string) =>

@@ -41,25 +41,21 @@ def test_template_catalog_lists_seven_with_availability(template_client):
         "contract-review",
         "litigation-draft",
     }
-    available = {item_id for item_id, item in by_id.items() if item["available"]}
-    assert available == {"legal-research", "contract-review", "litigation-draft"}
-    for item in body["items"]:
-        if not item["available"]:
-            assert item["unavailable_reason"]
+    assert all(item["available"] for item in body["items"])
+    assert by_id["material-inventory"]["task_type"] == "export"
     assert by_id["legal-research"]["required_inputs"] == ["sources"]
     assert by_id["contract-review"]["required_inputs"] == ["material_id"]
     assert by_id["litigation-draft"]["required_inputs"] == ["doc_type", "title"]
 
 
-def test_unavailable_template_is_rejected_explicitly(template_client):
+def test_export_template_uses_dedicated_endpoint(template_client):
     case = create_case(template_client, "模板门禁案件")
     response = template_client.post(
         f"/api/cases/{case['id']}/task-templates/material-inventory", json={}
     )
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert detail["code"] == "template_unavailable"
-    assert "材料清单" in detail["message"]
+    assert detail["code"] == "template_is_export"
 
     missing = template_client.post(
         f"/api/cases/{case['id']}/task-templates/no-such-template", json={}

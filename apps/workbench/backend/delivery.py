@@ -150,6 +150,7 @@ def download_filename(delivery: "DeliveryVersion") -> str:
     kind_tag = {
         "contract_review": "review",
         "redline": "redline",
+        "template_export": "export",
     }.get(delivery.kind, "summary")
     return f"{base}_v{delivery.version_number}_{kind_tag}_{delivery.format}_{delivery.status}.{ext}"
 
@@ -449,7 +450,7 @@ class DeliveryVersion(BaseModel):
     case_id: str
     summary_id: Optional[str] = None
     review_id: Optional[str] = None
-    kind: Literal["summary", "contract_review", "litigation_document", "redline"] = "summary"
+    kind: Literal["summary", "contract_review", "litigation_document", "redline", "template_export"] = "summary"
     version_id: str
     summary_title: str
     version_number: int
