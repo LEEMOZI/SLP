@@ -68,3 +68,6 @@ apps/workbench/frontend/src-tauri/resources/
 
 # PoC 引擎输出（可由适配器重跑生成，不入库）
 docs/poc/poc-c/outputs-*/
+
+# Obsidian vault metadata
+.obsidian/
