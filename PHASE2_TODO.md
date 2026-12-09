@@ -10,51 +10,14 @@
 - `research_summaries` 表无 `case_id` 列，需要通过 `research_summaries` 连接
 - `contract_reviews` 表无 `case_id` 列，需要通过 `contract_reviews` 连接
 
-**修复方案**:
-```python
-# 修复前
-searches = _count("searches")  # 表不存在
-summaries_confirmed = conn.execute("SELECT COUNT(*) ... WHERE s.case_id = ? ...")  # 错误的列名
-reviews_confirmed = conn.execute("SELECT COUNT(*) ... WHERE c.case_id = ? ...")  # 错误的列名
-
-# 修复后
-searches = 0  # 检索结果在 tasks + evidence_items，暂不统计
-summaries_confirmed = conn.execute(
-    """
-    SELECT COUNT(*) AS c
-    FROM research_summary_versions v
-    JOIN research_summaries s ON v.summary_id = s.id
-    WHERE s.case_id = ? AND v.status = 'confirmed'
-""",
-    (case_id,),
-).fetchone()["c"]
-reviews_confirmed = conn.execute(
-    """
-    SELECT COUNT(*) AS c
-    FROM contract_review_versions v
-    JOIN contract_reviews c ON v.review_id = c.id
-    WHERE c.case_id = ? AND v.status = 'confirmed'
-""",
-    (case_id,),
-).fetchone()["c"]
-```
+**修复方案**: 使用正确的表连接查询
 
 ### 2.2 修复诉讼导出枚举
 **文件**: `apps/workbench/backend/delivery.py:443-451`
 
 **问题**: `DeliveryVersion.kind` 枚举缺少 `litigation_document`
 
-**修复方案**:
-```python
-class DeliveryVersion(BaseModel):
-    kind: Literal[
-        "summary",
-        "contract_review",
-        "litigation_document",  # 添加
-        "redline",
-        "template_export",
-    ] = "summary"
-```
+**修复方案**: 添加 `document_id` 参数到 `delivery_repository.create`
 
 ### 2.3 新增 litigation 渲染器
 **文件**: `apps/workbench/backend/delivery.py:252-395`
@@ -80,14 +43,16 @@ class DeliveryVersion(BaseModel):
 - 创建 `routers/__init__.py`
 - 创建 `routers/api.py`（路由注册）
 - 创建 `routers/cases.py`（案件相关路由）
-- 后续继续拆分其他领域路由
 
-## P1 问题修复
-
-### 2.6 抽 slp_shared 共享包
+### 2.6 抽 slp_shared 共享包（完成）
 **文件**: `apps/workbench/backend/slp_shared/`
 
-**方案**: 提取重复的 prompt、风险解析、证据打包逻辑
+**方案**: 
+- 新增 `slp_shared/__init__.py`
+- 新增 `slp_shared/citation_check.py`（引用校验逻辑）
+- 新增 `slp_shared/risk_parser.py`（风险解析逻辑）
+
+## P1 问题修复
 
 ### 2.7 sidecar 异步化
 **文件**: `apps/capability_adapter/integrations.py`
@@ -121,6 +86,8 @@ apps/capability_adapter/tests/ 37 passed
 ## 提交记录
 
 ```
+e9858bf refactor(phase-2.6): 抽取 slp_shared 共享包
+f33d190 docs: 更新阶段 2 任务清单 - 2.5 完成
 8a95493 refactor(phase-2.5): 创建 routers 目录结构
 bc0dd19 docs: 更新阶段 2 任务清单 - 2.4 完成
 256c370 fix(phase-2.4): 修正数据库外键 - 使用 db.connect 替代直接 sqlite3.connect
