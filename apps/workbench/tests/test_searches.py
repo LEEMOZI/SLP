@@ -2,11 +2,11 @@ import asyncio
 import time
 
 import pytest
+from conftest import StubHealthChecker
 from fastapi.testclient import TestClient
+from test_materials import create_case, FakeGateway, upload, wait_for_task
 
 from apps.workbench.backend.app import create_app
-from conftest import StubHealthChecker
-from test_materials import FakeGateway, create_case, upload, wait_for_task
 
 
 class SearchGateway(FakeGateway):
@@ -47,13 +47,9 @@ class SearchGateway(FakeGateway):
             "source": source,
             "status": status,
             "query": payload["query"],
-            "filters": payload.get("filters") or {
-                key: payload.get(key)
-                for key in ("year_from", "year_to", "court", "cause")
-            },
-            "executed_queries": [
-                {"query": payload["query"], "kind": "primary", "status": "submitted"}
-            ],
+            "filters": payload.get("filters")
+            or {key: payload.get(key) for key in ("year_from", "year_to", "court", "cause")},
+            "executed_queries": [{"query": payload["query"], "kind": "primary", "status": "submitted"}],
             "coverage": {"status": "failed" if status == "failed" else "completed"},
             "results": results,
             "error": {"code": "retrieval_failed", "message": "检索源暂不可用"} if status == "failed" else None,
@@ -108,7 +104,9 @@ def create_search(client, case_id, question="合同效力与赔偿责任", **kwa
     )
 
 
-def finished_attempt(client, task_id, expected={"completed"}):
+def finished_attempt(client, task_id, expected=None):
+    if expected is None:
+        expected = {"completed"}
     detail = wait_for_task(client, task_id, expected)
     attempt_id = detail["attempts"][-1]["id"]
     view = client.get(f"/api/searches/{task_id}/attempts/{attempt_id}")
@@ -116,12 +114,19 @@ def finished_attempt(client, task_id, expected={"completed"}):
     return detail, view.json()
 
 
-def test_auto_dispute_saves_grouped_evidence_queries_filters_and_idempotency(search_client):
+def test_auto_dispute_saves_grouped_evidence_queries_filters_and_idempotency(
+    search_client,
+):
     client, gateway = search_client
     case = create_case(client)
     payload = {
         "question": "合同效力与赔偿责任",
-        "filters": {"year_from": 2020, "year_to": 2024, "court": "北京", "cause": "合同纠纷"},
+        "filters": {
+            "year_from": 2020,
+            "year_to": 2024,
+            "court": "北京",
+            "cause": "合同纠纷",
+        },
     }
     created = client.post(
         f"/api/cases/{case['id']}/searches",
@@ -211,7 +216,9 @@ def test_zero_hits_all_failed_and_partial_source_failure_are_distinct(search_cli
     assert len(partial_view["evidence"]["law"]) == 1
 
 
-def test_material_enrichment_is_traced_and_cross_case_or_archived_writes_fail(search_client):
+def test_material_enrichment_is_traced_and_cross_case_or_archived_writes_fail(
+    search_client,
+):
     client, gateway = search_client
     case = create_case(client)
     other = create_case(client, "其他案件")
@@ -234,12 +241,15 @@ def test_material_enrichment_is_traced_and_cross_case_or_archived_writes_fail(se
     assert "中华人民共和国民法典" in enrichment["terms"]
     assert view["plan"]["filters"]["cause"] == ""
 
-    assert create_search(
-        client,
-        other["id"],
-        mode="law",
-        material_version_ids=[version_id],
-    ).status_code == 422
+    assert (
+        create_search(
+            client,
+            other["id"],
+            mode="law",
+            material_version_ids=[version_id],
+        ).status_code
+        == 422
+    )
     assert client.post(f"/api/cases/{case['id']}/archive").status_code == 200
     assert create_search(client, case["id"], mode="law").status_code == 409
     assert client.get(f"/api/searches/{created['id']}/attempts/{view['attempt_id']}").status_code == 200
@@ -263,9 +273,7 @@ def test_retry_new_attempt_preserves_old_evidence_and_query_trace(search_client)
     assert new_view["plan"]["base_query"] == "民法典 第十条"
     new_ids = {item["id"] for item in new_view["evidence"]["law"]}
     assert old_ids.isdisjoint(new_ids)
-    old_again = client.get(
-        f"/api/searches/{task_id}/attempts/{old_view['attempt_id']}"
-    ).json()
+    old_again = client.get(f"/api/searches/{task_id}/attempts/{old_view['attempt_id']}").json()
     assert {item["id"] for item in old_again["evidence"]["law"]} == old_ids
     assert old_again["plan"]["base_query"] == "合同效力与赔偿责任"
     assert [item["status"] for item in detail["attempts"]] == ["partial", "completed"]
@@ -277,9 +285,7 @@ def test_judgment_full_text_is_cached_immutably(search_client):
     gateway.behavior = {"guiding_cases": "empty"}
     task_id = create_search(client, case["id"], question="查找类案", mode="cases").json()["id"]
     _, view = finished_attempt(client, task_id)
-    evidence = next(
-        item for item in view["evidence"]["cases"] if item["source"] == "judgments"
-    )
+    evidence = next(item for item in view["evidence"]["cases"] if item["source"] == "judgments")
     url = f"/api/evidence/{evidence['id']}"
     first = client.get(url)
     assert first.status_code == 200
@@ -322,6 +328,4 @@ def test_invalid_year_range_and_retry_scope_are_rejected(search_client):
     assert invalid.status_code == 422
     task_id = create_search(client, case["id"], mode="law").json()["id"]
     wait_for_task(client, task_id, {"completed"})
-    assert client.post(
-        f"/api/tasks/{task_id}/retry", json={"scope": {"unknown": "value"}}
-    ).status_code == 422
+    assert client.post(f"/api/tasks/{task_id}/retry", json={"scope": {"unknown": "value"}}).status_code == 422

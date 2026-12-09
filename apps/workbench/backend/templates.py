@@ -1,5 +1,3 @@
-from typing import List, Optional
-
 from pydantic import BaseModel, Field
 
 from .summaries import SourceReference
@@ -10,25 +8,25 @@ class TemplateDefinition(BaseModel):
     name: str
     description: str
     task_type: str
-    model_role: Optional[str] = None
-    required_inputs: List[str] = Field(default_factory=list)
+    model_role: str | None = None
+    required_inputs: list[str] = Field(default_factory=list)
     available: bool = True
-    unavailable_reason: Optional[str] = None
+    unavailable_reason: str | None = None
 
 
 class TemplateList(BaseModel):
-    items: List[TemplateDefinition]
+    items: list[TemplateDefinition]
     total: int
 
 
 class TemplateTaskCreate(BaseModel):
-    title: Optional[str] = None
-    question: Optional[str] = None
-    sources: List[SourceReference] = Field(default_factory=list)
-    material_id: Optional[str] = None
+    title: str | None = None
+    question: str | None = None
+    sources: list[SourceReference] = Field(default_factory=list)
+    material_id: str | None = None
     contract_type: str = ""
     focus_points: str = ""
-    doc_type: Optional[str] = None
+    doc_type: str | None = None
     parties: str = ""
     claims: str = ""
     facts: str = ""
@@ -97,9 +95,9 @@ _CATALOG = [
 _BY_ID = {item.id: item for item in _CATALOG}
 
 
-def template_catalog() -> List[TemplateDefinition]:
+def template_catalog() -> list[TemplateDefinition]:
     return list(_CATALOG)
 
 
-def get_template(template_id: str) -> Optional[TemplateDefinition]:
+def get_template(template_id: str) -> TemplateDefinition | None:
     return _BY_ID.get(template_id)

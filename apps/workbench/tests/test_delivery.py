@@ -1,7 +1,6 @@
 import io
 import sqlite3
 
-import pytest
 from docx import Document
 
 from apps.workbench.backend.delivery import (
@@ -34,11 +33,7 @@ def make_source(handle, text, title="示例判决书"):
 
 
 def test_extract_facts_finds_positions_and_normalizes():
-    body = (
-        "经审理查明：\n"
-        "案号为（2026）京 03 民终 13295 号。\n"
-        "判决日期 2026年5月12日，赔偿金额 100万元。"
-    )
+    body = "经审理查明：\n案号为（2026）京 03 民终 13295 号。\n判决日期 2026年5月12日，赔偿金额 100万元。"
     facts = extract_facts(body)
     kinds = {(fact["kind"], fact["line"]) for fact in facts}
     assert ("case_number", 2) in kinds
@@ -67,10 +62,7 @@ def test_check_traceability_requires_cited_sources():
     body = "根据 [[S1]]，案号为（2026）京03民终13295号，日期 2026年5月12日。"
     assert check_traceability(body, citations) == []
 
-    missing_body = (
-        "根据 [[S1]]，案号为（2026）京03民终13295号。\n"
-        "但合同签订于 2025年3月1日，标的 80万元。"
-    )
+    missing_body = "根据 [[S1]]，案号为（2026）京03民终13295号。\n但合同签订于 2025年3月1日，标的 80万元。"
     issues = check_traceability(missing_body, citations)
     codes = {issue.code for issue in issues}
     assert codes == {"fact_unverified"}
@@ -156,19 +148,11 @@ def test_v4_schema_is_upgraded_with_delivery_tables(repository):
             "VALUES ('existing-case', '既有案件', '既有案件', '2026-01-01', '2026-01-01')"
         )
         run_migrations(connection)
-        columns = {
-            row[1] for row in connection.execute("PRAGMA table_info(delivery_versions)")
-        }
-        migration = connection.execute(
-            "SELECT name FROM schema_migrations WHERE version = 5"
-        ).fetchone()
-        existing = connection.execute(
-            "SELECT name FROM cases WHERE id = 'existing-case'"
-        ).fetchone()
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(delivery_versions)")}
+        migration = connection.execute("SELECT name FROM schema_migrations WHERE version = 5").fetchone()
+        existing = connection.execute("SELECT name FROM cases WHERE id = 'existing-case'").fetchone()
         run_migrations(connection)
-        migration_count = connection.execute(
-            "SELECT COUNT(*) FROM schema_migrations WHERE version = 5"
-        ).fetchone()[0]
+        migration_count = connection.execute("SELECT COUNT(*) FROM schema_migrations WHERE version = 5").fetchone()[0]
 
     assert migration[0] == "delivery_versions"
     assert migration_count == 1

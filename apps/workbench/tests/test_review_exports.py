@@ -9,7 +9,6 @@ import io
 
 import pytest
 from docx import Document
-
 from test_contract_reviews import ReviewGateway
 from test_materials import create_case, upload, wait_for_task
 
@@ -17,10 +16,10 @@ from test_materials import create_case, upload, wait_for_task
 @pytest.fixture
 def review_export_client(repository):
     gateway = ReviewGateway()
+    from conftest import StubHealthChecker
     from fastapi.testclient import TestClient
 
     from apps.workbench.backend.app import create_app
-    from conftest import StubHealthChecker
 
     with TestClient(
         create_app(
@@ -77,25 +76,30 @@ def test_v7_migration_upgrades_delivery_tables(repository):
         run_migrations(conn)
 
         # summary_id 应可空
-        columns = {
-            row[1]: row for row in conn.execute("PRAGMA table_info(delivery_versions)")
-        }
+        columns = {row[1]: row for row in conn.execute("PRAGMA table_info(delivery_versions)")}
         assert columns["summary_id"][3] == 0  # notnull=0 → 可空
         assert "review_id" in columns
         assert "kind" in columns
 
-        versions = {
-            row[0]: row[1]
-            for row in conn.execute("SELECT version, name FROM schema_migrations")
-        }
+        versions = {row[0]: row[1] for row in conn.execute("SELECT version, name FROM schema_migrations")}
         assert versions[7] == "delivery_polymorphic"
 
         # 幂等
         run_migrations(conn)
-        assert {
-            row[0]
-            for row in conn.execute("SELECT version FROM schema_migrations").fetchall()
-        } == {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
+        assert {row[0] for row in conn.execute("SELECT version FROM schema_migrations").fetchall()} == {
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+        }
 
 
 def test_unconfirmed_review_cannot_export(review_export_client):
@@ -106,13 +110,16 @@ def test_unconfirmed_review_cannot_export(review_export_client):
     material_id = created.json()["material"]["id"]
     review = client.post(
         f"/api/cases/{case['id']}/reviews",
-        json={"material_id": material_id, "title": "草稿审查", "contract_type": "", "focus_points": ""},
+        json={
+            "material_id": material_id,
+            "title": "草稿审查",
+            "contract_type": "",
+            "focus_points": "",
+        },
     )
     review_id = review.json()["review"]["id"]
 
-    rejected = client.post(
-        f"/api/reviews/{review_id}/exports", json={"format": "markdown"}
-    )
+    rejected = client.post(f"/api/reviews/{review_id}/exports", json={"format": "markdown"})
     assert rejected.status_code == 422
     detail = rejected.json()["detail"]
     assert isinstance(detail, dict)
@@ -122,9 +129,7 @@ def test_unconfirmed_review_cannot_export(review_export_client):
 def test_review_markdown_export(review_export_client):
     client, _ = review_export_client
     case, review_id = prepare_confirmed_review(client)
-    response = client.post(
-        f"/api/reviews/{review_id}/exports", json={"format": "markdown"}
-    )
+    response = client.post(f"/api/reviews/{review_id}/exports", json={"format": "markdown"})
     assert response.status_code == 201, response.text
     delivery = response.json()
 
@@ -154,9 +159,7 @@ def test_review_markdown_export(review_export_client):
 def test_review_docx_export_is_readable(review_export_client):
     client, _ = review_export_client
     case, review_id = prepare_confirmed_review(client, title="DOCX合同审查")
-    response = client.post(
-        f"/api/reviews/{review_id}/exports", json={"format": "docx"}
-    )
+    response = client.post(f"/api/reviews/{review_id}/exports", json={"format": "docx"})
     assert response.status_code == 201, response.text
     delivery = response.json()
     assert delivery["status"] == "official"
@@ -176,9 +179,7 @@ def test_archived_case_blocks_review_export(review_export_client):
     case, review_id = prepare_confirmed_review(client)
     client.post(f"/api/cases/{case['id']}/archive", json=None)
 
-    rejected = client.post(
-        f"/api/reviews/{review_id}/exports", json={"format": "markdown"}
-    )
+    rejected = client.post(f"/api/reviews/{review_id}/exports", json={"format": "markdown"})
     assert rejected.status_code == 409
 
     listed = client.get(f"/api/cases/{case['id']}/deliveries")
@@ -201,8 +202,6 @@ def test_deliveries_merge_summary_and_review(review_export_client):
     assert listed["items"][0]["summary_id"] is None
 
     # 文件名应包含 review 标记
-    downloaded = client.get(
-        f"/api/deliveries/{listed['items'][0]['id']}/download"
-    )
+    downloaded = client.get(f"/api/deliveries/{listed['items'][0]['id']}/download")
     cd = downloaded.headers.get("content-disposition", "")
     assert "_review_" in cd

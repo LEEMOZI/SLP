@@ -42,7 +42,12 @@ def test_contact_create_and_list(client):
     client_item = _create_client(client)
     created = client.post(
         f"/api/clients/{client_item['id']}/contacts",
-        json={"name": "张三", "role": "法务总监", "phone": "13800000000", "email": "z@example.com"},
+        json={
+            "name": "张三",
+            "role": "法务总监",
+            "phone": "13800000000",
+            "email": "z@example.com",
+        },
     )
     assert created.status_code == 201
     contact = created.json()
@@ -70,7 +75,11 @@ def test_consultation_create_get_and_filter(client):
     client_item = _create_client(client)
     created = client.post(
         "/api/consultations",
-        json={"title": "  劳动仲裁咨询  ", "client_id": client_item["id"], "summary": "解除劳动合同"},
+        json={
+            "title": "  劳动仲裁咨询  ",
+            "client_id": client_item["id"],
+            "summary": "解除劳动合同",
+        },
     )
     assert created.status_code == 201
     consultation = created.json()
@@ -122,9 +131,7 @@ def test_consultation_convert_conflict_rolls_back(client):
     client.post("/api/cases", json={"name": "已存在案件"})
     consultation = client.post("/api/consultations", json={"title": "冲突咨询"}).json()
 
-    conflict = client.post(
-        f"/api/consultations/{consultation['id']}/convert", json={"name": "已存在案件"}
-    )
+    conflict = client.post(f"/api/consultations/{consultation['id']}/convert", json={"name": "已存在案件"})
     assert conflict.status_code == 409
     assert conflict.json()["detail"] == "同名案件已存在，请使用其他名称"
 
@@ -171,7 +178,11 @@ def test_case_extended_fields_create_and_patch(client):
 
     patched = client.patch(
         f"/api/cases/{case['id']}",
-        json={"stage": "二审", "confidentiality": "secret", "case_no": "（2026）沪01民终456号"},
+        json={
+            "stage": "二审",
+            "confidentiality": "secret",
+            "case_no": "（2026）沪01民终456号",
+        },
     )
     assert patched.status_code == 200
     updated = patched.json()

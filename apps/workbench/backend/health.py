@@ -3,9 +3,8 @@ import os
 import sqlite3
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
-from typing import Dict, List, Optional
 
 import httpx
 from pydantic import BaseModel
@@ -46,31 +45,31 @@ class ReadinessReport(BaseModel):
     available_count: int
     total_count: int
     checked_at: str
-    services: List[ServiceHealth]
-    dimensions: List[DimensionHealth] = []
+    services: list[ServiceHealth]
+    dimensions: list[DimensionHealth] = []
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def _parse_iso(value: str) -> Optional[datetime]:
+def _parse_iso(value: str) -> datetime | None:
     try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(str(value))
     except (TypeError, ValueError):
         return None
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
     return parsed
 
 
 class HealthChecker:
     def __init__(
         self,
-        targets: Optional[List[ServiceTarget]] = None,
+        targets: list[ServiceTarget] | None = None,
         timeout: float = 3.0,
-        transport: Optional[httpx.BaseTransport] = None,
-        db_path: Optional[Path] = None,
+        transport: httpx.BaseTransport | None = None,
+        db_path: Path | None = None,
         freshness_days: int = 30,
     ):
         self.targets = targets or []
@@ -78,10 +77,10 @@ class HealthChecker:
         self.transport = transport
         self.db_path = Path(db_path) if db_path else None
         self.freshness_days = freshness_days
-        self._payloads: Dict[str, dict] = {}
+        self._payloads: dict[str, dict] = {}
 
     @classmethod
-    def from_env(cls, db_path: Optional[Path] = None) -> "HealthChecker":
+    def from_env(cls, db_path: Path | None = None) -> "HealthChecker":
         targets = [
             ServiceTarget(
                 "law-search",
@@ -116,9 +115,7 @@ class HealthChecker:
     async def check(self) -> ReadinessReport:
         self._payloads = {}
         async with httpx.AsyncClient(timeout=self.timeout, transport=self.transport) as client:
-            services = await asyncio.gather(
-                *(self.check_service(client, target) for target in self.targets)
-            )
+            services = await asyncio.gather(*(self.check_service(client, target) for target in self.targets))
         available_count = sum(service.status == "healthy" for service in services)
         dimensions = [
             self.database_dimension(),
@@ -164,51 +161,67 @@ class HealthChecker:
         now = utc_now()
         if self.db_path is None:
             return DimensionHealth(
-                name="database", label="数据库", status="unknown",
-                detail="未配置数据库路径", checked_at=now,
+                name="database",
+                label="数据库",
+                status="unknown",
+                detail="未配置数据库路径",
+                checked_at=now,
             )
         started = time.monotonic()
         try:
-            connection = sqlite3.connect(
-                f"file:{self.db_path}?mode=ro", uri=True, timeout=2.0
-            )
+            connection = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True, timeout=2.0)
             try:
                 connection.execute("SELECT 1").fetchone()
             finally:
                 connection.close()
         except sqlite3.Error as error:
             return DimensionHealth(
-                name="database", label="数据库", status="unavailable",
-                detail=f"数据库不可用：{error}", checked_at=now,
+                name="database",
+                label="数据库",
+                status="unavailable",
+                detail=f"数据库不可用：{error}",
+                checked_at=now,
             )
         latency_ms = round((time.monotonic() - started) * 1000)
         return DimensionHealth(
-            name="database", label="数据库", status="ok",
-            detail=f"SQLite 可读（{latency_ms}ms）", checked_at=now,
+            name="database",
+            label="数据库",
+            status="ok",
+            detail=f"SQLite 可读（{latency_ms}ms）",
+            checked_at=now,
         )
 
-    def model_dimension(self, services: List[ServiceHealth]) -> DimensionHealth:
+    def model_dimension(self, services: list[ServiceHealth]) -> DimensionHealth:
         now = utc_now()
         entry = next((s for s in services if s.name == "lm-studio"), None)
         if entry is None:
             return DimensionHealth(
-                name="model", label="模型", status="unknown",
-                detail="未配置本地模型检查目标", checked_at=now,
+                name="model",
+                label="模型",
+                status="unknown",
+                detail="未配置本地模型检查目标",
+                checked_at=now,
             )
         if entry.status == "healthy":
             return DimensionHealth(
-                name="model", label="模型", status="ok",
-                detail=entry.detail, checked_at=now,
+                name="model",
+                label="模型",
+                status="ok",
+                detail=entry.detail,
+                checked_at=now,
             )
         return DimensionHealth(
-            name="model", label="模型", status="unavailable",
-            detail=entry.detail, checked_at=now,
+            name="model",
+            label="模型",
+            status="unavailable",
+            detail=entry.detail,
+            checked_at=now,
         )
 
     def data_freshness_dimension(self) -> DimensionHealth:
-        now_dt = datetime.now(timezone.utc)
+        now_dt = datetime.now(UTC)
         now = utc_now()
-        notes: List[str] = []
+        notes: list[str] = []
         known = 0
         stale = 0
 
@@ -242,8 +255,11 @@ class HealthChecker:
         else:
             status = "ok"
         return DimensionHealth(
-            name="data_freshness", label="检索数据新鲜度", status=status,
-            detail="；".join(notes), checked_at=now,
+            name="data_freshness",
+            label="检索数据新鲜度",
+            status=status,
+            detail="；".join(notes),
+            checked_at=now,
         )
 
     @staticmethod

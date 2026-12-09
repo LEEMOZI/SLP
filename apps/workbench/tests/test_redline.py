@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from apps.workbench.backend.redline import (
+    apply_suggestions,
     RedlineRejected,
     RedlineSuggestion,
-    apply_suggestions,
 )
 
 FIXTURES = Path(__file__).resolve().parents[3] / "docs" / "poc" / "poc-c" / "fixtures"
@@ -87,9 +87,7 @@ def test_unmatched_is_skipped_and_no_output(tmp_path):
     source = FIXTURES / "case01-plain.docx"
     output = tmp_path / "none.docx"
 
-    report = apply_suggestions(
-        source, output, [RedlineSuggestion(find="并不存在的条款", replace="X")]
-    )
+    report = apply_suggestions(source, output, [RedlineSuggestion(find="并不存在的条款", replace="X")])
 
     assert report.applied == 0
     assert report.skipped == 1
@@ -102,7 +100,9 @@ def test_ambiguous_is_skipped(tmp_path):
     output = tmp_path / "ambiguous.docx"
 
     report = apply_suggestions(
-        source, output, [RedlineSuggestion(find="附件一：交付清单", replace="附件一：货物交付清单")]
+        source,
+        output,
+        [RedlineSuggestion(find="附件一：交付清单", replace="附件一：货物交付清单")],
     )
 
     assert report.applied == 0
@@ -115,9 +115,7 @@ def test_protected_document_is_rejected(tmp_path):
     output = tmp_path / "protected.docx"
 
     with pytest.raises(RedlineRejected) as excinfo:
-        apply_suggestions(
-            source, output, [RedlineSuggestion(find="三十日", replace="十五日")]
-        )
+        apply_suggestions(source, output, [RedlineSuggestion(find="三十日", replace="十五日")])
     assert "受保护" in str(excinfo.value)
     assert not output.exists()
 

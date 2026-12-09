@@ -13,6 +13,7 @@
     --hidden-import apps.capability_adapter.litigation_generator \
     apps/workbench/scripts/slp_sidecar_entry.py
 """
+
 import os
 import sys
 
@@ -27,6 +28,7 @@ import uvicorn  # noqa: E402
 def main():
     port = int(os.environ.get("SLP_SIDECAR_PORT", "8790"))
     from apps.capability_adapter.app import app
+
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 

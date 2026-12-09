@@ -3,19 +3,14 @@ import io
 
 import pytest
 from docx import Document
-
 from test_materials import create_case, upload, wait_for_task
-from test_searches import SearchGateway
 from test_summaries import SummaryGateway
 
 
 class DeliveryGateway(SummaryGateway):
     """材料段落与证据文本包含可校验的法律事实。"""
 
-    SEGMENT_TEXT = (
-        "经审理查明：（2026）京03民终13295号民事判决于2026年5月12日生效，"
-        "被告应支付赔偿款100万元。"
-    )
+    SEGMENT_TEXT = "经审理查明：（2026）京03民终13295号民事判决于2026年5月12日生效，被告应支付赔偿款100万元。"
 
     async def parse_events(self, payload):
         async for event in super().parse_events(payload):
@@ -27,10 +22,10 @@ class DeliveryGateway(SummaryGateway):
 @pytest.fixture
 def delivery_client(repository):
     gateway = DeliveryGateway()
+    from conftest import StubHealthChecker
     from fastapi.testclient import TestClient
 
     from apps.workbench.backend.app import create_app
-    from conftest import StubHealthChecker
 
     with TestClient(
         create_app(
@@ -80,14 +75,21 @@ def test_unconfirmed_version_cannot_export(delivery_client):
     ).json()["items"]
     summary = client.post(
         f"/api/cases/{case['id']}/summaries",
-        json={"title": "草稿研究", "question": "", "sources": [{"kind": "material_segment", "id": segments[0]["id"]}]},
+        json={
+            "title": "草稿研究",
+            "question": "",
+            "sources": [{"kind": "material_segment", "id": segments[0]["id"]}],
+        },
     ).json()
     saved = client.post(
         f"/api/summaries/{summary['summary']['id']}/versions",
         json={"body": "草稿正文 [[S1]]，尚未确认。"},
     )
     assert saved.status_code == 201
-    rejected = client.post(f"/api/summaries/{summary['summary']['id']}/exports", json={"format": "markdown"})
+    rejected = client.post(
+        f"/api/summaries/{summary['summary']['id']}/exports",
+        json={"format": "markdown"},
+    )
     assert rejected.status_code == 422
     assert "确认" in rejected.json()["detail"]
     assert client.get(f"/api/cases/{case['id']}/deliveries").json()["items"] == []
@@ -128,17 +130,17 @@ def test_unverified_fact_blocks_export_and_keep_issues_exports_draft(delivery_cl
     case, summary_id = prepare_confirmed_summary(
         client,
         title="含未核实事实",
-        body=(
-            "经核对 [[S1]]：案号（2026）京03民终13295号。\n"
-            "合同签订于2025年3月1日，标的金额80万元，来源未提及。"
-        ),
+        body=("经核对 [[S1]]：案号（2026）京03民终13295号。\n合同签订于2025年3月1日，标的金额80万元，来源未提及。"),
     )
     rejected = client.post(f"/api/summaries/{summary_id}/exports", json={"format": "markdown"})
     assert rejected.status_code == 422
     payload = rejected.json()["detail"]
     assert payload["code"] == "summary_validation_failed"
     messages = [issue["message"] for issue in payload["issues"]]
-    assert any("fact_unverified" == issue["code"] and "第 2 行" in issue["message"] and "80万元" in issue["message"] for issue in payload["issues"])
+    assert any(
+        issue["code"] == "fact_unverified" and "第 2 行" in issue["message"] and "80万元" in issue["message"]
+        for issue in payload["issues"]
+    )
     assert messages
 
     draft = client.post(
@@ -212,7 +214,7 @@ def test_exports_are_immutable_across_new_versions(delivery_client):
     assert [item["version_number"] for item in listed["items"]] == [2, 1]
 
     first_download = client.get(f"/api/deliveries/{first['id']}/download").content
-    second_download = client.get(f"/api/deliveries/{second['id']}/download").content
+    client.get(f"/api/deliveries/{second['id']}/download").content
     assert hashlib.sha256(first_download).hexdigest() == first["sha256"]
     assert first["sha256"] != second["sha256"]
     assert "修订后的正文" not in first_download.decode("utf-8")

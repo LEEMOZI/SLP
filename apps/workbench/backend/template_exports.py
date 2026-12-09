@@ -8,8 +8,6 @@
 """
 
 import io
-import json
-from typing import List, Tuple
 
 from docx import Document
 
@@ -30,9 +28,7 @@ def _autosize(table) -> None:
     table.autofit = True
 
 
-def build_material_inventory(
-    case_name: str, materials: List
-) -> Tuple[str, bytes]:
+def build_material_inventory(case_name: str, materials: list) -> tuple[str, bytes]:
     title = f"材料清单 — {case_name}"
 
     def build(document):
@@ -55,14 +51,12 @@ def build_material_inventory(
     return title, _docx_bytes(build)
 
 
-def build_evidence_catalog(case_name: str, rows: List[dict]) -> Tuple[str, bytes]:
+def build_evidence_catalog(case_name: str, rows: list[dict]) -> tuple[str, bytes]:
     title = f"证据目录 — {case_name}"
 
     def build(document):
         document.add_heading(title, 0)
-        document.add_paragraph(
-            "按证据分组生成；“证明目的”列留空，由律师填写确认后使用。"
-        )
+        document.add_paragraph("按证据分组生成；“证明目的”列留空，由律师填写确认后使用。")
         table = document.add_table(rows=1, cols=6)
         headers = ["序号", "分组", "证据名称", "来源", "摘要", "证明目的（待填）"]
         for index, cell in enumerate(table.rows[0].cells):
@@ -80,7 +74,7 @@ def build_evidence_catalog(case_name: str, rows: List[dict]) -> Tuple[str, bytes
     return title, _docx_bytes(build)
 
 
-def build_fact_timeline(case_name: str, facts) -> Tuple[str, bytes]:
+def build_fact_timeline(case_name: str, facts) -> tuple[str, bytes]:
     title = f"事实时间线 — {case_name}"
 
     def build(document):
@@ -108,7 +102,7 @@ def build_fact_timeline(case_name: str, facts) -> Tuple[str, bytes]:
     return title, _docx_bytes(build)
 
 
-def build_consultation_summary(case_name: str, rows: List[dict]) -> Tuple[str, bytes]:
+def build_consultation_summary(case_name: str, rows: list[dict]) -> tuple[str, bytes]:
     title = f"咨询摘要 — {case_name}"
 
     def build(document):
@@ -133,7 +127,7 @@ def build_export(
     material_repository: MaterialRepository,
     fact_sheet_repository: FactSheetRepository,
     consultation_repository: ConsultationRepository,
-) -> Tuple[str, bytes]:
+) -> tuple[str, bytes]:
     """按模板 id 生成 (标题, docx bytes)；不适用时抛 ValueError（由 API 转 422）。"""
     if template_id == "material-inventory":
         materials = material_repository.list(case_id)

@@ -1,19 +1,19 @@
 import asyncio
 import json
 import re
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, StrictInt, constr, model_validator
+from pydantic import BaseModel, constr, Field, model_validator, StrictInt
 
 from .cases import utc_now
 from .materials import MaterialNotFoundError, MaterialRepository
 from .task_service import TaskCancelled, TaskExecutionContext
-from .tasks import Task, TaskOutcome, TaskRepository, loads, new_id
+from .tasks import loads, new_id, Task, TaskOutcome, TaskRepository
 
 
 class SearchFilters(BaseModel):
-    year_from: Optional[StrictInt] = Field(default=None, ge=1000, le=9999)
-    year_to: Optional[StrictInt] = Field(default=None, ge=1000, le=9999)
+    year_from: StrictInt | None = Field(default=None, ge=1000, le=9999)
+    year_to: StrictInt | None = Field(default=None, ge=1000, le=9999)
     court: constr(strip_whitespace=True, max_length=200) = ""
     cause: constr(strip_whitespace=True, max_length=200) = ""
 
@@ -27,9 +27,9 @@ class SearchFilters(BaseModel):
 
 class SearchCreate(BaseModel):
     question: constr(strip_whitespace=True, min_length=1, max_length=2000)
-    query: Optional[constr(strip_whitespace=True, min_length=1, max_length=2000)] = None
+    query: constr(strip_whitespace=True, min_length=1, max_length=2000) | None = None
     mode: Literal["auto", "law", "cases"] = "auto"
-    material_version_ids: List[str] = Field(default_factory=list, max_length=10)
+    material_version_ids: list[str] = Field(default_factory=list, max_length=10)
     filters: SearchFilters = Field(default_factory=SearchFilters)
     limit: StrictInt = Field(default=10, ge=1, le=50)
 
@@ -49,15 +49,15 @@ class EvidenceItem(BaseModel):
     match_type: str
     partial_match: bool
     rank: int
-    score: Optional[float] = None
-    locator: Dict[str, Any]
-    source_ref: Dict[str, Any]
-    metadata: Dict[str, Any]
+    score: float | None = None
+    locator: dict[str, Any]
+    source_ref: dict[str, Any]
+    metadata: dict[str, Any]
     created_at: str
 
 
 class SearchHistory(BaseModel):
-    items: List[Task]
+    items: list[Task]
     total: int
 
 
@@ -65,16 +65,16 @@ class SearchAttemptView(BaseModel):
     task_id: str
     attempt_id: str
     status: str
-    plan: Dict[str, Any]
-    sources: Dict[str, Any]
-    evidence: Dict[str, List[EvidenceItem]]
-    error: Optional[str] = None
+    plan: dict[str, Any]
+    sources: dict[str, Any]
+    evidence: dict[str, list[EvidenceItem]]
+    error: str | None = None
 
 
 class EvidenceDetail(BaseModel):
     evidence: EvidenceItem
-    document: Optional[Dict[str, Any]] = None
-    source_error: Optional[str] = None
+    document: dict[str, Any] | None = None
+    source_error: str | None = None
 
 
 class EvidenceNotFoundError(Exception):
@@ -93,7 +93,7 @@ class AllSourcesFailed(Exception):
     pass
 
 
-def _json(value: Dict[str, Any]) -> str:
+def _json(value: dict[str, Any]) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
@@ -119,8 +119,8 @@ class EvidenceRepository:
         task_id: str,
         attempt_id: str,
         source: str,
-        results: List[Dict[str, Any]],
-    ) -> List[EvidenceItem]:
+        results: list[dict[str, Any]],
+    ) -> list[EvidenceItem]:
         now = utc_now()
         group_name = {
             "law": "law",
@@ -170,7 +170,7 @@ class EvidenceRepository:
             ).fetchall()
         return [_evidence_from_row(row) for row in rows]
 
-    def list_for_attempt(self, attempt_id: str) -> List[EvidenceItem]:
+    def list_for_attempt(self, attempt_id: str) -> list[EvidenceItem]:
         with self.connect() as connection:
             rows = connection.execute(
                 """
@@ -183,18 +183,16 @@ class EvidenceRepository:
 
     def get(self, evidence_id: str) -> EvidenceItem:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM evidence_items WHERE id = ?", (evidence_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM evidence_items WHERE id = ?", (evidence_id,)).fetchone()
         if row is None:
             raise EvidenceNotFoundError(evidence_id)
         return _evidence_from_row(row)
 
     @staticmethod
-    def source_key(source_ref: Dict[str, Any]) -> str:
+    def source_key(source_ref: dict[str, Any]) -> str:
         return json.dumps(source_ref, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
-    def get_document(self, source: str, source_ref: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    def get_document(self, source: str, source_ref: dict[str, Any]) -> dict[str, Any] | None:
         key = self.source_key(source_ref)
         with self.connect() as connection:
             row = connection.execute(
@@ -216,11 +214,11 @@ class EvidenceRepository:
     def cache_document(
         self,
         source: str,
-        source_ref: Dict[str, Any],
+        source_ref: dict[str, Any],
         title: str,
         content: str,
-        metadata: Dict[str, Any],
-    ) -> Dict[str, Any]:
+        metadata: dict[str, Any],
+    ) -> dict[str, Any]:
         key = self.source_key(source_ref)
         with self.connect() as connection:
             connection.execute(
@@ -236,29 +234,60 @@ class EvidenceRepository:
 
 class SearchPlanner:
     CASE_WORDS = ("类案", "案例", "判例", "裁判文书", "指导案例", "类似案件")
-    LAW_WORDS = ("法条", "法律规定", "法律依据", "定义", "何谓", "什么是", "程序", "管辖", "诉讼时效", "起诉", "立案")
-    DISPUTE_WORDS = ("责任", "效力", "赔偿", "违约", "侵权", "解除", "争议", "无效", "有效")
+    LAW_WORDS = (
+        "法条",
+        "法律规定",
+        "法律依据",
+        "定义",
+        "何谓",
+        "什么是",
+        "程序",
+        "管辖",
+        "诉讼时效",
+        "起诉",
+        "立案",
+    )
+    DISPUTE_WORDS = (
+        "责任",
+        "效力",
+        "赔偿",
+        "违约",
+        "侵权",
+        "解除",
+        "争议",
+        "无效",
+        "有效",
+    )
     REFERENCE_WORDS = ("办案指引", "实务指引", "学习", "教程", "工具书")
-    DISPUTE_TERMS = ("合同效力", "违约责任", "损害赔偿", "民间借贷", "劳动合同", "侵权责任", "买卖合同", "诉讼时效")
+    DISPUTE_TERMS = (
+        "合同效力",
+        "违约责任",
+        "损害赔偿",
+        "民间借贷",
+        "劳动合同",
+        "侵权责任",
+        "买卖合同",
+        "诉讼时效",
+    )
     BOOK_TITLE = re.compile(r"《([^》\n]{2,60})》")
 
     def __init__(self, materials: MaterialRepository):
         self.materials = materials
 
-    def validate_versions(self, case_id: str, version_ids: List[str]) -> None:
+    def validate_versions(self, case_id: str, version_ids: list[str]) -> None:
         for version_id in dict.fromkeys(version_ids):
             try:
                 self.materials.get_usable_version(case_id, version_id)
             except MaterialNotFoundError as error:
                 raise SearchValidationError("所选材料版本不存在、不可用于检索或不属于当前案件") from error
 
-    def _enrich(self, case_id: str, version_ids: List[str]) -> Dict[str, Any]:
-        terms: List[str] = []
+    def _enrich(self, case_id: str, version_ids: list[str]) -> dict[str, Any]:
+        terms: list[str] = []
         traces = []
         for version_id in dict.fromkeys(version_ids):
             self.materials.get_usable_version(case_id, version_id)
             segments = self.materials.get_search_segments(version_id)
-            version_terms: List[str] = []
+            version_terms: list[str] = []
             segment_ids = []
             for segment in segments:
                 found = list(self.BOOK_TITLE.findall(segment.text))
@@ -279,13 +308,13 @@ class SearchPlanner:
             )
         return {"terms": terms[:8], "materials": traces}
 
-    def build(self, case_id: str, snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    def build(self, case_id: str, snapshot: dict[str, Any]) -> dict[str, Any]:
         mode = snapshot["mode"]
         question = snapshot["question"]
         base_query = snapshot.get("query") or question
         enrichment = self._enrich(case_id, snapshot.get("material_version_ids") or [])
         query = " ".join([base_query] + [term for term in enrichment["terms"] if term not in base_query])[:2000]
-        uncovered: List[str] = []
+        uncovered: list[str] = []
         if mode == "law":
             sources = ["law"]
             reason = "用户选择法规模式"
@@ -336,14 +365,17 @@ class SearchHandler:
         self.gateway = gateway
         self.planner = SearchPlanner(materials)
 
-    def prepare(self, case_id: str, payload: SearchCreate) -> Dict[str, Any]:
+    def prepare(self, case_id: str, payload: SearchCreate) -> dict[str, Any]:
         self.materials.require_case(case_id, writable=True)
         self.planner.validate_versions(case_id, payload.material_version_ids)
         return payload.model_dump(mode="json")
 
     def normalize_retry(
-        self, case_id: str, input_snapshot: Dict[str, Any], scope: Optional[Dict[str, Any]]
-    ) -> Optional[Dict[str, Any]]:
+        self,
+        case_id: str,
+        input_snapshot: dict[str, Any],
+        scope: dict[str, Any] | None,
+    ) -> dict[str, Any] | None:
         if scope is None:
             return None
         allowed = set(SearchCreate.model_fields)
@@ -361,11 +393,7 @@ class SearchHandler:
 
     def history(self, case_id: str) -> SearchHistory:
         self.materials.require_case(case_id)
-        items = [
-            task
-            for task in self.tasks.list(case_id=case_id)
-            if task.task_type == "search"
-        ]
+        items = [task for task in self.tasks.list(case_id=case_id) if task.task_type == "search"]
         return SearchHistory(items=items, total=len(items))
 
     def attempt_view(self, task_id: str, attempt_id: str) -> SearchAttemptView:
@@ -417,9 +445,7 @@ class SearchHandler:
         except Exception:
             return EvidenceDetail(evidence=evidence, source_error="裁判文书原文暂不可用，可稍后重试")
 
-    async def __call__(
-        self, context: TaskExecutionContext, input_snapshot: Dict[str, Any]
-    ) -> TaskOutcome:
+    async def __call__(self, context: TaskExecutionContext, input_snapshot: dict[str, Any]) -> TaskOutcome:
         task = self.tasks.get(context.task_id)
         merged = {key: value for key, value in input_snapshot.items() if key != "scope"}
         scope = input_snapshot.get("scope")
@@ -428,13 +454,10 @@ class SearchHandler:
         payload = SearchCreate(**merged)
         snapshot = payload.model_dump(mode="json")
         plan = self.planner.build(task.case_id, snapshot)
-        states = {
-            source: {"source": source, "status": "running", "evidence_count": 0}
-            for source in plan["sources"]
-        }
+        states = {source: {"source": source, "status": "running", "evidence_count": 0} for source in plan["sources"]}
         evidence_count = 0
 
-        def current_result() -> Dict[str, Any]:
+        def current_result() -> dict[str, Any]:
             available = evidence_count > 0 or any(
                 state["status"] in {"success", "partial"} for state in states.values()
             )
@@ -499,7 +522,10 @@ class SearchHandler:
                     "filters": filters,
                     "executed_queries": [],
                     "coverage": {"status": "failed"},
-                    "error": {"code": "source_unavailable", "message": "检索来源暂不可用"},
+                    "error": {
+                        "code": "source_unavailable",
+                        "message": "检索来源暂不可用",
+                    },
                     "evidence_count": 0,
                 }
             completed = sum(state["status"] != "running" for state in states.values())
@@ -526,9 +552,7 @@ class SearchHandler:
             status="partial" if partial else "completed",
             current_stage="部分检索完成" if partial else "检索完成",
             progress_detail=(
-                "部分来源失败或覆盖不完整，已保留可用证据"
-                if partial
-                else f"检索完成，共保存 {evidence_count} 条证据"
+                "部分来源失败或覆盖不完整，已保留可用证据" if partial else f"检索完成，共保存 {evidence_count} 条证据"
             ),
             progress=100,
             result=result,

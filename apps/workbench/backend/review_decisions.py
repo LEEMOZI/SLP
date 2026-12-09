@@ -4,7 +4,7 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import List, Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -50,7 +50,7 @@ class RiskDecision(BaseModel):
 
 
 class RiskDecisionList(BaseModel):
-    items: List[RiskDecision]
+    items: list[RiskDecision]
     total: int
 
 
@@ -75,7 +75,7 @@ class ReviewDecisionRepository:
     def to_decision(row: sqlite3.Row) -> RiskDecision:
         return RiskDecision(**dict(row))
 
-    def list(self, review_id: str, version_id: str) -> List[RiskDecision]:
+    def list(self, review_id: str, version_id: str) -> list[RiskDecision]:
         with self.connect() as connection:
             rows = connection.execute(
                 """
@@ -127,9 +127,13 @@ class ReviewDecisionRepository:
                     SET decision = ?, revision = ?, reason = ?, decided_at = ?
                     WHERE id = ?
                     """,
-                    (payload.decision, payload.revision, payload.reason, now, decision_id),
+                    (
+                        payload.decision,
+                        payload.revision,
+                        payload.reason,
+                        now,
+                        decision_id,
+                    ),
                 )
-            row = connection.execute(
-                "SELECT * FROM review_risk_decisions WHERE id = ?", (decision_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM review_risk_decisions WHERE id = ?", (decision_id,)).fetchone()
         return self.to_decision(row)

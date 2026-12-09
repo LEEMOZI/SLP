@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
   workflow_dispatch:
     inputs:
       tag:
@@ -13,12 +20,36 @@ on:
 
 permissions:
   contents: write
+  pull-requests: read
 
 env:
   CARGO_TERM_COLOR: always
   RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          pip install -r apps/workbench/requirements.txt
+          pip install pytest pytest-cov
+
+      - name: Run tests
+        run: |
+          source .venv/bin/activate
+          cd apps/workbench
+          pytest -v --cov=backend --cov-report=xml --cov-fail-under=30
+
   build-macos:
     runs-on: macos-latest
     steps:
@@ -55,7 +86,13 @@ jobs:
           source .venv/bin/activate
           pip install -r apps/capability_adapter/requirements.txt
           pip install -r apps/workbench/requirements.txt
-          pip install pyinstaller
+          pip install pyinstaller pytest pytest-cov
+
+      - name: Run tests
+        run: |
+          source .venv/bin/activate
+          cd apps/workbench
+          pytest -v --cov=backend --cov-report=xml --cov-fail-under=30
 
       - name: Install frontend dependencies
         run: |

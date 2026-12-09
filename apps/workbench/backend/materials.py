@@ -1,3 +1,4 @@
+import builtins
 import hashlib
 import json
 import os
@@ -5,15 +6,14 @@ import sqlite3
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from fastapi import UploadFile
 from pydantic import BaseModel
 
 from .cases import CaseArchivedError, CaseRepository, utc_now
 from .task_service import TaskCancelled, TaskExecutionContext
-from .tasks import Task, TaskCaseNotFoundError, TaskOutcome, loads, new_id
-
+from .tasks import loads, new_id, Task, TaskCaseNotFoundError, TaskOutcome
 
 SUPPORTED_FORMATS = {"pdf", "docx", "txt", "md"}
 
@@ -26,8 +26,8 @@ class Material(BaseModel):
     size_bytes: int
     sha256: str
     status: str
-    current_version_id: Optional[str] = None
-    latest_task_id: Optional[str] = None
+    current_version_id: str | None = None
+    latest_task_id: str | None = None
     created_at: str
     updated_at: str
 
@@ -39,14 +39,14 @@ class ParseVersion(BaseModel):
     attempt_id: str
     parser_version: str
     status: str
-    page_count: Optional[int] = None
+    page_count: int | None = None
     segment_count: int
     char_count: int
-    locator_type: Optional[str] = None
-    coverage: Dict[str, Any]
-    error: Optional[Dict[str, Any]] = None
+    locator_type: str | None = None
+    coverage: dict[str, Any]
+    error: dict[str, Any] | None = None
     created_at: str
-    finished_at: Optional[str] = None
+    finished_at: str | None = None
 
 
 class MaterialSegment(BaseModel):
@@ -55,9 +55,9 @@ class MaterialSegment(BaseModel):
     sequence: int
     text: str
     status: str
-    locator: Dict[str, Any]
-    extraction_method: Optional[str] = None
-    error: Optional[Dict[str, Any]] = None
+    locator: dict[str, Any]
+    extraction_method: str | None = None
+    error: dict[str, Any] | None = None
 
 
 class MaterialUploadResult(BaseModel):
@@ -66,18 +66,18 @@ class MaterialUploadResult(BaseModel):
 
 
 class MaterialList(BaseModel):
-    items: List[Material]
+    items: list[Material]
     total: int
 
 
 class MaterialDetail(BaseModel):
     material: Material
-    versions: List[ParseVersion]
+    versions: list[ParseVersion]
 
 
 class SegmentList(BaseModel):
-    items: List[MaterialSegment]
-    next_cursor: Optional[int] = None
+    items: list[MaterialSegment]
+    next_cursor: int | None = None
 
 
 class MaterialNotFoundError(Exception):
@@ -96,7 +96,7 @@ class MaterialParseError(Exception):
 
 
 class DuplicateMaterialError(Exception):
-    def __init__(self, duplicates: List[Material]) -> None:
+    def __init__(self, duplicates: list[Material]) -> None:
         super().__init__("相同内容的材料已存在")
         self.duplicates = duplicates
 
@@ -130,7 +130,7 @@ def _positive_env(name: str, default: int) -> int:
     return value if value > 0 else default
 
 
-def _json(value: Optional[Dict[str, Any]]) -> Optional[str]:
+def _json(value: dict[str, Any] | None) -> str | None:
     return json.dumps(value, ensure_ascii=False) if value is not None else None
 
 
@@ -147,9 +147,7 @@ class MaterialRepository:
 
     def require_case(self, case_id: str, writable: bool = False) -> None:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT archived_at FROM cases WHERE id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute("SELECT archived_at FROM cases WHERE id = ?", (case_id,)).fetchone()
         if row is None:
             raise TaskCaseNotFoundError(case_id)
         if writable and row["archived_at"] is not None:
@@ -165,8 +163,8 @@ class MaterialRepository:
         size_bytes: int,
         sha256: str,
         storage_key: str,
-        client_request_id: Optional[str],
-        request_hash: Optional[str],
+        client_request_id: str | None,
+        request_hash: str | None,
     ) -> Material:
         now = utc_now()
         with self.connect() as connection:
@@ -203,14 +201,12 @@ class MaterialRepository:
 
     def get_storage_key(self, material_id: str) -> str:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT storage_key FROM materials WHERE id = ?", (material_id,)
-            ).fetchone()
+            row = connection.execute("SELECT storage_key FROM materials WHERE id = ?", (material_id,)).fetchone()
         if row is None:
             raise MaterialNotFoundError(material_id)
         return row["storage_key"]
 
-    def list(self, case_id: str) -> List[Material]:
+    def list(self, case_id: str) -> list[Material]:
         with self.connect() as connection:
             rows = connection.execute(
                 "SELECT * FROM materials WHERE case_id = ? ORDER BY created_at DESC, id DESC",
@@ -220,9 +216,7 @@ class MaterialRepository:
 
     def count(self, case_id: str) -> int:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT COUNT(*) AS count FROM materials WHERE case_id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute("SELECT COUNT(*) AS count FROM materials WHERE case_id = ?", (case_id,)).fetchone()
         return row["count"]
 
     def find_idempotent(self, case_id: str, client_request_id: str):
@@ -236,7 +230,7 @@ class MaterialRepository:
             ).fetchone()
         return (_model(Material, row), row["request_hash"]) if row else None
 
-    def duplicates(self, case_id: str, sha256: str) -> List[Material]:
+    def duplicates(self, case_id: str, sha256: str) -> builtins.list[Material]:
         with self.connect() as connection:
             rows = connection.execute(
                 """
@@ -272,9 +266,7 @@ class MaterialRepository:
                 "UPDATE materials SET status = 'running', updated_at = ? WHERE id = ?",
                 (now, material_id),
             )
-            row = connection.execute(
-                "SELECT * FROM material_parse_versions WHERE id = ?", (version_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM material_parse_versions WHERE id = ?", (version_id,)).fetchone()
         return self._version(row)
 
     @staticmethod
@@ -291,7 +283,7 @@ class MaterialRepository:
         values["error"] = loads(values["error"])
         return MaterialSegment(**values)
 
-    def update_meta(self, version_id: str, event: Dict[str, Any]) -> None:
+    def update_meta(self, version_id: str, event: dict[str, Any]) -> None:
         coverage = event.get("coverage") or {}
         with self.connect() as connection:
             connection.execute(
@@ -308,7 +300,7 @@ class MaterialRepository:
                 ),
             )
 
-    def append_segment(self, version_id: str, event: Dict[str, Any]) -> Dict[str, int]:
+    def append_segment(self, version_id: str, event: dict[str, Any]) -> dict[str, int]:
         text = str(event.get("text") or "")
         locator = event.get("locator") or {}
         with self.connect() as connection:
@@ -346,7 +338,7 @@ class MaterialRepository:
             ).fetchone()
         return {"segment_count": row["segment_count"], "char_count": row["char_count"]}
 
-    def finish_version(self, version_id: str, event: Dict[str, Any]) -> ParseVersion:
+    def finish_version(self, version_id: str, event: dict[str, Any]) -> ParseVersion:
         status = str(event["status"])
         now = utc_now()
         coverage = event.get("coverage") or {}
@@ -382,14 +374,10 @@ class MaterialRepository:
                 """,
                 (material_status, current_version, now, current["material_id"]),
             )
-            row = connection.execute(
-                "SELECT * FROM material_parse_versions WHERE id = ?", (version_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM material_parse_versions WHERE id = ?", (version_id,)).fetchone()
         return self._version(row)
 
-    def interrupt_version(
-        self, version_id: str, status: str, code: str, message: str
-    ) -> None:
+    def interrupt_version(self, version_id: str, status: str, code: str, message: str) -> None:
         now = utc_now()
         with self.connect() as connection:
             current = connection.execute(
@@ -415,7 +403,7 @@ class MaterialRepository:
                 (material_status, current_version, now, current["material_id"]),
             )
 
-    def list_versions(self, material_id: str) -> List[ParseVersion]:
+    def list_versions(self, material_id: str) -> builtins.list[ParseVersion]:
         with self.connect() as connection:
             rows = connection.execute(
                 """
@@ -436,9 +424,7 @@ class MaterialRepository:
             raise MaterialNotFoundError(version_id)
         return self._version(row)
 
-    def list_segments(
-        self, material_id: str, version_id: str, cursor: int = 0, limit: int = 100
-    ) -> SegmentList:
+    def list_segments(self, material_id: str, version_id: str, cursor: int = 0, limit: int = 100) -> SegmentList:
         self.get_version(material_id, version_id)
         with self.connect() as connection:
             rows = connection.execute(
@@ -471,7 +457,7 @@ class MaterialRepository:
             raise MaterialNotFoundError(version_id)
         return self._version(row)
 
-    def get_search_segments(self, version_id: str) -> List[MaterialSegment]:
+    def get_search_segments(self, version_id: str) -> builtins.list[MaterialSegment]:
         with self.connect() as connection:
             rows = connection.execute(
                 """
@@ -501,10 +487,12 @@ class MaterialRepository:
                     """,
                     (
                         now,
-                        _json({
-                            "code": "recovery_pending",
-                            "message": "服务重启，解析状态待恢复",
-                        }),
+                        _json(
+                            {
+                                "code": "recovery_pending",
+                                "message": "服务重启，解析状态待恢复",
+                            }
+                        ),
                         row["id"],
                     ),
                 )
@@ -525,7 +513,7 @@ class MaterialRepository:
 
 
 class MaterialStorage:
-    def __init__(self, data_dir: Path, limits: Optional[MaterialLimits] = None) -> None:
+    def __init__(self, data_dir: Path, limits: MaterialLimits | None = None) -> None:
         self.files_root = (data_dir / "files").resolve()
         self.material_root = self.files_root / "cases"
         self.incoming = data_dir / "incoming"
@@ -537,8 +525,8 @@ class MaterialStorage:
         case_id: str,
         upload: UploadFile,
         confirm_duplicate: bool,
-        client_request_id: Optional[str],
-    ) -> Tuple[Material, bool]:
+        client_request_id: str | None,
+    ) -> tuple[Material, bool]:
         repository.require_case(case_id, writable=True)
         self.incoming.mkdir(parents=True, exist_ok=True)
         original_name = (upload.filename or "").replace("\\", "/").split("/")[-1].strip()
@@ -546,9 +534,7 @@ class MaterialStorage:
             raise MaterialValidationError("invalid_filename", "原文件名无效")
         file_format = Path(original_name).suffix.lower().lstrip(".")
         if file_format not in SUPPORTED_FORMATS:
-            raise MaterialValidationError(
-                "unsupported_format", "仅支持 PDF、DOCX、TXT、Markdown 文件", 415
-            )
+            raise MaterialValidationError("unsupported_format", "仅支持 PDF、DOCX、TXT、Markdown 文件", 415)
 
         incoming_path = self.incoming / f"{uuid.uuid4()}.upload"
         digest = hashlib.sha256()
@@ -561,14 +547,16 @@ class MaterialStorage:
                         break
                     size += len(chunk)
                     if size > self.limits.max_file_bytes:
-                        raise MaterialValidationError(
-                            "file_too_large", "材料超过单文件大小限制", 413
-                        )
+                        raise MaterialValidationError("file_too_large", "材料超过单文件大小限制", 413)
                     digest.update(chunk)
                     stream.write(chunk)
             sha256 = digest.hexdigest()
             canonical = json.dumps(
-                {"original_name": original_name, "format": file_format, "sha256": sha256},
+                {
+                    "original_name": original_name,
+                    "format": file_format,
+                    "sha256": sha256,
+                },
                 ensure_ascii=False,
                 sort_keys=True,
                 separators=(",", ":"),
@@ -581,25 +569,19 @@ class MaterialStorage:
                         raise MaterialIdempotencyConflictError(client_request_id)
                     return existing[0], False
             if repository.count(case_id) >= self.limits.max_files_per_case:
-                raise MaterialValidationError(
-                    "too_many_materials", "案件材料数量已达到上限", 409
-                )
+                raise MaterialValidationError("too_many_materials", "案件材料数量已达到上限", 409)
             duplicates = repository.duplicates(case_id, sha256)
             if duplicates and not confirm_duplicate:
                 raise DuplicateMaterialError(duplicates)
 
             material_id = new_id()
-            storage_key = (
-                f"cases/{case_id}/materials/{material_id}/original.{file_format}"
-            )
+            storage_key = f"cases/{case_id}/materials/{material_id}/original.{file_format}"
             final_path = self.files_root / storage_key
             final_path.parent.mkdir(parents=True, exist_ok=True)
             try:
                 os.link(incoming_path, final_path)
             except FileExistsError as error:
-                raise MaterialValidationError(
-                    "storage_conflict", "材料存储冲突，请重试", 409
-                ) from error
+                raise MaterialValidationError("storage_conflict", "材料存储冲突，请重试", 409) from error
             try:
                 material = repository.create(
                     material_id=material_id,
@@ -644,15 +626,15 @@ class MaterialParseHandler:
         self.storage = storage
         self.gateway = gateway
 
-    async def __call__(
-        self, context: TaskExecutionContext, input_snapshot: Dict[str, Any]
-    ) -> TaskOutcome:
+    async def __call__(self, context: TaskExecutionContext, input_snapshot: dict[str, Any]) -> TaskOutcome:
         material_id = input_snapshot["material_id"]
         material = self.repository.get(material_id)
-        version = self.repository.create_version(
-            material_id, context.task_id, context.attempt_id
-        )
-        latest_result = {"parse_version_id": version.id, "segment_count": 0, "char_count": 0}
+        version = self.repository.create_version(material_id, context.task_id, context.attempt_id)
+        latest_result = {
+            "parse_version_id": version.id,
+            "segment_count": 0,
+            "char_count": 0,
+        }
         try:
             await context.checkpoint()
             path = self.storage.original_path(self.repository, material_id)
@@ -663,10 +645,7 @@ class MaterialParseHandler:
                 "sha256": material.sha256,
             }
             async for event in self.gateway.parse_events(payload):
-                if (
-                    event.get("material_id") != material_id
-                    or event.get("parse_version_id") != version.id
-                ):
+                if event.get("material_id") != material_id or event.get("parse_version_id") != version.id:
                     raise MaterialParseError("invalid_event", "解析事件身份不一致")
                 event_type = event.get("type")
                 if event_type == "meta":
@@ -710,23 +689,15 @@ class MaterialParseHandler:
                         "code": "parse_failed",
                         "message": "材料解析失败",
                     }
-                    self.repository.interrupt_version(
-                        version.id, "failed", error["code"], error["message"]
-                    )
+                    self.repository.interrupt_version(version.id, "failed", error["code"], error["message"])
                     raise MaterialParseError(error["code"], error["message"])
             raise MaterialParseError("incomplete_stream", "解析服务未返回完成事件")
         except TaskCancelled:
-            self.repository.interrupt_version(
-                version.id, "cancelled", "cancelled", "任务已取消，保留已解析内容"
-            )
+            self.repository.interrupt_version(version.id, "cancelled", "cancelled", "任务已取消，保留已解析内容")
             raise
         except MaterialParseError:
-            self.repository.interrupt_version(
-                version.id, "failed", "parse_failed", "材料解析失败"
-            )
+            self.repository.interrupt_version(version.id, "failed", "parse_failed", "材料解析失败")
             raise
         except Exception:
-            self.repository.interrupt_version(
-                version.id, "failed", "parse_failed", "材料解析服务暂不可用或连接中断"
-            )
+            self.repository.interrupt_version(version.id, "failed", "parse_failed", "材料解析服务暂不可用或连接中断")
             raise MaterialParseError("parse_failed", "材料解析服务暂不可用或连接中断") from None

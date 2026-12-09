@@ -1,16 +1,17 @@
+import builtins
 import os
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
-from typing import List, Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def _normalize(value):
@@ -23,8 +24,7 @@ Confidentiality = Literal["normal", "confidential", "secret"]
 
 # cases 与 clients 左连接：案件响应里带 client_name，便于列表直接展示
 _CASE_SELECT = (
-    "SELECT cases.*, clients.name AS client_name "
-    "FROM cases LEFT JOIN clients ON clients.id = cases.client_id"
+    "SELECT cases.*, clients.name AS client_name FROM cases LEFT JOIN clients ON clients.id = cases.client_id"
 )
 
 
@@ -34,14 +34,19 @@ class CaseCreate(BaseModel):
     case_type: str = Field(default="", max_length=40)
     jurisdiction: str = Field(default="", max_length=120)
     stage: str = Field(default="", max_length=40)
-    client_id: Optional[str] = None
+    client_id: str | None = None
     lead_user: str = Field(default="", max_length=80)
     opposing_party: str = Field(default="", max_length=160)
     confidentiality: Confidentiality = "normal"
 
     @field_validator(
-        "name", "case_no", "case_type", "jurisdiction", "stage",
-        "lead_user", "opposing_party",
+        "name",
+        "case_no",
+        "case_type",
+        "jurisdiction",
+        "stage",
+        "lead_user",
+        "opposing_party",
         mode="before",
     )
     @classmethod
@@ -52,18 +57,22 @@ class CaseCreate(BaseModel):
 class CaseUpdate(BaseModel):
     """PATCH 语义：仅更新显式提供的字段；client_id 显式传 null 表示解除客户关联。"""
 
-    case_no: Optional[str] = Field(default=None, max_length=80)
-    case_type: Optional[str] = Field(default=None, max_length=40)
-    jurisdiction: Optional[str] = Field(default=None, max_length=120)
-    stage: Optional[str] = Field(default=None, max_length=40)
-    client_id: Optional[str] = None
-    lead_user: Optional[str] = Field(default=None, max_length=80)
-    opposing_party: Optional[str] = Field(default=None, max_length=160)
-    confidentiality: Optional[Confidentiality] = None
+    case_no: str | None = Field(default=None, max_length=80)
+    case_type: str | None = Field(default=None, max_length=40)
+    jurisdiction: str | None = Field(default=None, max_length=120)
+    stage: str | None = Field(default=None, max_length=40)
+    client_id: str | None = None
+    lead_user: str | None = Field(default=None, max_length=80)
+    opposing_party: str | None = Field(default=None, max_length=160)
+    confidentiality: Confidentiality | None = None
 
     @field_validator(
-        "case_no", "case_type", "jurisdiction", "stage",
-        "lead_user", "opposing_party",
+        "case_no",
+        "case_type",
+        "jurisdiction",
+        "stage",
+        "lead_user",
+        "opposing_party",
         mode="before",
     )
     @classmethod
@@ -76,21 +85,21 @@ class Case(BaseModel):
     name: str
     created_at: str
     updated_at: str
-    last_opened_at: Optional[str] = None
-    archived_at: Optional[str] = None
+    last_opened_at: str | None = None
+    archived_at: str | None = None
     case_no: str = ""
     case_type: str = ""
     jurisdiction: str = ""
     stage: str = ""
-    client_id: Optional[str] = None
-    client_name: Optional[str] = None
+    client_id: str | None = None
+    client_name: str | None = None
     lead_user: str = ""
     opposing_party: str = ""
     confidentiality: Confidentiality = "normal"
 
 
 class CaseList(BaseModel):
-    items: List[Case]
+    items: list[Case]
     total: int
 
 
@@ -103,7 +112,7 @@ class MatterMember(BaseModel):
 
 
 class MatterMemberList(BaseModel):
-    items: List[MatterMember]
+    items: list[MatterMember]
     total: int
 
 
@@ -204,14 +213,12 @@ class CaseRepository:
                 """,
                 (str(uuid.uuid4()), case_id, owner_name, now),
             )
-            row = connection.execute(
-                f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute(f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)).fetchone()
         except sqlite3.IntegrityError as error:
             raise CaseConflictError(payload.name) from error
         return self.to_case(row)
 
-    def list(self, include_archived: bool = False) -> List[Case]:
+    def list(self, include_archived: bool = False) -> list[Case]:
         query = _CASE_SELECT
         if not include_archived:
             query += " WHERE cases.archived_at IS NULL"
@@ -220,14 +227,12 @@ class CaseRepository:
             rows = connection.execute(query).fetchall()
         return [self.to_case(row) for row in rows]
 
-    def get(self, case_id: str) -> Optional[Case]:
+    def get(self, case_id: str) -> Case | None:
         with self.connect() as connection:
-            row = connection.execute(
-                f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute(f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)).fetchone()
         return self.to_case(row) if row else None
 
-    def update_details(self, case_id: str, payload: CaseUpdate) -> Optional[Case]:
+    def update_details(self, case_id: str, payload: CaseUpdate) -> Case | None:
         provided = payload.model_fields_set
         updates = {}
         for field, value in payload.model_dump(exclude_unset=True).items():
@@ -237,9 +242,7 @@ class CaseRepository:
             elif value is not None:
                 updates[field] = value
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM cases WHERE id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
             if row is None:
                 return None
             if row["archived_at"] is not None:
@@ -251,16 +254,12 @@ class CaseRepository:
                     f"UPDATE cases SET {assignments}, updated_at = ? WHERE id = ?",
                     (*updates.values(), now, case_id),
                 )
-            row = connection.execute(
-                f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute(f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)).fetchone()
         return self.to_case(row)
 
-    def open(self, case_id: str) -> Optional[Case]:
+    def open(self, case_id: str) -> Case | None:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM cases WHERE id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
             if row is None:
                 return None
             if row["archived_at"] is not None:
@@ -270,16 +269,12 @@ class CaseRepository:
                 "UPDATE cases SET last_opened_at = ?, updated_at = ? WHERE id = ?",
                 (now, now, case_id),
             )
-            row = connection.execute(
-                f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute(f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)).fetchone()
         return self.to_case(row)
 
-    def archive(self, case_id: str) -> Optional[Case]:
+    def archive(self, case_id: str) -> Case | None:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM cases WHERE id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
             if row is None:
                 return None
             if row["archived_at"] is None:
@@ -288,16 +283,12 @@ class CaseRepository:
                     "UPDATE cases SET archived_at = ?, updated_at = ? WHERE id = ?",
                     (now, now, case_id),
                 )
-                row = connection.execute(
-                    f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)
-                ).fetchone()
+                row = connection.execute(f"{_CASE_SELECT} WHERE cases.id = ?", (case_id,)).fetchone()
         return self.to_case(row)
 
-    def list_members(self, case_id: str) -> Optional[List[MatterMember]]:
+    def list_members(self, case_id: str) -> builtins.list[MatterMember] | None:
         with self.connect() as connection:
-            exists = connection.execute(
-                "SELECT 1 FROM cases WHERE id = ?", (case_id,)
-            ).fetchone()
+            exists = connection.execute("SELECT 1 FROM cases WHERE id = ?", (case_id,)).fetchone()
             if exists is None:
                 return None
             rows = connection.execute(

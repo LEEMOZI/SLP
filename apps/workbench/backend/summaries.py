@@ -1,14 +1,14 @@
+import builtins
 import json
 import os
 import re
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 from .cases import CaseArchivedError, CaseRepository, utc_now
 from .task_service import TaskExecutionContext
-from .tasks import TaskCaseNotFoundError, TaskOutcome, TaskRepository, new_id
-
+from .tasks import new_id, TaskCaseNotFoundError, TaskOutcome, TaskRepository
 
 CITATION_PATTERN = re.compile(r"\[\[([^\[\]\s]{1,32})\]\]")
 SUMMARY_PROVIDERS = ("builtin-extractive", "openai-compatible")
@@ -26,21 +26,21 @@ class SummarySource(BaseModel):
     case_id: str
     title: str
     text: str
-    locator: Dict[str, Any] = Field(default_factory=dict)
+    locator: dict[str, Any] = Field(default_factory=dict)
     source_label: str = ""
     origin_status: str = ""
-    attempt_id: Optional[str] = None
-    task_id: Optional[str] = None
-    material_id: Optional[str] = None
-    parse_version_id: Optional[str] = None
-    sequence: Optional[int] = None
-    source_ref: Dict[str, Any] = Field(default_factory=dict)
+    attempt_id: str | None = None
+    task_id: str | None = None
+    material_id: str | None = None
+    parse_version_id: str | None = None
+    sequence: int | None = None
+    source_ref: dict[str, Any] = Field(default_factory=dict)
 
 
 class SummaryCreate(BaseModel):
     title: str = Field(default="研究摘要", min_length=1, max_length=160)
     question: str = Field(default="", max_length=2000)
-    sources: List[SourceReference] = Field(default_factory=list, max_length=100)
+    sources: list[SourceReference] = Field(default_factory=list, max_length=100)
 
     @field_validator("title", "question", mode="before")
     @classmethod
@@ -49,20 +49,20 @@ class SummaryCreate(BaseModel):
 
 
 class SummarySourcesUpdate(BaseModel):
-    add: List[SourceReference] = Field(default_factory=list, max_length=100)
-    remove: List[str] = Field(default_factory=list, max_length=100)
+    add: list[SourceReference] = Field(default_factory=list, max_length=100)
+    remove: list[str] = Field(default_factory=list, max_length=100)
     confirm_remove: bool = False
 
 
 class SummaryVersionCreate(BaseModel):
     body: str = Field(default="", max_length=200000)
-    base_version_id: Optional[str] = None
+    base_version_id: str | None = None
 
 
 class CitationIssue(BaseModel):
     code: str
     message: str
-    handle: Optional[str] = None
+    handle: str | None = None
 
 
 class AffectedCitation(BaseModel):
@@ -77,16 +77,16 @@ class SummaryVersion(BaseModel):
     version_number: int
     status: Literal["draft", "edited", "confirmed"]
     body: str
-    citations: Dict[str, SummarySource]
-    base_version_id: Optional[str] = None
-    task_id: Optional[str] = None
-    attempt_id: Optional[str] = None
-    generator_provider: Optional[str] = None
-    requested_provider: Optional[str] = None
-    actual_model: Optional[str] = None
-    coverage: Dict[str, Any] = Field(default_factory=dict)
+    citations: dict[str, SummarySource]
+    base_version_id: str | None = None
+    task_id: str | None = None
+    attempt_id: str | None = None
+    generator_provider: str | None = None
+    requested_provider: str | None = None
+    actual_model: str | None = None
+    coverage: dict[str, Any] = Field(default_factory=dict)
     saved_at: str
-    confirmed_at: Optional[str] = None
+    confirmed_at: str | None = None
 
 
 class ResearchSummary(BaseModel):
@@ -94,27 +94,27 @@ class ResearchSummary(BaseModel):
     case_id: str
     title: str
     question: str
-    current_version_id: Optional[str] = None
-    current_version_number: Optional[int] = None
-    current_sources: List[SummarySource]
+    current_version_id: str | None = None
+    current_version_number: int | None = None
+    current_sources: list[SummarySource]
     next_source_number: int = Field(exclude=True)
-    latest_task_id: Optional[str] = None
+    latest_task_id: str | None = None
     created_at: str
     updated_at: str
 
 
 class SummaryList(BaseModel):
-    items: List[ResearchSummary]
+    items: list[ResearchSummary]
     total: int
 
 
 class SummaryDetail(BaseModel):
     summary: ResearchSummary
-    sources: List[SummarySource]
-    current_version: Optional[SummaryVersion] = None
-    versions: List[SummaryVersion]
-    coverage: Dict[str, Any] = Field(default_factory=dict)
-    issues: List[CitationIssue] = Field(default_factory=list)
+    sources: list[SummarySource]
+    current_version: SummaryVersion | None = None
+    versions: list[SummaryVersion]
+    coverage: dict[str, Any] = Field(default_factory=dict)
+    issues: list[CitationIssue] = Field(default_factory=list)
 
 
 class SummaryNotFoundError(Exception):
@@ -126,13 +126,13 @@ class SummaryValidationError(Exception):
 
 
 class SummaryConfirmationError(Exception):
-    def __init__(self, issues: List[CitationIssue]) -> None:
+    def __init__(self, issues: list[CitationIssue]) -> None:
         super().__init__("摘要仍存在引用或内容问题")
         self.issues = issues
 
 
 class SummarySourceRemovalError(Exception):
-    def __init__(self, affected: List[AffectedCitation]) -> None:
+    def __init__(self, affected: list[AffectedCitation]) -> None:
         super().__init__("移除来源会影响当前摘要引用")
         self.affected = affected
 
@@ -141,11 +141,11 @@ def _dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _loads(value: Optional[str], default: Any) -> Any:
+def _loads(value: str | None, default: Any) -> Any:
     return json.loads(value) if value is not None else default
 
 
-def coverage_for_sources(sources: List[SummarySource]) -> Dict[str, Any]:
+def coverage_for_sources(sources: list[SummarySource]) -> dict[str, Any]:
     partial = [
         {"handle": source.handle, "status": source.origin_status}
         for source in sources
@@ -157,18 +157,10 @@ def coverage_for_sources(sources: List[SummarySource]) -> Dict[str, Any]:
     return {
         "source_count": len(sources),
         "evidence_count": sum(source.kind == "evidence" for source in sources),
-        "material_segment_count": sum(
-            source.kind == "material_segment" for source in sources
-        ),
-        "attempt_ids": sorted(
-            {source.attempt_id for source in sources if source.attempt_id is not None}
-        ),
+        "material_segment_count": sum(source.kind == "material_segment" for source in sources),
+        "attempt_ids": sorted({source.attempt_id for source in sources if source.attempt_id is not None}),
         "material_version_ids": sorted(
-            {
-                source.parse_version_id
-                for source in sources
-                if source.parse_version_id is not None
-            }
+            {source.parse_version_id for source in sources if source.parse_version_id is not None}
         ),
         "partial_sources": partial,
         "warnings": warnings,
@@ -188,9 +180,7 @@ class SummaryRepository:
 
     @staticmethod
     def _require_case(connection, case_id: str, writable: bool = False) -> None:
-        row = connection.execute(
-            "SELECT archived_at FROM cases WHERE id = ?", (case_id,)
-        ).fetchone()
+        row = connection.execute("SELECT archived_at FROM cases WHERE id = ?", (case_id,)).fetchone()
         if row is None:
             raise TaskCaseNotFoundError(case_id)
         if writable and row["archived_at"] is not None:
@@ -199,18 +189,14 @@ class SummaryRepository:
     @staticmethod
     def _summary_from_row(row) -> ResearchSummary:
         values = dict(row)
-        values["current_sources"] = [
-            SummarySource(**item)
-            for item in _loads(values["current_sources"], [])
-        ]
+        values["current_sources"] = [SummarySource(**item) for item in _loads(values["current_sources"], [])]
         return ResearchSummary(**values)
 
     @staticmethod
     def _version_from_row(row) -> SummaryVersion:
         values = dict(row)
         values["citations"] = {
-            handle: SummarySource(**source)
-            for handle, source in _loads(values["citations"], {}).items()
+            handle: SummarySource(**source) for handle, source in _loads(values["citations"], {}).items()
         }
         values["coverage"] = _loads(values["coverage"], {})
         return SummaryVersion(**values)
@@ -233,7 +219,7 @@ class SummaryRepository:
         with self.connect() as connection:
             return self._get_in_connection(connection, summary_id)
 
-    def list(self, case_id: str) -> List[ResearchSummary]:
+    def list(self, case_id: str) -> list[ResearchSummary]:
         with self.connect() as connection:
             self._require_case(connection, case_id)
             rows = connection.execute(
@@ -248,9 +234,7 @@ class SummaryRepository:
             ).fetchall()
         return [self._summary_from_row(row) for row in rows]
 
-    def _resolve_source(
-        self, connection, case_id: str, reference: SourceReference, handle: str
-    ) -> SummarySource:
+    def _resolve_source(self, connection, case_id: str, reference: SourceReference, handle: str) -> SummarySource:
         if reference.kind == "evidence":
             row = connection.execute(
                 """
@@ -315,8 +299,8 @@ class SummaryRepository:
         self,
         connection,
         case_id: str,
-        current: List[SummarySource],
-        additions: List[SourceReference],
+        current: builtins.list[SummarySource],
+        additions: builtins.list[SourceReference],
         next_number: int,
     ) -> tuple:
         sources = list(current)
@@ -325,9 +309,7 @@ class SummaryRepository:
             key = (reference.kind, reference.id)
             if key in selected:
                 continue
-            source = self._resolve_source(
-                connection, case_id, reference, f"S{next_number}"
-            )
+            source = self._resolve_source(connection, case_id, reference, f"S{next_number}")
             next_number += 1
             sources.append(source)
             selected.add(key)
@@ -339,9 +321,7 @@ class SummaryRepository:
         with self.connect() as connection:
             connection.execute("PRAGMA foreign_keys=ON")
             self._require_case(connection, case_id, writable=True)
-            sources, _ = self._resolve_additions(
-                connection, case_id, [], payload.sources, 1
-            )
+            sources, _ = self._resolve_additions(connection, case_id, [], payload.sources, 1)
             connection.execute(
                 """
                 INSERT INTO research_summaries (
@@ -362,7 +342,7 @@ class SummaryRepository:
             )
             return self._get_in_connection(connection, summary_id)
 
-    def _versions(self, connection, summary_id: str) -> List[SummaryVersion]:
+    def _versions(self, connection, summary_id: str) -> builtins.list[SummaryVersion]:
         rows = connection.execute(
             """
             SELECT * FROM research_summary_versions
@@ -375,11 +355,11 @@ class SummaryRepository:
     def validate_version(
         self,
         summary: ResearchSummary,
-        version: Optional[SummaryVersion],
-    ) -> List[CitationIssue]:
+        version: SummaryVersion | None,
+    ) -> builtins.list[CitationIssue]:
         if version is None:
             return [CitationIssue(code="empty_summary", message="摘要正文不能为空")]
-        issues: List[CitationIssue] = []
+        issues: list[CitationIssue] = []
         if not version.body.strip():
             issues.append(CitationIssue(code="empty_summary", message="摘要正文不能为空"))
         selected = {source.handle: source for source in summary.current_sources}
@@ -412,11 +392,7 @@ class SummaryRepository:
                         handle=handle,
                     )
                 )
-            elif (
-                current.kind != source.kind
-                or current.source_id != source.source_id
-                or not source.text.strip()
-            ):
+            elif current.kind != source.kind or current.source_id != source.source_id or not source.text.strip():
                 issues.append(
                     CitationIssue(
                         code="invalid_citation",
@@ -448,9 +424,7 @@ class SummaryRepository:
             issues=self.validate_version(summary, current),
         )
 
-    def update_sources(
-        self, summary_id: str, payload: SummarySourcesUpdate
-    ) -> SummaryDetail:
+    def update_sources(self, summary_id: str, payload: SummarySourcesUpdate) -> SummaryDetail:
         with self.connect() as connection:
             summary = self._get_in_connection(connection, summary_id)
             self._require_case(connection, summary.case_id, writable=True)
@@ -472,7 +446,7 @@ class SummaryRepository:
                     (summary.current_version_id,),
                 ).fetchone()
                 current = self._version_from_row(row) if row is not None else None
-            affected: List[AffectedCitation] = []
+            affected: list[AffectedCitation] = []
             if current is not None:
                 used = set(CITATION_PATTERN.findall(current.body))
                 affected = [
@@ -501,9 +475,7 @@ class SummaryRepository:
             )
         return self.detail(summary_id)
 
-    def save_manual_version(
-        self, summary_id: str, payload: SummaryVersionCreate
-    ) -> SummaryDetail:
+    def save_manual_version(self, summary_id: str, payload: SummaryVersionCreate) -> SummaryDetail:
         self._append_version(
             summary_id,
             body=payload.body,
@@ -519,15 +491,15 @@ class SummaryRepository:
         summary_id: str,
         *,
         body: str,
-        base_version_id: Optional[str],
+        base_version_id: str | None,
         status: str,
-        sources: Optional[List[SummarySource]],
-        coverage: Optional[Dict[str, Any]],
-        task_id: Optional[str] = None,
-        attempt_id: Optional[str] = None,
-        generator_provider: Optional[str] = None,
-        requested_provider: Optional[str] = None,
-        actual_model: Optional[str] = None,
+        sources: builtins.list[SummarySource] | None,
+        coverage: dict[str, Any] | None,
+        task_id: str | None = None,
+        attempt_id: str | None = None,
+        generator_provider: str | None = None,
+        requested_provider: str | None = None,
+        actual_model: str | None = None,
     ) -> SummaryVersion:
         version_id = new_id()
         now = utc_now()
@@ -548,11 +520,7 @@ class SummaryRepository:
                     raise SummaryValidationError("基线版本不存在或不属于当前摘要")
                 base_version = self._version_from_row(base)
             selected = sources if sources is not None else summary.current_sources
-            citations = (
-                dict(base_version.citations)
-                if sources is None and base_version is not None
-                else {}
-            )
+            citations = dict(base_version.citations) if sources is None and base_version is not None else {}
             citations.update({source.handle: source for source in selected})
             version_number = connection.execute(
                 """
@@ -561,11 +529,7 @@ class SummaryRepository:
                 """,
                 (summary_id,),
             ).fetchone()["number"]
-            version_coverage = (
-                coverage
-                if coverage is not None
-                else coverage_for_sources(selected)
-            )
+            version_coverage = coverage if coverage is not None else coverage_for_sources(selected)
             connection.execute(
                 """
                 INSERT INTO research_summary_versions (
@@ -580,12 +544,7 @@ class SummaryRepository:
                     version_number,
                     status,
                     body,
-                    _dumps(
-                        {
-                            handle: source.model_dump(mode="json")
-                            for handle, source in citations.items()
-                        }
-                    ),
+                    _dumps({handle: source.model_dump(mode="json") for handle, source in citations.items()}),
                     base_version_id,
                     task_id,
                     attempt_id,
@@ -603,9 +562,7 @@ class SummaryRepository:
                 """,
                 (version_id, now, summary_id),
             )
-            row = connection.execute(
-                "SELECT * FROM research_summary_versions WHERE id = ?", (version_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM research_summary_versions WHERE id = ?", (version_id,)).fetchone()
         return self._version_from_row(row)
 
     def append_generated_version(
@@ -613,14 +570,14 @@ class SummaryRepository:
         summary_id: str,
         *,
         body: str,
-        base_version_id: Optional[str],
-        sources: List[SummarySource],
-        coverage: Dict[str, Any],
+        base_version_id: str | None,
+        sources: builtins.list[SummarySource],
+        coverage: dict[str, Any],
         task_id: str,
         attempt_id: str,
         provider: str,
-        actual_model: Optional[str],
-        warnings: List[str],
+        actual_model: str | None,
+        warnings: builtins.list[str],
     ) -> SummaryVersion:
         version_coverage = dict(coverage)
         version_coverage["generation_warnings"] = warnings
@@ -683,7 +640,7 @@ class SummaryHandler:
         summaries: SummaryRepository,
         tasks: TaskRepository,
         gateway,
-        provider: Optional[str] = None,
+        provider: str | None = None,
     ) -> None:
         self.summaries = summaries
         self.tasks = tasks
@@ -692,7 +649,7 @@ class SummaryHandler:
         if self.provider not in SUMMARY_PROVIDERS:
             raise ValueError("SLP_SUMMARY_PROVIDER 配置无效")
 
-    def prepare(self, summary_id: str) -> Dict[str, Any]:
+    def prepare(self, summary_id: str) -> dict[str, Any]:
         detail = self.summaries.detail(summary_id)
         summary = detail.summary
         self.summaries.require_case(summary.case_id, writable=True)
@@ -701,22 +658,18 @@ class SummaryHandler:
         return {
             "summary_id": summary.id,
             "question": summary.question or summary.title,
-            "sources": [
-                source.model_dump(mode="json") for source in detail.sources
-            ],
+            "sources": [source.model_dump(mode="json") for source in detail.sources],
             "base_version_id": summary.current_version_id,
             "provider": self.provider,
             "coverage": coverage_for_sources(detail.sources),
         }
 
-    def normalize_retry(self, scope: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    def normalize_retry(self, scope: dict[str, Any] | None) -> dict[str, Any] | None:
         if scope is not None:
             raise SummaryValidationError("摘要生成重试不支持修改输入快照")
         return None
 
-    async def __call__(
-        self, context: TaskExecutionContext, input_snapshot: Dict[str, Any]
-    ) -> TaskOutcome:
+    async def __call__(self, context: TaskExecutionContext, input_snapshot: dict[str, Any]) -> TaskOutcome:
         summary_id = str(input_snapshot.get("summary_id") or "")
         detail = self.summaries.detail(summary_id)
         task = self.tasks.get(context.task_id)
@@ -751,9 +704,7 @@ class SummaryHandler:
         warnings = response.get("warnings") or []
         if not isinstance(body, str) or not body.strip():
             raise SummaryValidationError("生成服务返回了空白摘要")
-        if not isinstance(used_handles, list) or not all(
-            isinstance(handle, str) for handle in used_handles
-        ):
+        if not isinstance(used_handles, list) or not all(isinstance(handle, str) for handle in used_handles):
             raise SummaryValidationError("生成服务返回了无效引用列表")
         allowed = {source.handle for source in sources}
         cited = set(CITATION_PATTERN.findall(body))
@@ -765,9 +716,7 @@ class SummaryHandler:
             raise SummaryValidationError("规则生成器不应声明实际模型")
         if provider == "openai-compatible" and not str(actual_model or "").strip():
             raise SummaryValidationError("真实模型生成结果缺少实际模型标识")
-        if not isinstance(warnings, list) or not all(
-            isinstance(warning, str) for warning in warnings
-        ):
+        if not isinstance(warnings, list) or not all(isinstance(warning, str) for warning in warnings):
             raise SummaryValidationError("生成服务返回了无效警告")
         await context.checkpoint()
         version = self.summaries.append_generated_version(

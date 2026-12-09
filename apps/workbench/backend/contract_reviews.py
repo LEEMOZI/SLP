@@ -5,16 +5,16 @@
 
 from __future__ import annotations
 
+import builtins
 import json
 import re
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from .cases import CaseArchivedError, CaseRepository, utc_now
 from .summaries import CITATION_PATTERN, CitationIssue, SummarySource
-from .tasks import TaskCaseNotFoundError, new_id
-
+from .tasks import new_id, TaskCaseNotFoundError
 
 # ---- check_citations：从 MCP law-search/core/litigation_builder.py 复制 ----
 # （工作台 venv 不依赖 Chromadb / LM Studio，纯函数无外部依赖，注明来源）
@@ -23,12 +23,20 @@ from .tasks import TaskCaseNotFoundError, new_id
 _CITE_LAW_RE = re.compile(r"《([^《》]{2,40})》")
 _CITE_ART_RE = re.compile(r"第([0-9一二三四五六七八九十百千]+)条")
 _CN_DIGITS = {
-    "零": 0, "一": 1, "二": 2, "三": 3, "四": 4,
-    "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
+    "零": 0,
+    "一": 1,
+    "二": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
 }
 
 
-def _cn_to_int(num_str: str) -> Optional[int]:
+def _cn_to_int(num_str: str) -> int | None:
     s = (num_str or "").strip()
     if not s:
         return None
@@ -55,7 +63,7 @@ def _cn_to_int(num_str: str) -> Optional[int]:
         return None
 
 
-def _norm_article(article: str) -> Optional[int]:
+def _norm_article(article: str) -> int | None:
     s = (article or "").strip().removeprefix("第").removesuffix("条").strip()
     return _cn_to_int(s)
 
@@ -67,9 +75,9 @@ def _law_matches(cite_law: str, known_law: str) -> bool:
     return a == b or a in b or b in a
 
 
-def extract_cited_articles(text: str) -> List:
+def extract_cited_articles(text: str) -> list:
     """从文书提取（《法名》, 条号 int）列表，按出现顺序去重。"""
-    out: List = []
+    out: list = []
     seen: set = set()
     src = text or ""
     laws = list(_CITE_LAW_RE.finditer(src))
@@ -88,7 +96,7 @@ def extract_cited_articles(text: str) -> List:
     return out
 
 
-def check_citations(document: str, evidence_pack: List[Dict[str, Any]]) -> List[str]:
+def check_citations(document: str, evidence_pack: list[dict[str, Any]]) -> list[str]:
     """引用一致性校验（复制自 MCP law-search/core/litigation_builder.py）。
 
     返回 warning 列表（soft，不阻断确认）：
@@ -106,20 +114,12 @@ def check_citations(document: str, evidence_pack: List[Dict[str, Any]]) -> List[
             known.add((law, num))
     known_laws = list({law for law, _ in known})
 
-    warnings: List[str] = []
+    warnings: list[str] = []
     for law, num in extract_cited_articles(document):
         if not any(_law_matches(law, k) for k in known_laws):
-            warnings.append(
-                f"引用了检索结果之外的法律：《{law}》第{num}条 — 请人工核实该条文是否真实存在及现行有效"
-            )
-        elif not any(
-            _law_matches(law, l) and n == num
-            for l, n in known
-            if n is not None
-        ):
-            warnings.append(
-                f"《{law}》第{num}条未在本次检索证据中出现 — 请核实条号及内容是否与案情匹配"
-            )
+            warnings.append(f"引用了检索结果之外的法律：《{law}》第{num}条 — 请人工核实该条文是否真实存在及现行有效")
+        elif not any(_law_matches(law, law_item) and n == num for law_item, n in known if n is not None):
+            warnings.append(f"《{law}》第{num}条未在本次检索证据中出现 — 请核实条号及内容是否与案情匹配")
     return warnings
 
 
@@ -129,7 +129,7 @@ RISK_LEVELS = ("高危", "中等", "提示")
 RISK_LEVEL_KEYWORDS = {"高危", "高风险", "中等风险", "中等", "提示风险", "提示"}
 
 
-def parse_risks_from_body(body: str) -> List[Dict[str, Any]]:
+def parse_risks_from_body(body: str) -> list[dict[str, Any]]:
     """从合同审查报告的"二、风险清单"章节解析结构化风险项。
 
     保底策略：按行扫描匹配三级关键词，尝试提取条款引用/风险说明/修改建议/法律依据。
@@ -138,9 +138,9 @@ def parse_risks_from_body(body: str) -> List[Dict[str, Any]]:
     if not body:
         return []
 
-    risks: List[Dict[str, Any]] = []
-    current_level: Optional[str] = None
-    current_risk: Optional[Dict[str, Any]] = None
+    risks: list[dict[str, Any]] = []
+    current_level: str | None = None
+    current_risk: dict[str, Any] | None = None
 
     def _finalize():
         nonlocal current_risk
@@ -196,6 +196,7 @@ def parse_risks_from_body(body: str) -> List[Dict[str, Any]]:
 
 # ---- 契约与 Repository ----
 
+
 class RiskItem(BaseModel):
     level: Literal["高危", "中等", "提示"]
     excerpt: str = ""
@@ -207,8 +208,9 @@ class RiskItem(BaseModel):
 
 class LawSource(SummarySource):
     """法条来源：SummarySource 的特化变体；law_name / article / law_type 附加字段。"""
+
     law_name: str = ""
-    article: Optional[int] = None
+    article: int | None = None
     law_type: str = ""
 
 
@@ -218,17 +220,17 @@ class ContractReviewVersion(BaseModel):
     version_number: int
     status: Literal["draft", "edited", "confirmed"]
     body: str
-    risks: List[RiskItem] = Field(default_factory=list)
-    citations: Dict[str, LawSource]
-    base_version_id: Optional[str] = None
-    task_id: Optional[str] = None
-    attempt_id: Optional[str] = None
-    generator_provider: Optional[str] = None
-    requested_provider: Optional[str] = None
-    actual_model: Optional[str] = None
-    coverage: Dict[str, Any] = Field(default_factory=dict)
+    risks: list[RiskItem] = Field(default_factory=list)
+    citations: dict[str, LawSource]
+    base_version_id: str | None = None
+    task_id: str | None = None
+    attempt_id: str | None = None
+    generator_provider: str | None = None
+    requested_provider: str | None = None
+    actual_model: str | None = None
+    coverage: dict[str, Any] = Field(default_factory=dict)
     saved_at: str
-    confirmed_at: Optional[str] = None
+    confirmed_at: str | None = None
 
 
 class ContractReview(BaseModel):
@@ -238,26 +240,26 @@ class ContractReview(BaseModel):
     title: str
     contract_type: str
     focus_points: str
-    current_version_id: Optional[str] = None
-    current_version_number: Optional[int] = None
-    current_sources: List[LawSource] = Field(default_factory=list)
-    latest_task_id: Optional[str] = None
+    current_version_id: str | None = None
+    current_version_number: int | None = None
+    current_sources: list[LawSource] = Field(default_factory=list)
+    latest_task_id: str | None = None
     created_at: str
     updated_at: str
 
 
 class ContractReviewList(BaseModel):
-    items: List[ContractReview]
+    items: list[ContractReview]
     total: int
 
 
 class ContractReviewDetail(BaseModel):
     review: ContractReview
-    sources: List[LawSource]
-    current_version: Optional[ContractReviewVersion] = None
-    versions: List[ContractReviewVersion]
-    coverage: Dict[str, Any] = Field(default_factory=dict)
-    issues: List[CitationIssue] = Field(default_factory=list)
+    sources: list[LawSource]
+    current_version: ContractReviewVersion | None = None
+    versions: list[ContractReviewVersion]
+    coverage: dict[str, Any] = Field(default_factory=dict)
+    issues: list[CitationIssue] = Field(default_factory=list)
 
 
 class ContractReviewCreate(BaseModel):
@@ -268,14 +270,14 @@ class ContractReviewCreate(BaseModel):
 
 
 class ContractReviewSourcesUpdate(BaseModel):
-    add: List[str] = Field(default_factory=list, max_length=100)
-    remove: List[str] = Field(default_factory=list, max_length=100)
+    add: list[str] = Field(default_factory=list, max_length=100)
+    remove: list[str] = Field(default_factory=list, max_length=100)
     confirm_remove: bool = False
 
 
 class ContractReviewVersionCreate(BaseModel):
     body: str = Field(default="", max_length=200000)
-    base_version_id: Optional[str] = None
+    base_version_id: str | None = None
 
 
 class ContractReviewNotFoundError(Exception):
@@ -287,7 +289,7 @@ class ContractReviewValidationError(Exception):
 
 
 class ContractReviewConfirmationError(Exception):
-    def __init__(self, issues: List[CitationIssue]) -> None:
+    def __init__(self, issues: list[CitationIssue]) -> None:
         super().__init__("合同审查仍存在引用或内容问题")
         self.issues = issues
 
@@ -296,7 +298,7 @@ def _dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _loads(value: Optional[str], default: Any) -> Any:
+def _loads(value: str | None, default: Any) -> Any:
     return json.loads(value) if value is not None else default
 
 
@@ -309,9 +311,7 @@ class ContractReviewRepository:
 
     def require_case(self, case_id: str, writable: bool = False) -> None:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT archived_at FROM cases WHERE id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute("SELECT archived_at FROM cases WHERE id = ?", (case_id,)).fetchone()
             if row is None:
                 raise TaskCaseNotFoundError(case_id)
             if writable and row["archived_at"] is not None:
@@ -320,21 +320,15 @@ class ContractReviewRepository:
     @staticmethod
     def _review_from_row(row) -> ContractReview:
         values = dict(row)
-        values["current_sources"] = [
-            LawSource(**item)
-            for item in _loads(values.get("current_sources"), [])
-        ]
+        values["current_sources"] = [LawSource(**item) for item in _loads(values.get("current_sources"), [])]
         return ContractReview(**values)
 
     @staticmethod
     def _version_from_row(row) -> ContractReviewVersion:
         values = dict(row)
-        values["risks"] = [
-            RiskItem(**item) for item in _loads(values.get("risks"), [])
-        ]
+        values["risks"] = [RiskItem(**item) for item in _loads(values.get("risks"), [])]
         values["citations"] = {
-            handle: LawSource(**source)
-            for handle, source in _loads(values["citations"], {}).items()
+            handle: LawSource(**source) for handle, source in _loads(values["citations"], {}).items()
         }
         values["coverage"] = _loads(values["coverage"], {})
         return ContractReviewVersion(**values)
@@ -363,9 +357,7 @@ class ContractReviewRepository:
                 (material_id, case_id),
             ).fetchone()
             if row is None:
-                raise ContractReviewValidationError(
-                    "材料不存在、未解析完成或不属于当前案件"
-                )
+                raise ContractReviewValidationError("材料不存在、未解析完成或不属于当前案件")
             review_id = new_id()
             now = utc_now()
             connection.execute(
@@ -404,7 +396,7 @@ class ContractReviewRepository:
             raise ContractReviewNotFoundError(review_id)
         return self._review_from_row(row)
 
-    def list(self, case_id: str) -> List[ContractReview]:
+    def list(self, case_id: str) -> builtins.list[ContractReview]:
         self.require_case(case_id)
         with self.connect() as connection:
             rows = connection.execute(
@@ -438,10 +430,7 @@ class ContractReviewRepository:
                     current = version
                     break
         sources = review.current_sources
-        if current is not None:
-            issues = validate_version(review, current)
-        else:
-            issues = []
+        issues = validate_version(review, current) if current is not None else []
         return ContractReviewDetail(
             review=review,
             sources=sources,
@@ -456,14 +445,14 @@ class ContractReviewRepository:
         review_id: str,
         *,
         body: str,
-        risks: List[Dict[str, Any]],
-        citations: Dict[str, LawSource],
-        provider: Optional[str] = None,
-        requested_provider: Optional[str] = None,
-        actual_model: Optional[str] = None,
-        task_id: Optional[str] = None,
-        attempt_id: Optional[str] = None,
-        sources: Optional[List[LawSource]] = None,
+        risks: builtins.list[dict[str, Any]],
+        citations: dict[str, LawSource],
+        provider: str | None = None,
+        requested_provider: str | None = None,
+        actual_model: str | None = None,
+        task_id: str | None = None,
+        attempt_id: str | None = None,
+        sources: builtins.list[LawSource] | None = None,
     ) -> ContractReviewVersion:
         review = self.get(review_id)
         if sources is not None:
@@ -507,7 +496,7 @@ class ContractReviewRepository:
         return self._fetch_version(version_id)
 
     def save_manual_version(
-        self, review_id: str, *, body: str, base_version_id: Optional[str] = None
+        self, review_id: str, *, body: str, base_version_id: str | None = None
     ) -> ContractReviewVersion:
         review = self.get(review_id)
         with self.connect() as connection:
@@ -561,8 +550,8 @@ class ContractReviewRepository:
         self,
         review_id: str,
         *,
-        add: List[SourceReference],
-        remove: List[str],
+        add: builtins.list[SourceReference],
+        remove: builtins.list[str],
         confirm_remove: bool = False,
     ) -> ContractReviewDetail:
         """当前 sources 是法条检索结果（由生成任务自动填充）；手动 remove 后可后续人工补 add。"""
@@ -570,8 +559,7 @@ class ContractReviewRepository:
         current = {source.handle: source for source in detail.sources}
         for handle in remove:
             current.pop(handle, None)
-        added_sources: List[LawSource] = []
-        with self.connect() as connection:
+        with self.connect():
             # add 目前只支持传入 LawSource 对象（sidecar 填充），
             # workbench 用户侧不手动构造法条 SourceReference，先保留此分支
             for ref in add:
@@ -588,10 +576,16 @@ class ContractReviewRepository:
         issues = validate_version(detail.review, version)
         if issues:
             raise ContractReviewConfirmationError(issues)
-        warnings = check_citations(version.body, [
-            {"law_name": getattr(s, "title", ""), "article": getattr(s, "article", None)}
-            for s in version.citations.values()
-        ])
+        check_citations(
+            version.body,
+            [
+                {
+                    "law_name": getattr(s, "title", ""),
+                    "article": getattr(s, "article", None),
+                }
+                for s in version.citations.values()
+            ],
+        )
         with self.connect() as connection:
             now = utc_now()
             connection.execute(
@@ -628,12 +622,8 @@ class ContractReviewRepository:
             ).fetchall()
         return "\n".join((row["text"] or "").strip() for row in segments if (row["text"] or "").strip())
 
-    def _set_current_sources(
-        self, case_id: str, review_id: str, sources: List[LawSource]
-    ) -> None:
-        ordered = sorted(
-            sources, key=lambda s: (s.sequence or 0, s.handle)
-        )
+    def _set_current_sources(self, case_id: str, review_id: str, sources: builtins.list[LawSource]) -> None:
+        ordered = sorted(sources, key=lambda s: (s.sequence or 0, s.handle))
         with self.connect() as connection:
             connection.execute(
                 """
@@ -646,9 +636,7 @@ class ContractReviewRepository:
 
     def _fetch_version(self, version_id: str) -> ContractReviewVersion:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM contract_review_versions WHERE id = ?", (version_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM contract_review_versions WHERE id = ?", (version_id,)).fetchone()
         if row is None:
             raise ContractReviewNotFoundError(version_id)
         return self._version_from_row(row)
@@ -657,32 +645,35 @@ class ContractReviewRepository:
 class SourceReference(BaseModel):
     """手动 add 来源占位；合同审查生成后法条来源由 sidecar 自动填充 LawSource，
     workbench 用户侧暂不暴露手动 add 法条的 API。"""
+
     handle: str
     kind: Literal["law"] = "law"
 
 
-def validate_version(
-    review: ContractReview, version: ContractReviewVersion
-) -> List[CitationIssue]:
-    issues: List[CitationIssue] = []
+def validate_version(review: ContractReview, version: ContractReviewVersion) -> list[CitationIssue]:
+    issues: list[CitationIssue] = []
     body = version.body or ""
     handles_in_body = {match.group(1) for match in CITATION_PATTERN.finditer(body)}
     if not body.strip():
         issues.append(CitationIssue(code="empty_review", message="合同审查报告正文为空"))
         return issues
     if not handles_in_body:
-        issues.append(CitationIssue(
-            code="no_citation",
-            message="报告未引用任何法条来源（[[handle]] 形式），请补充法条引用后再确认",
-        ))
+        issues.append(
+            CitationIssue(
+                code="no_citation",
+                message="报告未引用任何法条来源（[[handle]] 形式），请补充法条引用后再确认",
+            )
+        )
         return issues
     for handle in handles_in_body:
         if handle not in version.citations:
-            issues.append(CitationIssue(
-                code="unknown_citation",
-                handle=handle,
-                message=f"正文引用的 [[{handle}]] 未在本次法条来源中找到",
-            ))
+            issues.append(
+                CitationIssue(
+                    code="unknown_citation",
+                    handle=handle,
+                    message=f"正文引用的 [[{handle}]] 未在本次法条来源中找到",
+                )
+            )
     return issues
 
 
@@ -697,13 +688,11 @@ class ReviewHandler:
         self.tasks = tasks
         self.gateway = gateway
 
-    def prepare(self, review_id: str) -> Dict[str, Any]:
+    def prepare(self, review_id: str) -> dict[str, Any]:
         detail = self.reviews.detail(review_id)
         review = detail.review
         self.reviews.require_case(review.case_id, writable=True)
-        segment_text = self.reviews.resolve_material_text(
-            review.material_id, review.case_id
-        )
+        segment_text = self.reviews.resolve_material_text(review.material_id, review.case_id)
         if not segment_text.strip():
             raise ContractReviewValidationError("材料尚未解析完成或无可用文本")
         return {
@@ -714,14 +703,12 @@ class ReviewHandler:
             "base_version_id": review.current_version_id,
         }
 
-    def normalize_retry(self, scope: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    def normalize_retry(self, scope: dict[str, Any] | None) -> dict[str, Any] | None:
         if scope is not None:
             raise ContractReviewValidationError("合同审查重试沿用原快照，暂不支持修改输入")
         return None
 
-    async def __call__(
-        self, context, input_snapshot: Dict[str, Any]
-    ) -> Any:
+    async def __call__(self, context, input_snapshot: dict[str, Any]) -> Any:
         review_id = str(input_snapshot.get("review_id") or "")
         detail = self.reviews.detail(review_id)
         task = self.tasks.get(context.task_id)
@@ -736,13 +723,15 @@ class ReviewHandler:
             progress_detail="已冻结合同文本、合同类型与关注点，等待法条检索与模型返回",
         )
 
-        response = await self.gateway.generate_review({
-            "material_text": material_text[:120000],
-            "contract_type": str(input_snapshot.get("contract_type") or ""),
-            "focus_points": str(input_snapshot.get("focus_points") or ""),
-            "top_k": 6,
-            "quality": False,
-        })
+        response = await self.gateway.generate_review(
+            {
+                "material_text": material_text[:120000],
+                "contract_type": str(input_snapshot.get("contract_type") or ""),
+                "focus_points": str(input_snapshot.get("focus_points") or ""),
+                "top_k": 6,
+                "quality": False,
+            }
+        )
 
         report = str(response.get("report") or "").strip()
         risks = response.get("risks") or []
@@ -756,14 +745,16 @@ class ReviewHandler:
         )
 
         # 把 raw_citations 转为 SummarySource 兼容结构
-        citations: Dict[str, LawSource] = {}
-        law_sources: List[LawSource] = []
+        citations: dict[str, LawSource] = {}
+        law_sources: list[LawSource] = []
         for handle, item in raw_citations.items():
-            source = LawSource(**{
-                **item,
-                "source_id": item.get("source_id") or handle,
-                "case_id": detail.review.case_id,
-            })
+            source = LawSource(
+                **{
+                    **item,
+                    "source_id": item.get("source_id") or handle,
+                    "case_id": detail.review.case_id,
+                }
+            )
             citations[handle] = source
             law_sources.append(source)
 
@@ -783,8 +774,7 @@ class ReviewHandler:
         return TaskOutcome(
             current_stage="合同审查已生成",
             progress_detail=(
-                f"已保存第 {version.version_number} 版，"
-                f"共 {len(risks)} 条风险、{len(raw_citations)} 条法条来源"
+                f"已保存第 {version.version_number} 版，共 {len(risks)} 条风险、{len(raw_citations)} 条法条来源"
             ),
             result={
                 "review_id": review_id,

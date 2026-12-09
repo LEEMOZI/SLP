@@ -2,13 +2,13 @@ import asyncio
 import sqlite3
 
 import pytest
+from conftest import StubHealthChecker
 from fastapi.testclient import TestClient
+from test_materials import create_case, upload, wait_for_task
+from test_searches import create_search, finished_attempt, SearchGateway
 
 from apps.workbench.backend.app import create_app
 from apps.workbench.backend.integrations import CapabilityError
-from conftest import StubHealthChecker
-from test_materials import create_case, upload, wait_for_task
-from test_searches import SearchGateway, create_search, finished_attempt
 
 
 class SummaryGateway(SearchGateway):
@@ -55,9 +55,7 @@ def add_material(client, case_id):
     material_id = created["material"]["id"]
     detail = client.get(f"/api/materials/{material_id}").json()
     version_id = detail["material"]["current_version_id"]
-    segments = client.get(
-        f"/api/materials/{material_id}/versions/{version_id}/segments"
-    ).json()["items"]
+    segments = client.get(f"/api/materials/{material_id}/versions/{version_id}/segments").json()["items"]
     return {"kind": "material_segment", "id": segments[0]["id"]}
 
 
@@ -99,32 +97,32 @@ def test_v3_schema_is_upgraded_with_summary_tables(repository):
             "VALUES ('existing-case', '既有案件', '既有案件', '2026-01-01', '2026-01-01')"
         )
         run_migrations(connection)
-        summary_columns = {
-            row[1] for row in connection.execute("PRAGMA table_info(research_summaries)")
-        }
-        version_columns = {
-            row[1]
-            for row in connection.execute("PRAGMA table_info(research_summary_versions)")
-        }
-        migration = connection.execute(
-            "SELECT name FROM schema_migrations WHERE version = 4"
-        ).fetchone()
-        existing = connection.execute(
-            "SELECT name FROM cases WHERE id = 'existing-case'"
-        ).fetchone()
+        summary_columns = {row[1] for row in connection.execute("PRAGMA table_info(research_summaries)")}
+        version_columns = {row[1] for row in connection.execute("PRAGMA table_info(research_summary_versions)")}
+        migration = connection.execute("SELECT name FROM schema_migrations WHERE version = 4").fetchone()
+        existing = connection.execute("SELECT name FROM cases WHERE id = 'existing-case'").fetchone()
         run_migrations(connection)
-        migration_count = connection.execute(
-            "SELECT COUNT(*) FROM schema_migrations WHERE version = 4"
-        ).fetchone()[0]
+        migration_count = connection.execute("SELECT COUNT(*) FROM schema_migrations WHERE version = 4").fetchone()[0]
 
     assert migration[0] == "research_summaries"
     assert migration_count == 1
     assert existing[0] == "既有案件"
-    assert {"current_sources", "next_source_number", "latest_task_id"} <= summary_columns
-    assert {"citations", "generator_provider", "actual_model", "coverage"} <= version_columns
+    assert {
+        "current_sources",
+        "next_source_number",
+        "latest_task_id",
+    } <= summary_columns
+    assert {
+        "citations",
+        "generator_provider",
+        "actual_model",
+        "coverage",
+    } <= version_columns
 
 
-def test_sources_are_stable_across_attempts_and_invalid_drafts_remain_editable(summary_client):
+def test_sources_are_stable_across_attempts_and_invalid_drafts_remain_editable(
+    summary_client,
+):
     client, _ = summary_client
     case = create_case(client)
     other = create_case(client, "其他案件")
@@ -147,7 +145,11 @@ def test_sources_are_stable_across_attempts_and_invalid_drafts_remain_editable(s
         json={"add": [evidence_two], "remove": []},
     )
     assert updated.status_code == 200
-    assert [source["handle"] for source in updated.json()["sources"]] == ["S1", "S2", "S3"]
+    assert [source["handle"] for source in updated.json()["sources"]] == [
+        "S1",
+        "S2",
+        "S3",
+    ]
     assert attempt_two in updated.json()["coverage"]["attempt_ids"]
 
     first = save_version(client, summary_id, "第一版 [[S1]] 与 [[S2]]")
@@ -176,9 +178,7 @@ def test_sources_are_stable_across_attempts_and_invalid_drafts_remain_editable(s
     assert second.status_code == 201
     assert second.json()["issues"][0]["code"] == "unselected_citation"
     assert second.json()["current_version"]["citations"]["S1"]["text"]
-    historical = next(
-        version for version in second.json()["versions"] if version["id"] == first_version["id"]
-    )
+    historical = next(version for version in second.json()["versions"] if version["id"] == first_version["id"])
     assert historical["body"] == "第一版 [[S1]] 与 [[S2]]"
     assert historical["citations"]["S1"]["text"]
 
@@ -194,7 +194,7 @@ def test_sources_are_stable_across_attempts_and_invalid_drafts_remain_editable(s
     assert rejected.status_code == 422
     assert rejected.json()["detail"]["issues"][0]["code"] == "unknown_citation"
 
-    corrected = save_version(
+    save_version(
         client,
         summary_id,
         "已修正并人工核对 [[S2]]",
@@ -213,9 +213,7 @@ def test_sources_are_stable_across_attempts_and_invalid_drafts_remain_editable(s
     )
     assert edited.json()["current_version"]["status"] == "edited"
     assert edited.json()["current_version"]["base_version_id"] == confirmed_version["id"]
-    old = next(
-        version for version in edited.json()["versions"] if version["id"] == confirmed_version["id"]
-    )
+    old = next(version for version in edited.json()["versions"] if version["id"] == confirmed_version["id"])
     assert old["status"] == "confirmed"
 
 
@@ -234,14 +232,10 @@ def test_blank_summary_and_archived_case_rules(summary_client):
     assert client.post(f"/api/cases/{case['id']}/archive").status_code == 200
     assert client.get(f"/api/summaries/{summary_id}").status_code == 200
     assert save_version(client, summary_id, "只读").status_code == 409
-    assert client.put(
-        f"/api/summaries/{summary_id}/sources", json={"remove": []}
-    ).status_code == 409
+    assert client.put(f"/api/summaries/{summary_id}/sources", json={"remove": []}).status_code == 409
     assert client.post(f"/api/summaries/{summary_id}/generate").status_code == 409
     assert client.post(f"/api/summaries/{summary_id}/confirm").status_code == 409
-    archived_create = client.post(
-        f"/api/cases/{case['id']}/summaries", json={"title": "只读", "sources": []}
-    )
+    archived_create = client.post(f"/api/cases/{case['id']}/summaries", json={"title": "只读", "sources": []})
     assert archived_create.status_code == 409
 
 
@@ -253,9 +247,7 @@ def test_generate_idempotency_versions_failure_and_retry_preserve_work(summary_c
     evidence_two, attempt_two = add_evidence(client, case["id"])
     detail = create_summary(client, case["id"], [evidence_one, material])
     summary_id = detail["summary"]["id"]
-    client.put(
-        f"/api/summaries/{summary_id}/sources", json={"add": [evidence_two]}
-    )
+    client.put(f"/api/summaries/{summary_id}/sources", json={"add": [evidence_two]})
     manual = save_version(client, summary_id, "人工正文 [[S1]]").json()
     manual_id = manual["current_version"]["id"]
 
@@ -296,9 +288,7 @@ def test_generate_idempotency_versions_failure_and_retry_preserve_work(summary_c
     assert after_failure["summary"]["current_version_id"] == before_failure["summary"]["current_version_id"]
     assert after_failure["sources"] == before_failure["sources"]
     assert after_failure["versions"] == before_failure["versions"]
-    rejected_scope = client.post(
-        f"/api/tasks/{failed_task_id}/retry", json={"scope": {"question": "篡改"}}
-    )
+    rejected_scope = client.post(f"/api/tasks/{failed_task_id}/retry", json={"scope": {"question": "篡改"}})
     assert rejected_scope.status_code == 422
 
     gateway.summary_outcomes = ["success"]
@@ -306,7 +296,10 @@ def test_generate_idempotency_versions_failure_and_retry_preserve_work(summary_c
     assert retried.status_code == 200
     wait_for_task(client, failed_task_id, {"completed"})
     task_detail = client.get(f"/api/tasks/{failed_task_id}").json()
-    assert [attempt["status"] for attempt in task_detail["attempts"]] == ["failed", "completed"]
+    assert [attempt["status"] for attempt in task_detail["attempts"]] == [
+        "failed",
+        "completed",
+    ]
     assert task_detail["attempts"][0]["error"]
     after_retry = client.get(f"/api/summaries/{summary_id}").json()
     assert len(after_retry["versions"]) == 4

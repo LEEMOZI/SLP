@@ -1,6 +1,4 @@
 import sqlite3
-from typing import Dict
-
 
 MIGRATION_VERSIONS = {
     1: "task_creation_idempotency",
@@ -18,11 +16,8 @@ MIGRATION_VERSIONS = {
 }
 
 
-def _columns(connection: sqlite3.Connection, table: str) -> Dict[str, sqlite3.Row]:
-    return {
-        row[1]: row
-        for row in connection.execute(f"PRAGMA table_info({table})").fetchall()
-    }
+def _columns(connection: sqlite3.Connection, table: str) -> dict[str, sqlite3.Row]:
+    return {row[1]: row for row in connection.execute(f"PRAGMA table_info({table})").fetchall()}
 
 
 def run_migrations(connection: sqlite3.Connection) -> None:
@@ -35,10 +30,7 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         )
         """
     )
-    applied = {
-        row[0]
-        for row in connection.execute("SELECT version FROM schema_migrations").fetchall()
-    }
+    applied = {row[0] for row in connection.execute("SELECT version FROM schema_migrations").fetchall()}
     if 1 not in applied:
         columns = _columns(connection, "tasks")
         if "client_request_id" not in columns:
@@ -340,17 +332,10 @@ def run_migrations(connection: sqlite3.Connection) -> None:
             PRAGMA foreign_keys=on;
             """
         )
+        connection.execute("ALTER TABLE delivery_versions ADD COLUMN review_id TEXT REFERENCES contract_reviews(id)")
+        connection.execute("ALTER TABLE delivery_versions ADD COLUMN kind TEXT NOT NULL DEFAULT 'summary'")
         connection.execute(
-            "ALTER TABLE delivery_versions ADD COLUMN review_id TEXT "
-            "REFERENCES contract_reviews(id)"
-        )
-        connection.execute(
-            "ALTER TABLE delivery_versions ADD COLUMN kind TEXT NOT NULL "
-            "DEFAULT 'summary'"
-        )
-        connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_deliveries_review "
-            "ON delivery_versions(review_id, exported_at DESC)"
+            "CREATE INDEX IF NOT EXISTS idx_deliveries_review ON delivery_versions(review_id, exported_at DESC)"
         )
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
@@ -458,12 +443,7 @@ def run_migrations(connection: sqlite3.Connection) -> None:
             ON matter_members(case_id, created_at);
             """
         )
-        tables = {
-            row[0]
-            for row in connection.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            ).fetchall()
-        }
+        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         if "cases" in tables:
             existing_columns = _columns(connection, "cases")
             for column, ddl in (
@@ -478,9 +458,7 @@ def run_migrations(connection: sqlite3.Connection) -> None:
             ):
                 if column not in existing_columns:
                     connection.execute(f"ALTER TABLE cases ADD COLUMN {column} {ddl}")
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_cases_client ON cases(client_id)"
-            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_cases_client ON cases(client_id)")
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (9, MIGRATION_VERSIONS[9]),

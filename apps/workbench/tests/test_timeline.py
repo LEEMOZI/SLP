@@ -8,16 +8,12 @@ def test_timeline_empty_case_and_missing(client):
     assert body["items"][0]["type"] == "case.created"
     assert body["next_cursor"] is None
 
-    missing = client.get(
-        "/api/cases/00000000-0000-0000-0000-000000000000/timeline"
-    )
+    missing = client.get("/api/cases/00000000-0000-0000-0000-000000000000/timeline")
     assert missing.status_code == 404
 
 
 def test_timeline_aggregates_lifecycle_events(client, repository):
-    consultation = client.post(
-        "/api/consultations", json={"title": "时间线咨询"}
-    ).json()
+    consultation = client.post("/api/consultations", json={"title": "时间线咨询"}).json()
     converted = client.post(f"/api/consultations/{consultation['id']}/convert")
     assert converted.status_code == 201
     case_id = converted.json()["id"]
@@ -55,9 +51,7 @@ def test_timeline_aggregates_lifecycle_events(client, repository):
                     '2026-12-04T09:05:00.000Z')
             """
         )
-        connection.execute(
-            "UPDATE research_summaries SET current_version_id = 'sv1' WHERE id = 's1'"
-        )
+        connection.execute("UPDATE research_summaries SET current_version_id = 'sv1' WHERE id = 's1'")
         connection.execute(
             """
             INSERT INTO contract_reviews (id, case_id, material_id, title, created_at, updated_at)
@@ -101,9 +95,7 @@ def test_timeline_aggregates_lifecycle_events(client, repository):
     ats = [item["at"] for item in body["items"]]
     assert ats == sorted(ats, reverse=True)
 
-    filtered = client.get(
-        f"/api/cases/{case_id}/timeline?types=material.uploaded,delivery.exported"
-    ).json()
+    filtered = client.get(f"/api/cases/{case_id}/timeline?types=material.uploaded,delivery.exported").json()
     assert filtered["total"] == 2
     assert {item["type"] for item in filtered["items"]} == {
         "material.uploaded",
@@ -113,14 +105,10 @@ def test_timeline_aggregates_lifecycle_events(client, repository):
     first_page = client.get(f"/api/cases/{case_id}/timeline?limit=4").json()
     assert len(first_page["items"]) == 4
     assert first_page["next_cursor"] == 4
-    second_page = client.get(
-        f"/api/cases/{case_id}/timeline?limit=4&cursor={first_page['next_cursor']}"
-    ).json()
+    second_page = client.get(f"/api/cases/{case_id}/timeline?limit=4&cursor={first_page['next_cursor']}").json()
     assert len(second_page["items"]) == 4
     assert second_page["next_cursor"] == 8
-    third_page = client.get(
-        f"/api/cases/{case_id}/timeline?limit=4&cursor={second_page['next_cursor']}"
-    ).json()
+    third_page = client.get(f"/api/cases/{case_id}/timeline?limit=4&cursor={second_page['next_cursor']}").json()
     assert len(third_page["items"]) == 1
     assert third_page["next_cursor"] is None
 

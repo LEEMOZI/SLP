@@ -1,12 +1,12 @@
 """R2 任务模板：目录、可用性门禁、从模板创建生成任务。"""
 
 import pytest
+from conftest import StubHealthChecker
 from fastapi.testclient import TestClient
+from test_materials import upload, wait_for_task
+from test_summaries import add_material, SummaryGateway
 
 from apps.workbench.backend.app import create_app
-from conftest import StubHealthChecker
-from test_materials import upload, wait_for_task
-from test_summaries import SummaryGateway, add_material
 
 
 @pytest.fixture
@@ -50,16 +50,12 @@ def test_template_catalog_lists_seven_with_availability(template_client):
 
 def test_export_template_uses_dedicated_endpoint(template_client):
     case = create_case(template_client, "模板门禁案件")
-    response = template_client.post(
-        f"/api/cases/{case['id']}/task-templates/material-inventory", json={}
-    )
+    response = template_client.post(f"/api/cases/{case['id']}/task-templates/material-inventory", json={})
     assert response.status_code == 422
     detail = response.json()["detail"]
     assert detail["code"] == "template_is_export"
 
-    missing = template_client.post(
-        f"/api/cases/{case['id']}/task-templates/no-such-template", json={}
-    )
+    missing = template_client.post(f"/api/cases/{case['id']}/task-templates/no-such-template", json={})
     assert missing.status_code == 404
 
 
@@ -80,9 +76,7 @@ def test_legal_research_template_creates_summary_and_task(template_client):
     assert summaries["total"] == 1
     wait_for_task(template_client, task["id"], {"completed"})
 
-    empty = template_client.post(
-        f"/api/cases/{case['id']}/task-templates/legal-research", json={"sources": []}
-    )
+    empty = template_client.post(f"/api/cases/{case['id']}/task-templates/legal-research", json={"sources": []})
     assert empty.status_code == 422
 
 
@@ -104,9 +98,7 @@ def test_contract_review_template_creates_review_and_task(template_client):
     reviews = template_client.get(f"/api/cases/{case['id']}/reviews").json()
     assert reviews["total"] == 1
 
-    missing_material = template_client.post(
-        f"/api/cases/{case['id']}/task-templates/contract-review", json={}
-    )
+    missing_material = template_client.post(f"/api/cases/{case['id']}/task-templates/contract-review", json={})
     assert missing_material.status_code == 422
 
 

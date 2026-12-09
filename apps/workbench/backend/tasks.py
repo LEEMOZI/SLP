@@ -1,13 +1,12 @@
 import json
 import sqlite3
 import uuid
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from .cases import CaseArchivedError, CaseRepository, utc_now
 from .migrations import run_migrations
-
 
 TaskStatus = Literal[
     "queued",
@@ -28,15 +27,15 @@ class TaskAttempt(BaseModel):
     attempt_number: int
     status: TaskStatus
     current_stage: str
-    progress: Optional[int] = None
+    progress: int | None = None
     progress_detail: str
-    input_snapshot: Dict[str, Any]
-    result: Optional[Dict[str, Any]] = None
-    error: Optional[str] = None
+    input_snapshot: dict[str, Any]
+    result: dict[str, Any] | None = None
+    error: str | None = None
     cancel_requested: bool
     created_at: str
-    started_at: Optional[str] = None
-    finished_at: Optional[str] = None
+    started_at: str | None = None
+    finished_at: str | None = None
 
 
 class Task(BaseModel):
@@ -47,40 +46,40 @@ class Task(BaseModel):
     title: str
     status: TaskStatus
     current_stage: str
-    progress: Optional[int] = None
+    progress: int | None = None
     progress_detail: str
-    model_role: Optional[str] = None
-    input_snapshot: Dict[str, Any]
-    result: Optional[Dict[str, Any]] = None
-    error: Optional[str] = None
+    model_role: str | None = None
+    input_snapshot: dict[str, Any]
+    result: dict[str, Any] | None = None
+    error: str | None = None
     attempt_number: int
     cancel_requested: bool
     created_at: str
     updated_at: str
-    started_at: Optional[str] = None
-    finished_at: Optional[str] = None
+    started_at: str | None = None
+    finished_at: str | None = None
 
 
 class TaskDetail(Task):
-    attempts: List[TaskAttempt]
+    attempts: list[TaskAttempt]
 
 
 class TaskList(BaseModel):
-    items: List[Task]
+    items: list[Task]
     total: int
     demo_enabled: bool = False
 
 
 class TaskRetry(BaseModel):
-    scope: Optional[Dict[str, Any]] = None
+    scope: dict[str, Any] | None = None
 
 
 class TaskOutcome(BaseModel):
     status: Literal["completed", "partial"] = "completed"
     current_stage: str
     progress_detail: str
-    progress: Optional[int] = Field(default=None, ge=0, le=100)
-    result: Optional[Dict[str, Any]] = None
+    progress: int | None = Field(default=None, ge=0, le=100)
+    result: dict[str, Any] | None = None
 
 
 class TaskNotFoundError(Exception):
@@ -103,15 +102,15 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
-def dumps(value: Optional[Dict[str, Any]]) -> Optional[str]:
+def dumps(value: dict[str, Any] | None) -> str | None:
     return json.dumps(value, ensure_ascii=False) if value is not None else None
 
 
-def loads(value: Optional[str]) -> Optional[Dict[str, Any]]:
+def loads(value: str | None) -> dict[str, Any] | None:
     return json.loads(value) if value is not None else None
 
 
-def has_partial_result(serialized_result: Optional[str]) -> bool:
+def has_partial_result(serialized_result: str | None) -> bool:
     if serialized_result is None:
         return False
     result = loads(serialized_result)
@@ -205,10 +204,8 @@ class TaskRepository:
             JOIN task_attempts a ON a.id = t.active_attempt_id
         """
 
-    def _get_in_connection(self, connection, task_id: str) -> Optional[Task]:
-        row = connection.execute(
-            self._task_query() + " WHERE t.id = ?", (task_id,)
-        ).fetchone()
+    def _get_in_connection(self, connection, task_id: str) -> Task | None:
+        row = connection.execute(self._task_query() + " WHERE t.id = ?", (task_id,)).fetchone()
         return self._task_from_row(row) if row else None
 
     def get(self, task_id: str) -> Task:
@@ -232,7 +229,7 @@ class TaskRepository:
             attempts=[self._attempt_from_row(row) for row in rows],
         )
 
-    def list(self, case_id: Optional[str] = None) -> List[Task]:
+    def list(self, case_id: str | None = None) -> list[Task]:
         query = self._task_query()
         parameters = ()
         if case_id is not None:
@@ -251,18 +248,16 @@ class TaskRepository:
         case_id: str,
         task_type: str,
         title: str,
-        model_role: Optional[str],
-        input_snapshot: Dict[str, Any],
-        client_request_id: Optional[str] = None,
-        request_hash: Optional[str] = None,
-    ) -> Tuple[Task, bool]:
+        model_role: str | None,
+        input_snapshot: dict[str, Any],
+        client_request_id: str | None = None,
+        request_hash: str | None = None,
+    ) -> tuple[Task, bool]:
         now = utc_now()
         snapshot = dumps(input_snapshot)
         with self.connect() as connection:
             connection.execute("PRAGMA foreign_keys=ON")
-            case = connection.execute(
-                "SELECT archived_at FROM cases WHERE id = ?", (case_id,)
-            ).fetchone()
+            case = connection.execute("SELECT archived_at FROM cases WHERE id = ?", (case_id,)).fetchone()
             if case is None:
                 raise TaskCaseNotFoundError(case_id)
             if case["archived_at"] is not None:
@@ -334,9 +329,7 @@ class TaskRepository:
             task = self._get_in_connection(connection, task_id)
         return task, True
 
-    def find_by_client_request(
-        self, case_id: str, task_type: str, client_request_id: str
-    ) -> Optional[Task]:
+    def find_by_client_request(self, case_id: str, task_type: str, client_request_id: str) -> Task | None:
         with self.connect() as connection:
             row = connection.execute(
                 """
@@ -349,7 +342,7 @@ class TaskRepository:
                 return None
             return self._get_in_connection(connection, row["id"])
 
-    def begin_attempt(self, task_id: str, attempt_id: str) -> Optional[Dict[str, Any]]:
+    def begin_attempt(self, task_id: str, attempt_id: str) -> dict[str, Any] | None:
         now = utc_now()
         with self.connect() as connection:
             row = connection.execute(
@@ -412,8 +405,8 @@ class TaskRepository:
         *,
         current_stage: str,
         progress_detail: str,
-        progress: Optional[int],
-        result: Optional[Dict[str, Any]] = None,
+        progress: int | None,
+        result: dict[str, Any] | None = None,
     ) -> None:
         now = utc_now()
         serialized_result = dumps(result)
@@ -434,7 +427,13 @@ class TaskRepository:
                     SET current_stage = ?, progress_detail = ?, progress = ?, result = ?
                     WHERE id = ? AND status = 'running'
                     """,
-                    (current_stage, progress_detail, progress, serialized_result, attempt_id),
+                    (
+                        current_stage,
+                        progress_detail,
+                        progress,
+                        serialized_result,
+                        attempt_id,
+                    ),
                 )
             connection.execute(
                 """
@@ -549,11 +548,7 @@ class TaskRepository:
             partial_result = has_partial_result(attempt["result"])
             status = "partial" if partial_result else "failed"
             stage = "部分完成" if partial_result else "执行失败"
-            detail = (
-                "执行中断，已保留部分结果；可查看错误并重试"
-                if partial_result
-                else "执行失败，可查看错误并重试"
-            )
+            detail = "执行中断，已保留部分结果；可查看错误并重试" if partial_result else "执行失败，可查看错误并重试"
             connection.execute(
                 """
                 UPDATE task_attempts
@@ -585,11 +580,7 @@ class TaskRepository:
             partial_result = has_partial_result(attempt["result"])
             status = "partial" if partial_result else "cancelled"
             stage = "部分完成" if partial_result else "已取消"
-            detail = (
-                "任务已取消，已保留取消前产生的部分结果"
-                if partial_result
-                else "任务已取消，可基于输入快照重试"
-            )
+            detail = "任务已取消，已保留取消前产生的部分结果" if partial_result else "任务已取消，可基于输入快照重试"
             connection.execute(
                 """
                 UPDATE task_attempts
@@ -614,16 +605,14 @@ class TaskRepository:
         *,
         task_id: str,
         attempt_id: str,
-        scope: Optional[Dict[str, Any]],
+        scope: dict[str, Any] | None,
     ) -> Task:
         now = utc_now()
         with self.connect() as connection:
             task = self._get_in_connection(connection, task_id)
             if task is None:
                 raise TaskNotFoundError(task_id)
-            case = connection.execute(
-                "SELECT archived_at FROM cases WHERE id = ?", (task.case_id,)
-            ).fetchone()
+            case = connection.execute("SELECT archived_at FROM cases WHERE id = ?", (task.case_id,)).fetchone()
             if case["archived_at"] is not None:
                 raise CaseArchivedError(task.case_id)
             if task.status not in RETRYABLE_STATUSES:

@@ -1,7 +1,7 @@
+from conftest import StubHealthChecker
 from fastapi.testclient import TestClient
 
 from apps.workbench.backend.app import create_app
-from conftest import StubHealthChecker
 
 
 def test_case_lifecycle(client):

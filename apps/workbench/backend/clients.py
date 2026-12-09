@@ -2,7 +2,6 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -34,7 +33,7 @@ class Client(BaseModel):
 
 
 class ClientList(BaseModel):
-    items: List[Client]
+    items: list[Client]
     total: int
 
 
@@ -53,7 +52,7 @@ class ContactCreate(BaseModel):
 
 class Contact(BaseModel):
     id: str
-    client_id: Optional[str] = None
+    client_id: str | None = None
     name: str
     role: str
     phone: str
@@ -64,7 +63,7 @@ class Contact(BaseModel):
 
 
 class ContactList(BaseModel):
-    items: List[Contact]
+    items: list[Contact]
     total: int
 
 
@@ -111,27 +110,28 @@ class ClientRepository:
                     INSERT INTO clients (id, name, normalized_name, notes, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?)
                     """,
-                    (client_id, payload.name, payload.name.casefold(), payload.notes, now, now),
+                    (
+                        client_id,
+                        payload.name,
+                        payload.name.casefold(),
+                        payload.notes,
+                        now,
+                        now,
+                    ),
                 )
-                row = connection.execute(
-                    "SELECT * FROM clients WHERE id = ?", (client_id,)
-                ).fetchone()
+                row = connection.execute("SELECT * FROM clients WHERE id = ?", (client_id,)).fetchone()
         except sqlite3.IntegrityError as error:
             raise ClientConflictError(payload.name) from error
         return self.to_client(row)
 
-    def list_clients(self) -> List[Client]:
+    def list_clients(self) -> list[Client]:
         with self.connect() as connection:
-            rows = connection.execute(
-                "SELECT * FROM clients ORDER BY updated_at DESC, created_at DESC"
-            ).fetchall()
+            rows = connection.execute("SELECT * FROM clients ORDER BY updated_at DESC, created_at DESC").fetchall()
         return [self.to_client(row) for row in rows]
 
-    def get_client(self, client_id: str) -> Optional[Client]:
+    def get_client(self, client_id: str) -> Client | None:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM clients WHERE id = ?", (client_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM clients WHERE id = ?", (client_id,)).fetchone()
         return self.to_client(row) if row else None
 
     def create_contact(self, client_id: str, payload: ContactCreate) -> Contact:
@@ -158,12 +158,10 @@ class ClientRepository:
                     now,
                 ),
             )
-            row = connection.execute(
-                "SELECT * FROM contacts WHERE id = ?", (contact_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM contacts WHERE id = ?", (contact_id,)).fetchone()
         return self.to_contact(row)
 
-    def list_contacts(self, client_id: str) -> List[Contact]:
+    def list_contacts(self, client_id: str) -> list[Contact]:
         if self.get_client(client_id) is None:
             raise ClientNotFoundError(client_id)
         with self.connect() as connection:

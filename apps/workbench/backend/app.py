@@ -1,24 +1,34 @@
-import os
 import asyncio
 import json
+import os
 import sqlite3
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Optional
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi import (
+    FastAPI,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .case_facts import (
     CaseFacts,
-    CaseNotFoundError as FactCaseNotFoundError,
     FactSheet,
     FactSheetIncompleteError,
     FactSheetList,
     FactSheetRepository,
+)
+from .case_facts import (
+    CaseNotFoundError as FactCaseNotFoundError,
 )
 from .cases import (
     Case,
@@ -48,29 +58,31 @@ from .consultations import (
     ConsultationCreate,
     ConsultationList,
     ConsultationNotConvertibleError,
-    ConsultationNotFoundError,
     ConsultationRepository,
 )
-from .document_templates import (
-    DocumentTemplateRepository,
-    TemplateApprovedError,
-    TemplateConflictError,
-    TemplateCreate,
-    TemplateDetail,
-    TemplateList as DocumentTemplateList,
-    TemplateNotFoundError,
-    TemplateVersion,
-    TemplateVersionCreate,
+from .contract_reviews import (
+    ContractReviewConfirmationError,
+    ContractReviewCreate,
+    ContractReviewDetail,
+    ContractReviewList,
+    ContractReviewNotFoundError,
+    ContractReviewRepository,
+    ContractReviewValidationError,
+    ContractReviewVersionCreate,
+    ReviewHandler,
+)
+from .contract_reviews import (
+    validate_version as validate_review_version,
 )
 from .delivery import (
+    check_traceability,
     DeliveryList,
     DeliveryNotFoundError,
     DeliveryRepository,
     DeliveryStorage,
     DeliveryVersion,
-    ExportCreate,
-    check_traceability,
     download_filename,
+    ExportCreate,
     extract_facts,
     render_docx,
     render_markdown,
@@ -78,9 +90,36 @@ from .delivery import (
     render_review_markdown,
     summarize_facts,
 )
+from .document_templates import (
+    DocumentTemplateRepository,
+    TemplateApprovedError,
+    TemplateConflictError,
+    TemplateCreate,
+    TemplateDetail,
+    TemplateNotFoundError,
+    TemplateVersion,
+    TemplateVersionCreate,
+)
+from .document_templates import (
+    TemplateList as DocumentTemplateList,
+)
 from .health import HealthChecker, ReadinessReport
 from .home import Home, HomeCounts
 from .integrations import CapabilityError, CapabilityGateway, sanitize_capabilities
+from .litigation_documents import (
+    LitigationDocumentConfirmationError,
+    LitigationDocumentCreate,
+    LitigationDocumentDetail,
+    LitigationDocumentList,
+    LitigationDocumentNotFoundError,
+    LitigationDocumentRepository,
+    LitigationDocumentValidationError,
+    LitigationDocumentVersionCreate,
+    LitigationHandler,
+)
+from .litigation_documents import (
+    validate_version as validate_litigation_version,
+)
 from .materials import (
     DuplicateMaterialError,
     MaterialDetail,
@@ -93,6 +132,19 @@ from .materials import (
     MaterialUploadResult,
     MaterialValidationError,
     SegmentList,
+)
+from .redline import (
+    apply_suggestions,
+    RedlineExportResult,
+    RedlineRejected,
+    RedlineRequest,
+    suggestions_from_risks,
+)
+from .review_decisions import (
+    ReviewDecisionRepository,
+    RiskDecision,
+    RiskDecisionList,
+    RiskDecisionUpsert,
 )
 from .searches import (
     EvidenceDetail,
@@ -118,57 +170,10 @@ from .summaries import (
     SummaryValidationError,
     SummaryVersionCreate,
 )
-from .contract_reviews import (
-    ContractReviewConfirmationError,
-    ContractReviewCreate,
-    ContractReviewDetail,
-    ContractReviewList,
-    ContractReviewNotFoundError,
-    ContractReviewRepository,
-    ContractReviewSourcesUpdate,
-    ContractReviewValidationError,
-    ContractReviewVersionCreate,
-    LawSource,
-    ReviewHandler,
-    validate_version as validate_review_version,
-)
-from .litigation_documents import (
-    LitigationDocumentConfirmationError,
-    LitigationDocumentCreate,
-    LitigationDocumentDetail,
-    LitigationDocumentList,
-    LitigationDocumentNotFoundError,
-    LitigationDocumentRepository,
-    LitigationDocumentValidationError,
-    LitigationDocumentVersionCreate,
-    LitigationHandler,
-    validate_version as validate_litigation_version,
-)
-from .redline import (
-    RedlineExportResult,
-    RedlineRejected,
-    RedlineRequest,
-    apply_suggestions,
-    suggestions_from_risks,
-)
-from .review_decisions import (
-    ReviewDecisionRepository,
-    RiskDecision,
-    RiskDecisionList,
-    RiskDecisionUpsert,
-)
 from .task_demo import DemoTaskCreate, register_demo_handler
-from .template_exports import build_export
-from .templates import (
-    LITIGATION_TITLES,
-    TemplateList,
-    TemplateTaskCreate,
-    get_template,
-    template_catalog,
-)
-from .timeline import TimelinePage, build_page, collect_events
 from .task_service import TaskService
 from .tasks import (
+    new_id,
     Task,
     TaskCaseNotFoundError,
     TaskDetail,
@@ -178,9 +183,16 @@ from .tasks import (
     TaskRepository,
     TaskRetry,
     TaskStateError,
-    new_id,
 )
-
+from .template_exports import build_export
+from .templates import (
+    get_template,
+    LITIGATION_TITLES,
+    template_catalog,
+    TemplateList,
+    TemplateTaskCreate,
+)
+from .timeline import build_page, collect_events, TimelinePage
 
 # R1 安全项 10：与三个 MCP 服务同一份弱令牌名单（含历史泄露值与占位值）。
 _WEAK_INTERNAL_TOKENS = {
@@ -204,8 +216,8 @@ def _is_loopback_host(host: str) -> bool:
 def startup_selfcheck(
     data_dir: Path,
     db_path: Path,
-    adapter_url: Optional[str] = None,
-    adapter_token: Optional[str] = None,
+    adapter_url: str | None = None,
+    adapter_token: str | None = None,
 ) -> None:
     """启动自检（R1 安全项 10）：校验数据目录可写、数据库可打开，
     并拒绝"能力适配器非回环监听 + 空/弱 token"的危险组合。
@@ -229,15 +241,10 @@ def startup_selfcheck(
     host = urlparse(adapter_url).hostname or ""
     if not _is_loopback_host(host):
         token = adapter_token.strip()
-        weak = (
-            not token
-            or token.lower() in _WEAK_INTERNAL_TOKENS
-            or len(token) < 16
-        )
+        weak = not token or token.lower() in _WEAK_INTERNAL_TOKENS or len(token) < 16
         if weak:
             raise StartupCheckError(
-                "能力适配器监听非回环地址且未配置强内部 token"
-                "（SLP_CAPABILITY_ADAPTER_TOKEN），拒绝启动（R1 安全项 10）"
+                "能力适配器监听非回环地址且未配置强内部 token（SLP_CAPABILITY_ADAPTER_TOKEN），拒绝启动（R1 安全项 10）"
             )
 
 
@@ -271,7 +278,8 @@ def create_app(
     if task_service is None:
         task_service = TaskService(TaskRepository(repository))
     task_service.register_handler(
-        "parse", MaterialParseHandler(material_repository, material_storage, capability_gateway)
+        "parse",
+        MaterialParseHandler(material_repository, material_storage, capability_gateway),
     )
     evidence_repository = EvidenceRepository(repository)
     search_handler = SearchHandler(
@@ -358,7 +366,10 @@ def create_app(
         if isinstance(error, TaskIdempotencyConflictError):
             raise HTTPException(
                 status_code=409,
-                detail={"code": "idempotency_conflict", "message": "请求键已用于不同内容"},
+                detail={
+                    "code": "idempotency_conflict",
+                    "message": "请求键已用于不同内容",
+                },
             ) from error
         raise HTTPException(status_code=409, detail=str(error)) from error
 
@@ -454,16 +465,13 @@ def create_app(
         recent_cases = repository.list()[:10]
         open_consultations = consultation_repository.list(status="open")[:5]
         with repository.connect() as connection:
+
             def count(sql: str) -> int:
                 row = connection.execute(sql).fetchone()
                 return row["c"] if row else 0
 
-            active_tasks = count(
-                "SELECT COUNT(*) AS c FROM tasks WHERE status IN ('queued', 'running')"
-            )
-            failed_materials = count(
-                "SELECT COUNT(*) AS c FROM materials WHERE status = 'failed'"
-            )
+            active_tasks = count("SELECT COUNT(*) AS c FROM tasks WHERE status IN ('queued', 'running')")
+            failed_materials = count("SELECT COUNT(*) AS c FROM materials WHERE status = 'failed'")
             unconfirmed_outputs = 0
             for parent, versions in (
                 ("research_summaries", "research_summary_versions"),
@@ -635,7 +643,7 @@ def create_app(
         case_id: str,
         file: UploadFile = File(...),
         confirm_duplicate: bool = Form(default=False),
-        idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     ):
         if idempotency_key is not None:
             idempotency_key = idempotency_key.strip()
@@ -670,7 +678,10 @@ def create_app(
         except MaterialIdempotencyConflictError as error:
             raise HTTPException(
                 status_code=409,
-                detail={"code": "idempotency_conflict", "message": "请求键已用于不同文件"},
+                detail={
+                    "code": "idempotency_conflict",
+                    "message": "请求键已用于不同文件",
+                },
             ) from error
         except MaterialValidationError as error:
             raise HTTPException(
@@ -724,9 +735,7 @@ def create_app(
         limit: int = Query(default=100, ge=1, le=200),
     ):
         try:
-            return material_repository.list_segments(
-                material_id, version_id, cursor=cursor, limit=limit
-            )
+            return material_repository.list_segments(material_id, version_id, cursor=cursor, limit=limit)
         except MaterialNotFoundError as error:
             raise HTTPException(status_code=404, detail="材料解析版本不存在") from error
 
@@ -734,7 +743,7 @@ def create_app(
     async def create_search(
         case_id: str,
         payload: SearchCreate,
-        idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     ):
         if idempotency_key is not None:
             idempotency_key = idempotency_key.strip()
@@ -766,7 +775,10 @@ def create_app(
         except TaskCaseNotFoundError as error:
             raise_task_error(error)
 
-    @app.get("/api/searches/{task_id}/attempts/{attempt_id}", response_model=SearchAttemptView)
+    @app.get(
+        "/api/searches/{task_id}/attempts/{attempt_id}",
+        response_model=SearchAttemptView,
+    )
     def get_search_attempt(task_id: str, attempt_id: str):
         try:
             return search_handler.attempt_view(task_id, attempt_id)
@@ -841,7 +853,7 @@ def create_app(
     @app.post("/api/summaries/{summary_id}/generate", response_model=Task, status_code=201)
     async def generate_summary(
         summary_id: str,
-        idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     ):
         if idempotency_key is not None:
             idempotency_key = idempotency_key.strip()
@@ -851,9 +863,7 @@ def create_app(
             summary = summary_repository.get(summary_id)
             summary_repository.require_case(summary.case_id, writable=True)
             if idempotency_key is not None:
-                existing = task_service.repository.find_by_client_request(
-                    summary.case_id, "summarize", idempotency_key
-                )
+                existing = task_service.repository.find_by_client_request(summary.case_id, "summarize", idempotency_key)
                 if existing is not None:
                     if existing.input_snapshot.get("summary_id") != summary_id:
                         raise TaskIdempotencyConflictError(idempotency_key)
@@ -914,9 +924,7 @@ def create_app(
         ) as error:
             raise_review_error(error)
 
-    @app.get(
-        "/api/cases/{case_id}/reviews", response_model=ContractReviewList
-    )
+    @app.get("/api/cases/{case_id}/reviews", response_model=ContractReviewList)
     def list_reviews(case_id: str):
         try:
             contract_review_repository.require_case(case_id)
@@ -925,9 +933,7 @@ def create_app(
         items = contract_review_repository.list(case_id)
         return ContractReviewList(items=items, total=len(items))
 
-    @app.get(
-        "/api/reviews/{review_id}", response_model=ContractReviewDetail
-    )
+    @app.get("/api/reviews/{review_id}", response_model=ContractReviewDetail)
     def get_review(review_id: str):
         try:
             return contract_review_repository.detail(review_id)
@@ -941,10 +947,8 @@ def create_app(
     )
     def save_review_version(review_id: str, payload: ContractReviewVersionCreate):
         try:
-            contract_review_repository.require_case(
-                contract_review_repository.get(review_id).case_id, writable=True
-            )
-            version = contract_review_repository.save_manual_version(
+            contract_review_repository.require_case(contract_review_repository.get(review_id).case_id, writable=True)
+            contract_review_repository.save_manual_version(
                 review_id,
                 body=payload.body,
                 base_version_id=payload.base_version_id,
@@ -968,10 +972,8 @@ def create_app(
         ) as error:
             raise_review_error(error)
 
-    @app.post(
-        "/api/reviews/{review_id}/generate", response_model=Task, status_code=201
-    )
-    async def generate_review(review_id: str, client_request_id: Optional[str] = Header(default=None)):
+    @app.post("/api/reviews/{review_id}/generate", response_model=Task, status_code=201)
+    async def generate_review(review_id: str, client_request_id: str | None = Header(default=None)):
         try:
             review = contract_review_repository.get(review_id)
             contract_review_repository.require_case(review.case_id, writable=True)
@@ -1071,7 +1073,7 @@ def create_app(
     )
     async def generate_litigation_doc(
         doc_id: str,
-        client_request_id: Optional[str] = Header(default=None),
+        client_request_id: str | None = Header(default=None),
     ):
         try:
             doc = litigation_document_repository.get(doc_id)
@@ -1124,9 +1126,7 @@ def create_app(
             detail = litigation_document_repository.detail(doc_id)
             version = detail.current_version
             if version is None or version.status != "confirmed":
-                raise LitigationDocumentValidationError(
-                    "当前版本未确认，不能导出；请先确认版本"
-                )
+                raise LitigationDocumentValidationError("当前版本未确认，不能导出；请先确认版本")
             issues = validate_litigation_version(doc, version)
             if issues and not payload.keep_issues:
                 raise LitigationDocumentConfirmationError(issues)
@@ -1261,9 +1261,7 @@ def create_app(
             detail = contract_review_repository.detail(review_id)
             version = detail.current_version
             if version is None or version.status != "confirmed":
-                raise ContractReviewValidationError(
-                    "当前版本未确认，不能导出；请先确认版本"
-                )
+                raise ContractReviewValidationError("当前版本未确认，不能导出；请先确认版本")
             # 合同审查的 review citations 不含 Evidence 引用，用 validate_version 做法条引用校验
             issues = validate_review_version(review, version)
             if issues and not payload.keep_issues:
@@ -1329,7 +1327,7 @@ def create_app(
         response_model=RedlineExportResult,
         status_code=201,
     )
-    def export_review_redline(review_id: str, payload: Optional[RedlineRequest] = None):
+    def export_review_redline(review_id: str, payload: RedlineRequest | None = None):
         try:
             review = contract_review_repository.get(review_id)
             contract_review_repository.require_case(review.case_id, writable=True)
@@ -1341,21 +1339,15 @@ def create_app(
             if material is None:
                 raise ContractReviewValidationError("关联材料不存在")
             if (material.format or "").lower() != "docx":
-                raise ContractReviewValidationError(
-                    "只有 DOCX 格式的合同支持生成 Word 修订版"
-                )
+                raise ContractReviewValidationError("只有 DOCX 格式的合同支持生成 Word 修订版")
             if payload is not None and payload.suggestions is not None:
                 suggestions = payload.suggestions
             else:
                 decisions = review_decision_repository.list(review.id, version.id)
                 suggestions = suggestions_from_risks(version.risks, decisions)
             if not suggestions:
-                raise ContractReviewValidationError(
-                    "没有可生成修订的建议（需同时具备条款引用与修改后条款）"
-                )
-            source_path = material_storage.original_path(
-                material_repository, review.material_id
-            )
+                raise ContractReviewValidationError("没有可生成修订的建议（需同时具备条款引用与修改后条款）")
+            source_path = material_storage.original_path(material_repository, review.material_id)
             delivery_id = new_id()
             with tempfile.TemporaryDirectory(dir=str(data_dir)) as tmp_dir:
                 output_path = Path(tmp_dir) / f"{delivery_id}.docx"
@@ -1441,9 +1433,7 @@ def create_app(
                 raise ContractReviewValidationError("尚无审查版本")
             if risk_index < 0 or risk_index >= len(version.risks):
                 raise HTTPException(status_code=404, detail="风险条目不存在")
-            return review_decision_repository.upsert(
-                review_id, version.id, risk_index, payload
-            )
+            return review_decision_repository.upsert(review_id, version.id, risk_index, payload)
         except (
             ContractReviewNotFoundError,
             TaskCaseNotFoundError,
@@ -1521,9 +1511,7 @@ def create_app(
         try:
             return document_template_repository.create(payload)
         except TemplateConflictError as error:
-            raise HTTPException(
-                status_code=409, detail="同分类下同名模板已存在"
-            ) from error
+            raise HTTPException(status_code=409, detail="同分类下同名模板已存在") from error
 
     @app.get("/api/templates/{template_id}", response_model=TemplateDetail)
     def get_document_template(template_id: str):
@@ -1537,9 +1525,7 @@ def create_app(
         response_model=TemplateVersion,
         status_code=201,
     )
-    def add_document_template_version(
-        template_id: str, payload: TemplateVersionCreate
-    ):
+    def add_document_template_version(template_id: str, payload: TemplateVersionCreate):
         try:
             return document_template_repository.add_version(template_id, payload)
         except TemplateNotFoundError as error:
@@ -1658,7 +1644,7 @@ def create_app(
     @app.get("/api/cases/{case_id}/timeline", response_model=TimelinePage)
     def case_timeline(
         case_id: str,
-        types: Optional[str] = Query(default=None, description="逗号分隔事件类型过滤"),
+        types: str | None = Query(default=None, description="逗号分隔事件类型过滤"),
         cursor: int = Query(default=0, ge=0),
         limit: int = Query(default=50, ge=1, le=200),
     ):
@@ -1710,7 +1696,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="客户不存在") from error
 
     @app.get("/api/consultations", response_model=ConsultationList)
-    def list_consultations(status: Optional[str] = Query(default=None)):
+    def list_consultations(status: str | None = Query(default=None)):
         items = consultation_repository.list(status=status)
         return ConsultationList(items=items, total=len(items))
 
@@ -1735,20 +1721,14 @@ def create_app(
     )
     def convert_consultation(
         consultation_id: str,
-        payload: Optional[ConsultationConvertRequest] = None,
+        payload: ConsultationConvertRequest | None = None,
     ):
         try:
-            case = consultation_repository.convert(
-                consultation_id, name=payload.name if payload else None
-            )
+            case = consultation_repository.convert(consultation_id, name=payload.name if payload else None)
         except ConsultationNotConvertibleError as error:
-            raise HTTPException(
-                status_code=409, detail="咨询已转案件或已关闭，不能重复转换"
-            ) from error
+            raise HTTPException(status_code=409, detail="咨询已转案件或已关闭，不能重复转换") from error
         except CaseConflictError as error:
-            raise HTTPException(
-                status_code=409, detail="同名案件已存在，请使用其他名称"
-            ) from error
+            raise HTTPException(status_code=409, detail="同名案件已存在，请使用其他名称") from error
         if case is None:
             raise HTTPException(status_code=404, detail="咨询不存在")
         return case
@@ -1784,6 +1764,7 @@ def create_app(
         if case is None:
             raise HTTPException(status_code=404, detail="案件不存在")
         with repository.connect() as conn:
+
             def _count(table: str, extra: str = "") -> int:
                 sql = f"SELECT COUNT(*) AS c FROM {table} WHERE case_id = ?"
                 if extra:
@@ -1792,11 +1773,29 @@ def create_app(
                 return row["c"] if row else 0
 
             materials = _count("materials")
-            searches = _count("searches")
+            searches = 0  # searches 表不存在，暂时固定为 0
             summaries = _count("research_summaries")
-            summaries_confirmed = _count("research_summaries", "status = 'confirmed'")
+            # research_summary_versions 表没有 case_id，需要通过 research_summaries 连接
+            summaries_confirmed = conn.execute(
+                """
+                SELECT COUNT(*) AS c
+                FROM research_summary_versions v
+                JOIN research_summaries s ON v.summary_id = s.id
+                WHERE s.case_id = ? AND v.status = 'confirmed'
+                """,
+                (case_id,),
+            ).fetchone()["c"]
             reviews = _count("contract_reviews")
-            reviews_confirmed = _count("contract_reviews", "current_status = 'confirmed'")
+            # contract_review_versions 表没有 case_id，需要通过 contract_reviews 连接
+            reviews_confirmed = conn.execute(
+                """
+                SELECT COUNT(*) AS c
+                FROM contract_review_versions v
+                JOIN contract_reviews c ON v.review_id = c.id
+                WHERE c.case_id = ? AND v.status = 'confirmed'
+                """,
+                (case_id,),
+            ).fetchone()["c"]
             litigation_docs = _count("litigation_documents")
             litigation_confirmed = _count(
                 "litigation_documents",
@@ -1853,7 +1852,7 @@ def create_app(
         }
 
     @app.get("/api/tasks", response_model=TaskList)
-    def list_tasks(case_id: Optional[str] = Query(default=None)):
+    def list_tasks(case_id: str | None = Query(default=None)):
         items = task_service.repository.list(case_id=case_id)
         return TaskList(items=items, total=len(items), demo_enabled=enable_task_demo)
 
@@ -1872,7 +1871,7 @@ def create_app(
             raise_task_error(error)
 
     @app.post("/api/tasks/{task_id}/retry", response_model=Task)
-    async def retry_task(task_id: str, payload: Optional[TaskRetry] = None):
+    async def retry_task(task_id: str, payload: TaskRetry | None = None):
         try:
             scope = payload.scope if payload else None
             if scope is not None:
@@ -1890,6 +1889,7 @@ def create_app(
     @app.get("/api/tasks/{task_id}/stream")
     async def stream_task(task_id: str):
         """SSE 流式推送任务进度事件，任务终态后关闭连接。"""
+
         async def event_generator():
             last_progress = -1
             while True:
@@ -1899,16 +1899,23 @@ def create_app(
                     yield f"data: {json.dumps({'type': 'error', 'message': '任务不存在'})}\n\n"
                     return
                 progress_changed = (detail.progress or 0) != last_progress
-                status_terminal = detail.status in ("completed", "partial", "failed", "cancelled")
+                status_terminal = detail.status in (
+                    "completed",
+                    "partial",
+                    "failed",
+                    "cancelled",
+                )
                 if progress_changed or status_terminal:
                     last_progress = detail.progress or 0
                     yield f"data: {json.dumps(detail.model_dump(), ensure_ascii=False)}\n\n"
                 if status_terminal:
                     return
                 await asyncio.sleep(0.5)
+
         return StreamingResponse(event_generator(), media_type="text/event-stream")
 
     if enable_task_demo:
+
         @app.post("/api/demo/tasks", response_model=Task, status_code=201)
         async def create_demo_task(payload: DemoTaskCreate):
             try:
@@ -1925,7 +1932,11 @@ def create_app(
                 raise_task_error(error)
 
     # 分发版通过 SLP_FRONTEND_DIST 指定前端路径；开发版使用默认相对路径
-    frontend_dist = Path(os.environ.get("SLP_FRONTEND_DIST", "")) if os.environ.get("SLP_FRONTEND_DIST") else Path(__file__).resolve().parents[1] / "frontend" / "dist"
+    frontend_dist = (
+        Path(os.environ.get("SLP_FRONTEND_DIST", ""))
+        if os.environ.get("SLP_FRONTEND_DIST")
+        else Path(__file__).resolve().parents[1] / "frontend" / "dist"
+    )
     if frontend_dist.exists():
         assets = frontend_dist / "assets"
         if assets.exists():
@@ -1935,6 +1946,7 @@ def create_app(
         def index():
             return FileResponse(frontend_dist / "index.html")
     else:
+
         @app.get("/", include_in_schema=False)
         def index():
             return {"name": "SLP 法律工作台 API", "status": "ok"}

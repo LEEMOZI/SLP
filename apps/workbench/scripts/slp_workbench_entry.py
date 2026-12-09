@@ -7,6 +7,7 @@
     --hidden-import apps.workbench.backend.app \
     apps/workbench/scripts/slp_workbench_entry.py
 """
+
 import os
 import sys
 
@@ -21,6 +22,7 @@ import uvicorn  # noqa: E402
 def main():
     port = int(os.environ.get("SLP_WORKBENCH_PORT", "8780"))
     from apps.workbench.backend.app import app
+
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 

@@ -3,10 +3,10 @@ import hashlib
 import time
 
 import pytest
+from conftest import StubHealthChecker
 from fastapi.testclient import TestClient
 
 from apps.workbench.backend.app import create_app
-from conftest import StubHealthChecker
 
 
 class FakeGateway:
@@ -38,7 +38,12 @@ class FakeGateway:
             "material_id": payload["material_id"],
             "parse_version_id": payload["parse_version_id"],
         }
-        yield {**ids, "type": "meta", "parser_version": "test-parser", "locator_type": "text_line"}
+        yield {
+            **ids,
+            "type": "meta",
+            "parser_version": "test-parser",
+            "locator_type": "text_line",
+        }
         if outcome == "error":
             yield {
                 **ids,
@@ -68,7 +73,11 @@ class FakeGateway:
             "parser_version": "test-parser",
             "segment_count": 1,
             "char_count": 3,
-            "coverage": {"total_lines": 2, "parsed_lines": 1, "text_truncated": partial},
+            "coverage": {
+                "total_lines": 2,
+                "parsed_lines": 1,
+                "text_truncated": partial,
+            },
         }
 
     async def close(self):
@@ -113,7 +122,9 @@ def material_client(repository):
         yield test_client, gateway
 
 
-def test_upload_persists_immutable_original_parse_version_and_real_locator(material_client):
+def test_upload_persists_immutable_original_parse_version_and_real_locator(
+    material_client,
+):
     client, gateway = material_client
     case = create_case(client)
     content = "第一行\n第二行"
@@ -136,9 +147,7 @@ def test_upload_persists_immutable_original_parse_version_and_real_locator(mater
     assert version["attempt_id"] == finished["attempts"][0]["id"]
     assert version["locator_type"] == "text_line"
 
-    segments = client.get(
-        f"/api/materials/{material['id']}/versions/{version['id']}/segments"
-    ).json()
+    segments = client.get(f"/api/materials/{material['id']}/versions/{version['id']}/segments").json()
     assert segments["items"][0]["locator"]["line_start"] == 1
     assert segments["items"][0]["locator"]["char_start"] == 0
     assert segments["next_cursor"] is None
@@ -149,7 +158,9 @@ def test_upload_persists_immutable_original_parse_version_and_real_locator(mater
     assert gateway.calls[0]["sha256"] == material["sha256"]
 
 
-def test_duplicate_requires_confirmation_and_idempotency_rejects_changed_file(material_client):
+def test_duplicate_requires_confirmation_and_idempotency_rejects_changed_file(
+    material_client,
+):
     client, _ = material_client
     case = create_case(client)
     first = upload(client, case["id"], headers={"Idempotency-Key": "upload-1"})
@@ -181,7 +192,9 @@ def test_duplicate_requires_confirmation_and_idempotency_rejects_changed_file(ma
     assert client.get(f"/api/cases/{case['id']}/materials").json()["total"] == 2
 
 
-def test_partial_parse_retry_creates_new_version_without_overwriting_old_segments(repository):
+def test_partial_parse_retry_creates_new_version_without_overwriting_old_segments(
+    repository,
+):
     gateway = FakeGateway(["partial", "success"])
     with TestClient(
         create_app(
@@ -204,9 +217,7 @@ def test_partial_parse_retry_creates_new_version_without_overwriting_old_segment
         after = client.get(f"/api/materials/{created['material']['id']}").json()
         assert len(after["versions"]) == 2
         assert after["material"]["current_version_id"] != old_version
-        old_segments = client.get(
-            f"/api/materials/{created['material']['id']}/versions/{old_version}/segments"
-        )
+        old_segments = client.get(f"/api/materials/{created['material']['id']}/versions/{old_version}/segments")
         assert old_segments.status_code == 200
         assert old_segments.json()["items"][0]["text"] == "第一段"
         assert len(gateway.calls) == 2
@@ -255,9 +266,7 @@ def test_cancel_preserves_already_persisted_segments(repository):
         assert version is not None
         assert client.post(f"/api/tasks/{task_id}/cancel").status_code == 200
         wait_for_task(client, task_id, {"partial", "cancelled"})
-        segments = client.get(
-            f"/api/materials/{material_id}/versions/{version['id']}/segments"
-        ).json()
+        segments = client.get(f"/api/materials/{material_id}/versions/{version['id']}/segments").json()
         assert len(segments["items"]) == 1
 
 

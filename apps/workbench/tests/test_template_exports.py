@@ -3,7 +3,6 @@
 import io
 
 from docx import Document
-
 from test_materials import create_case, upload
 
 
@@ -40,9 +39,7 @@ def test_material_inventory_export(client):
 def test_evidence_catalog_export(client, repository):
     case = create_case(client, "证据目录导出")
     with repository.connect() as connection:
-        for index, (group, title) in enumerate(
-            [("合同文件", "采购合同"), ("付款凭证", "银行回单")], start=1
-        ):
+        for index, (group, title) in enumerate([("合同文件", "采购合同"), ("付款凭证", "银行回单")], start=1):
             connection.execute(
                 """
                 INSERT INTO evidence_items (
@@ -76,9 +73,7 @@ def test_fact_timeline_requires_confirmed_sheet(client):
         ],
     }
     sheet = client.post(f"/api/cases/{case['id']}/fact-sheets", json=payload).json()
-    assert client.post(
-        f"/api/cases/{case['id']}/fact-sheets/{sheet['id']}/confirm"
-    ).status_code == 200
+    assert client.post(f"/api/cases/{case['id']}/fact-sheets/{sheet['id']}/confirm").status_code == 200
 
     _delivery, text = _export(client, case["id"], "fact-timeline")
     assert "2026-01-10" in text and "签订采购合同" in text
@@ -95,9 +90,7 @@ def test_consultation_summary_export(client):
             "summary": "员工主张违法解除，需评估仲裁时效。",
         },
     ).json()
-    case = client.post(
-        f"/api/consultations/{consultation['id']}/convert", json={}
-    ).json()
+    case = client.post(f"/api/consultations/{consultation['id']}/convert", json={}).json()
 
     _delivery, text = _export(client, case["id"], "consultation-summary")
     assert "劳动仲裁咨询" in text
@@ -106,14 +99,11 @@ def test_consultation_summary_export(client):
 
 def test_template_export_rejects_unknown_and_archived(client):
     case = create_case(client, "导出拒绝案件")
-    assert client.post(
-        f"/api/cases/{case['id']}/template-exports/no-such"
-    ).status_code == 404
-    assert client.post(
-        "/api/cases/00000000-0000-0000-0000-000000000000/template-exports/material-inventory"
-    ).status_code == 404
+    assert client.post(f"/api/cases/{case['id']}/template-exports/no-such").status_code == 404
+    assert (
+        client.post("/api/cases/00000000-0000-0000-0000-000000000000/template-exports/material-inventory").status_code
+        == 404
+    )
 
     assert client.post(f"/api/cases/{case['id']}/archive").status_code == 200
-    assert client.post(
-        f"/api/cases/{case['id']}/template-exports/material-inventory"
-    ).status_code == 409
+    assert client.post(f"/api/cases/{case['id']}/template-exports/material-inventory").status_code == 409

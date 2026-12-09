@@ -4,9 +4,8 @@ import json
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from typing import List, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
 from .cases import utc_now
 
@@ -28,7 +27,7 @@ class TemplateVariable(BaseModel):
         return _normalize(value)
 
 
-def _validate_variables(variables: List[TemplateVariable]) -> List[TemplateVariable]:
+def _validate_variables(variables: list[TemplateVariable]) -> list[TemplateVariable]:
     seen = set()
     for variable in variables:
         if variable.key in seen:
@@ -41,7 +40,7 @@ class TemplateCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     category: str = Field(default="其他", max_length=40)
     body: str = Field(min_length=1, max_length=20000)
-    variables: List[TemplateVariable] = Field(default_factory=list)
+    variables: list[TemplateVariable] = Field(default_factory=list)
     applicable_conditions: str = Field(default="", max_length=1000)
     maintainer: str = Field(default="", max_length=80)
 
@@ -58,7 +57,7 @@ class TemplateCreate(BaseModel):
 
 class TemplateVersionCreate(BaseModel):
     body: str = Field(min_length=1, max_length=20000)
-    variables: List[TemplateVariable] = Field(default_factory=list)
+    variables: list[TemplateVariable] = Field(default_factory=list)
     applicable_conditions: str = Field(default="", max_length=1000)
     maintainer: str = Field(default="", max_length=80)
 
@@ -78,10 +77,10 @@ class TemplateVersion(BaseModel):
     template_id: str
     version_number: int
     body: str
-    variables: List[TemplateVariable]
+    variables: list[TemplateVariable]
     applicable_conditions: str
     maintainer: str
-    reviewed_at: Optional[str] = None
+    reviewed_at: str | None = None
     status: str
     created_at: str
 
@@ -90,20 +89,20 @@ class TemplateItem(BaseModel):
     id: str
     name: str
     category: str
-    current_version_id: Optional[str] = None
-    current_version_number: Optional[int] = None
+    current_version_id: str | None = None
+    current_version_number: int | None = None
     created_at: str
     updated_at: str
-    current_version: Optional[TemplateVersion] = None
+    current_version: TemplateVersion | None = None
 
 
 class TemplateDetail(BaseModel):
     template: TemplateItem
-    versions: List[TemplateVersion]
+    versions: list[TemplateVersion]
 
 
 class TemplateList(BaseModel):
-    items: List[TemplateItem]
+    items: list[TemplateItem]
     total: int
 
 
@@ -144,10 +143,7 @@ class DocumentTemplateRepository:
             template_id=row["template_id"],
             version_number=row["version_number"],
             body=row["body"],
-            variables=[
-                TemplateVariable(**item)
-                for item in json.loads(row["variables"] or "[]")
-            ],
+            variables=[TemplateVariable(**item) for item in json.loads(row["variables"] or "[]")],
             applicable_conditions=row["applicable_conditions"],
             maintainer=row["maintainer"],
             reviewed_at=row["reviewed_at"],
@@ -155,7 +151,7 @@ class DocumentTemplateRepository:
             created_at=row["created_at"],
         )
 
-    def _to_item(self, row: sqlite3.Row, version: Optional[TemplateVersion]) -> TemplateItem:
+    def _to_item(self, row: sqlite3.Row, version: TemplateVersion | None) -> TemplateItem:
         return TemplateItem(
             id=row["id"],
             name=row["name"],
@@ -167,7 +163,7 @@ class DocumentTemplateRepository:
             current_version=version,
         )
 
-    def _current_version(self, connection, template_id: str) -> Optional[TemplateVersion]:
+    def _current_version(self, connection, template_id: str) -> TemplateVersion | None:
         row = connection.execute(
             """
             SELECT v.* FROM document_templates t
@@ -199,15 +195,16 @@ class DocumentTemplateRepository:
                 template_id,
                 version_number,
                 payload.body,
-                json.dumps([item.model_dump() for item in payload.variables], ensure_ascii=False),
+                json.dumps(
+                    [item.model_dump() for item in payload.variables],
+                    ensure_ascii=False,
+                ),
                 payload.applicable_conditions,
                 payload.maintainer,
                 now,
             ),
         )
-        row = connection.execute(
-            "SELECT * FROM document_template_versions WHERE id = ?", (version_id,)
-        ).fetchone()
+        row = connection.execute("SELECT * FROM document_template_versions WHERE id = ?", (version_id,)).fetchone()
         return self.to_version(row)
 
     def create(self, payload: TemplateCreate) -> TemplateDetail:
@@ -245,14 +242,12 @@ class DocumentTemplateRepository:
                     "UPDATE document_templates SET current_version_id = ? WHERE id = ?",
                     (version.id, template_id),
                 )
-                row = connection.execute(
-                    "SELECT * FROM document_templates WHERE id = ?", (template_id,)
-                ).fetchone()
+                row = connection.execute("SELECT * FROM document_templates WHERE id = ?", (template_id,)).fetchone()
         except sqlite3.IntegrityError as error:
             raise TemplateConflictError(payload.name) from error
         return TemplateDetail(template=self._to_item(row, version), versions=[version])
 
-    def list(self) -> List[TemplateItem]:
+    def list(self) -> list[TemplateItem]:
         with self.connect() as connection:
             rows = connection.execute(
                 "SELECT * FROM document_templates ORDER BY updated_at DESC, created_at DESC"
@@ -264,9 +259,7 @@ class DocumentTemplateRepository:
 
     def get(self, template_id: str) -> TemplateDetail:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM document_templates WHERE id = ?", (template_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM document_templates WHERE id = ?", (template_id,)).fetchone()
             if row is None:
                 raise TemplateNotFoundError(template_id)
             version_rows = connection.execute(
@@ -275,24 +268,21 @@ class DocumentTemplateRepository:
             ).fetchall()
             versions = [self.to_version(item) for item in version_rows]
             current = next(
-                (item for item in versions if item.id == row["current_version_id"]), None
+                (item for item in versions if item.id == row["current_version_id"]),
+                None,
             )
         return TemplateDetail(template=self._to_item(row, current), versions=versions)
 
     def add_version(self, template_id: str, payload: TemplateVersionCreate) -> TemplateVersion:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM document_templates WHERE id = ?", (template_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM document_templates WHERE id = ?", (template_id,)).fetchone()
             if row is None:
                 raise TemplateNotFoundError(template_id)
             latest = connection.execute(
                 "SELECT COALESCE(MAX(version_number), 0) AS latest FROM document_template_versions WHERE template_id = ?",
                 (template_id,),
             ).fetchone()
-            version = self._insert_version(
-                connection, template_id, payload, int(latest["latest"]) + 1
-            )
+            version = self._insert_version(connection, template_id, payload, int(latest["latest"]) + 1)
             connection.execute(
                 "UPDATE document_templates SET current_version_id = ?, updated_at = ? WHERE id = ?",
                 (version.id, utc_now(), template_id),
@@ -301,9 +291,7 @@ class DocumentTemplateRepository:
 
     def approve(self, template_id: str) -> TemplateVersion:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM document_templates WHERE id = ?", (template_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM document_templates WHERE id = ?", (template_id,)).fetchone()
             if row is None:
                 raise TemplateNotFoundError(template_id)
             version = self._current_version(connection, template_id)

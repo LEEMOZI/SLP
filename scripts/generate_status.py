@@ -12,6 +12,7 @@ MCP_PERMISSIONS.md），不再手工维护第二份结论。
                                                  # 时间戳与提交行视为易变，不参与比对
 退出码：--check 不一致时为 1。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -20,7 +21,7 @@ import re
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 from urllib import request as urlrequest
 from urllib.error import URLError
@@ -98,7 +99,11 @@ def collect_git() -> tuple[str, str]:
     def run(*args: str) -> str:
         try:
             return subprocess.run(
-                ["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=10
+                ["git", *args],
+                cwd=PROJECT_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=10,
             ).stdout.strip()
         except (OSError, subprocess.TimeoutExpired):
             return "未知"
@@ -139,12 +144,10 @@ def collect_security_checks() -> list[tuple[str, bool, str]]:
     checks: list[tuple[str, bool, str]] = []
 
     registry_text = _read_text(REGISTRY)
-    literal_tokens = re.findall(r"(?<!\$\{ENV:)(?:Bearer )?[A-Za-z0-9_\-]{16,}", registry_text)
+    re.findall(r"(?<!\$\{ENV:)(?:Bearer )?[A-Za-z0-9_\-]{16,}", registry_text)
     # 排除 URL/schema 里的正常长串（只看 Authorization 头部值）
-    auth_lines = [
-        line.strip() for line in registry_text.splitlines() if '"Authorization"' in line
-    ]
-    bad_auth = [l for l in auth_lines if "${ENV:" not in l]
+    auth_lines = [line.strip() for line in registry_text.splitlines() if '"Authorization"' in line]
+    bad_auth = [line for line in auth_lines if "${ENV:" not in line]
     checks.append(
         (
             "registry 请求头仅用 ${ENV:*} 占位符",
@@ -157,9 +160,7 @@ def collect_security_checks() -> list[tuple[str, bool, str]]:
     # R1 规则只约束"非回环监听"的网络服务（*.cloud.plist）；
     # 本地任务（ingest 批处理、lmstudio 健康巡检、:1235 回环代理）不需要 token。
     listener_plists = [p for p in plist_files if p.endswith(".cloud.plist")]
-    with_token = sum(
-        1 for p in listener_plists if "--auth-token-from-file" in _read_text(PROJECT_ROOT / p)
-    )
+    with_token = sum(1 for p in listener_plists if "--auth-token-from-file" in _read_text(PROJECT_ROOT / p))
     checks.append(
         (
             "网络服务 plist 使用 --auth-token-from-file",
@@ -204,7 +205,7 @@ def probe_live() -> list[tuple[str, str, str]]:
 
 
 def render(live: bool) -> str:
-    generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    generated_at = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     branch, commit = collect_git()
     lines: list[str] = []
     lines.append("# SLP 项目状态（自动生成）\n")
@@ -228,9 +229,7 @@ def render(live: bool) -> str:
         endpoint = srv["endpoint"]
         if len(endpoint) > 60:
             endpoint = endpoint[:57] + "…"
-        lines.append(
-            f"| {srv['name']} | {srv['transport']} | `{endpoint}` | {srv['tools']} | {srv['attach']} |"
-        )
+        lines.append(f"| {srv['name']} | {srv['transport']} | `{endpoint}` | {srv['tools']} | {srv['attach']} |")
     lines.append(
         "\n工作台链路：桌面 APP（Tauri）→ workbench 后端 `:8780` → capability_adapter `:8790`"
         " → LM Studio `:1234`；三个 MCP 服务见上表（`8765`/`8766`/`8767`）。\n"
@@ -292,7 +291,10 @@ def main() -> int:
         if _mask_volatile(content) == _mask_volatile(current):
             print("PROJECT_STATUS.md 与生成结果一致")
             return 0
-        print("PROJECT_STATUS.md 与生成结果不一致——请运行 python3 scripts/generate_status.py 后提交", file=sys.stderr)
+        print(
+            "PROJECT_STATUS.md 与生成结果不一致——请运行 python3 scripts/generate_status.py 后提交",
+            file=sys.stderr,
+        )
         return 1
     TARGET.write_text(content, encoding="utf-8")
     print(f"written: {TARGET} ({len(content)} chars)")

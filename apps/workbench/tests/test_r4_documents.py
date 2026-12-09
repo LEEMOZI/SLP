@@ -32,25 +32,29 @@ def test_fact_sheet_incomplete_is_rejected_until_filled(client):
     assert incomplete.status_code == 201
     sheet = incomplete.json()
     assert sheet["status"] == "draft"
-    assert set(sheet["missing_fields"]) == {"当事人", "诉讼/仲裁请求", "管辖", "争议焦点"}
+    assert set(sheet["missing_fields"]) == {
+        "当事人",
+        "诉讼/仲裁请求",
+        "管辖",
+        "争议焦点",
+    }
 
-    confirm = client.post(
-        f"/api/cases/{case['id']}/fact-sheets/{sheet['id']}/confirm"
-    )
+    confirm = client.post(f"/api/cases/{case['id']}/fact-sheets/{sheet['id']}/confirm")
     assert confirm.status_code == 422
     detail = confirm.json()["detail"]
     assert detail["code"] == "fact_sheet_incomplete"
-    assert set(detail["missing_fields"]) == {"当事人", "诉讼/仲裁请求", "管辖", "争议焦点"}
+    assert set(detail["missing_fields"]) == {
+        "当事人",
+        "诉讼/仲裁请求",
+        "管辖",
+        "争议焦点",
+    }
 
-    complete = client.post(
-        f"/api/cases/{case['id']}/fact-sheets", json=_complete_facts()
-    )
+    complete = client.post(f"/api/cases/{case['id']}/fact-sheets", json=_complete_facts())
     assert complete.status_code == 201
     filled = complete.json()
     assert filled["missing_fields"] == []
-    confirmed = client.post(
-        f"/api/cases/{case['id']}/fact-sheets/{filled['id']}/confirm"
-    )
+    confirmed = client.post(f"/api/cases/{case['id']}/fact-sheets/{filled['id']}/confirm")
     assert confirmed.status_code == 200
     assert confirmed.json()["status"] == "confirmed"
     assert confirmed.json()["confirmed_at"]
@@ -81,12 +85,8 @@ def test_fact_sheet_normalizes_and_archived_readonly(client):
 
 
 def test_fact_sheet_missing_case_404(client):
-    assert client.get(
-        "/api/cases/00000000-0000-0000-0000-000000000000/fact-sheets"
-    ).status_code == 404
-    assert client.post(
-        "/api/cases/00000000-0000-0000-0000-000000000000/fact-sheets", json={}
-    ).status_code == 404
+    assert client.get("/api/cases/00000000-0000-0000-0000-000000000000/fact-sheets").status_code == 404
+    assert client.post("/api/cases/00000000-0000-0000-0000-000000000000/fact-sheets", json={}).status_code == 404
 
 
 # ---------------------------------------------------------------------------
@@ -169,10 +169,11 @@ def test_template_approve_and_validation(client):
     )
     assert duplicate_variable.status_code == 422
 
-    assert client.get(
-        "/api/templates/00000000-0000-0000-0000-000000000000"
-    ).status_code == 404
-    assert client.post(
-        "/api/templates/00000000-0000-0000-0000-000000000000/versions",
-        json={"body": "x"},
-    ).status_code == 404
+    assert client.get("/api/templates/00000000-0000-0000-0000-000000000000").status_code == 404
+    assert (
+        client.post(
+            "/api/templates/00000000-0000-0000-0000-000000000000/versions",
+            json={"body": "x"},
+        ).status_code
+        == 404
+    )

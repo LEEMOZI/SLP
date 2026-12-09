@@ -9,17 +9,16 @@ import asyncio
 import sqlite3
 
 import pytest
+from conftest import StubHealthChecker
 from fastapi.testclient import TestClient
+from test_materials import create_case, upload, wait_for_task
 
 from apps.workbench.backend.app import create_app
-from apps.workbench.backend.integrations import CapabilityError
 from apps.workbench.backend.contract_reviews import (
     check_citations,
     parse_risks_from_body,
 )
-from conftest import StubHealthChecker
-from test_materials import create_case, upload, wait_for_task
-
+from apps.workbench.backend.integrations import CapabilityError
 
 # ---- Stub sidecar gateway ------------------------------------------------
 
@@ -50,7 +49,12 @@ class ReviewGateway:
             "material_id": payload["material_id"],
             "parse_version_id": payload["parse_version_id"],
         }
-        yield {**ids, "type": "meta", "parser_version": "test-parser", "locator_type": "text_line"}
+        yield {
+            **ids,
+            "type": "meta",
+            "parser_version": "test-parser",
+            "locator_type": "text_line",
+        }
         yield {
             **ids,
             "type": "segment",
@@ -81,11 +85,7 @@ class ReviewGateway:
 
     async def generate_review(self, payload):
         self.review_calls.append(payload)
-        outcome = (
-            self.review_outcomes.pop(0)
-            if len(self.review_outcomes) > 1
-            else self.review_outcomes[0]
-        )
+        outcome = self.review_outcomes.pop(0) if len(self.review_outcomes) > 1 else self.review_outcomes[0]
         if outcome == "failed":
             raise CapabilityError("真实模型暂不可用")
         if outcome == "slow":
@@ -247,21 +247,11 @@ def test_v6_schema_is_upgraded_with_contract_review_tables(repository):
             "VALUES ('existing-case', '既有案件', '既有案件', '2026-01-01', '2026-01-01')"
         )
         run_migrations(connection)
-        review_cols = {
-            row[1]
-            for row in connection.execute("PRAGMA table_info(contract_reviews)")
-        }
-        version_cols = {
-            row[1]
-            for row in connection.execute("PRAGMA table_info(contract_review_versions)")
-        }
-        migration = connection.execute(
-            "SELECT name FROM schema_migrations WHERE version = 6"
-        ).fetchone()
+        review_cols = {row[1] for row in connection.execute("PRAGMA table_info(contract_reviews)")}
+        version_cols = {row[1] for row in connection.execute("PRAGMA table_info(contract_review_versions)")}
+        migration = connection.execute("SELECT name FROM schema_migrations WHERE version = 6").fetchone()
         run_migrations(connection)
-        migration_count = connection.execute(
-            "SELECT COUNT(*) FROM schema_migrations WHERE version = 6"
-        ).fetchone()[0]
+        migration_count = connection.execute("SELECT COUNT(*) FROM schema_migrations WHERE version = 6").fetchone()[0]
 
     assert migration[0] == "contract_reviews"
     assert migration_count == 1
@@ -410,9 +400,7 @@ def test_save_manual_version_and_validate_version_issues(review_client):
     assert [i["code"] for i in no_cite.json()["issues"]] == ["no_citation"]
 
     # 伪造引用 → unknown_citation
-    fake = save_version(
-        client, review_id, "本合同依据 [[L999]] 有效，违约金条款 [[L888]]"
-    )
+    fake = save_version(client, review_id, "本合同依据 [[L999]] 有效，违约金条款 [[L888]]")
     assert fake.status_code == 201
     fake_issues = fake.json()["issues"]
     assert len(fake_issues) == 2
@@ -422,10 +410,7 @@ def test_save_manual_version_and_validate_version_issues(review_client):
     # 版本号递增
     assert fake.json()["current_version"]["version_number"] == 3
     # 历史版本不可变
-    first_version = next(
-        v for v in fake.json()["versions"]
-        if v["version_number"] == 1
-    )
+    first_version = next(v for v in fake.json()["versions"] if v["version_number"] == 1)
     assert first_version["body"] == ""
     assert first_version["status"] == "edited"  # 手动保存固定 edited
 
@@ -442,9 +427,7 @@ def test_confirm_rejects_on_unknown_citation_and_accepts_valid(review_client):
     wait_for_task(client, gen_task_id, {"completed"})
 
     # 伪造引用 → confirm 被拒绝
-    save_version(
-        client, review_id, "依据 [[L99]] 本合同有效；[[L1]] 违约金"
-    )
+    save_version(client, review_id, "依据 [[L99]] 本合同有效；[[L1]] 违约金")
     rejected = client.post(f"/api/reviews/{review_id}/confirm")
     assert rejected.status_code == 422
     assert rejected.json()["detail"]["code"] == "contract_review_validation_failed"
@@ -452,9 +435,7 @@ def test_confirm_rejects_on_unknown_citation_and_accepts_valid(review_client):
     assert rejected.json()["detail"]["issues"][0]["handle"] == "L99"
 
     # 修正为有效引用 → confirm 成功
-    corrected = save_version(
-        client, review_id, "依据 [[L1]] 本合同违约金条款有效；[[L2]] 争议解决"
-    ).json()
+    corrected = save_version(client, review_id, "依据 [[L1]] 本合同违约金条款有效；[[L2]] 争议解决").json()
     corrected_id = corrected["current_version"]["id"]
     assert corrected["issues"] == []
     confirmed = client.post(f"/api/reviews/{review_id}/confirm")
@@ -464,7 +445,9 @@ def test_confirm_rejects_on_unknown_citation_and_accepts_valid(review_client):
 
     # 确认后的新版本 base 指向 confirmed
     edited = save_version(
-        client, review_id, "确认后的补充说明 [[L1]]",
+        client,
+        review_id,
+        "确认后的补充说明 [[L1]]",
         base_version_id=corrected_id,
     ).json()
     assert edited["current_version"]["status"] == "edited"
@@ -519,9 +502,7 @@ def test_generate_creates_task_and_saved_version(review_client):
     assert len(final["versions"]) == 2
     assert final["current_version"]["version_number"] == 2
     # 历史 confirmed 版本不可变
-    first_confirmed = next(
-        v for v in final["versions"] if v["version_number"] == 1
-    )
+    first_confirmed = next(v for v in final["versions"] if v["version_number"] == 1)
     assert first_confirmed["status"] == "confirmed"
 
     # gateway 被调用两次
@@ -574,9 +555,13 @@ def test_archive_case_makes_reviews_readonly(review_client):
     assert save_version(client, review_id, "只读修改").status_code == 409
     assert client.post(f"/api/reviews/{review_id}/confirm").status_code == 409
     assert client.post(f"/api/reviews/{review_id}/generate").status_code == 409
-    assert client.post(
-        f"/api/cases/{case['id']}/reviews", json={"material_id": material_id, "title": "新审查"}
-    ).status_code == 409
+    assert (
+        client.post(
+            f"/api/cases/{case['id']}/reviews",
+            json={"material_id": material_id, "title": "新审查"},
+        ).status_code
+        == 409
+    )
 
 
 def test_retry_generation_succeeds_after_failure(review_client):

@@ -1,0 +1,33 @@
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "SIM", "BLE", "TRY", "B0"]
+ignore = [
+    "E501",   # Line too long - 项目代码风格允许较长行
+    "SIM102", # Nested if statements - 允许嵌套 if
+    "BLE001", # Blind exception catching - 项目需要捕获 Exception
+    "TRY003", # Long messages outside exception - 项目使用详细错误信息
+    "TRY004", # Prefer TypeError for invalid type - ValueError 也可以
+    "TRY300", # Move return to else block - 项目风格允许 try 块内 return
+    "TRY301", # Abstract raise to inner function - 项目不需要过度抽象
+    "F821",   # Undefined name - 允许前向引用
+    "B008",   # Function call in argument defaults - FastAPI 的 File/Form 默认值
+    "B018",   # Useless attribute access - 测试中有意触发副作用
+]
+
+[tool.ruff.lint.isort]
+order-by-type = false
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.coverage.run]
+source = ["apps/workbench/backend"]
+omit = ["*/tests/*", "*/__pycache__/*"]
+
+[tool.coverage.report]
+fail_under = 30
+show_missing = true

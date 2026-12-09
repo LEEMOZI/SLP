@@ -8,13 +8,12 @@ import asyncio
 import sqlite3
 
 import pytest
+from conftest import StubHealthChecker
 from fastapi.testclient import TestClient
+from test_materials import create_case, wait_for_task
 
 from apps.workbench.backend.app import create_app
 from apps.workbench.backend.integrations import CapabilityError
-from conftest import StubHealthChecker
-from test_materials import create_case, wait_for_task
-
 
 # ---- Stub sidecar gateway ------------------------------------------------
 
@@ -45,7 +44,12 @@ class LitigationGateway:
             "material_id": payload["material_id"],
             "parse_version_id": payload["parse_version_id"],
         }
-        yield {**ids, "type": "meta", "parser_version": "test-parser", "locator_type": "text_line"}
+        yield {
+            **ids,
+            "type": "meta",
+            "parser_version": "test-parser",
+            "locator_type": "text_line",
+        }
         yield {
             **ids,
             "type": "segment",
@@ -79,11 +83,7 @@ class LitigationGateway:
 
     async def generate_litigation(self, payload):
         self.litigation_calls.append(payload)
-        outcome = (
-            self.litigation_outcomes.pop(0)
-            if len(self.litigation_outcomes) > 1
-            else self.litigation_outcomes[0]
-        )
+        outcome = self.litigation_outcomes.pop(0) if len(self.litigation_outcomes) > 1 else self.litigation_outcomes[0]
         if outcome == "failed":
             raise CapabilityError("真实模型暂不可用")
         if outcome == "slow":
@@ -197,21 +197,11 @@ def test_v8_schema_is_upgraded_with_litigation_tables(repository):
             "VALUES ('existing-case', '既有案件', '既有案件', '2026-01-01', '2026-01-01')"
         )
         run_migrations(connection)
-        doc_cols = {
-            row[1]
-            for row in connection.execute("PRAGMA table_info(litigation_documents)")
-        }
-        version_cols = {
-            row[1]
-            for row in connection.execute("PRAGMA table_info(litigation_document_versions)")
-        }
-        migration = connection.execute(
-            "SELECT name FROM schema_migrations WHERE version = 8"
-        ).fetchone()
+        doc_cols = {row[1] for row in connection.execute("PRAGMA table_info(litigation_documents)")}
+        version_cols = {row[1] for row in connection.execute("PRAGMA table_info(litigation_document_versions)")}
+        migration = connection.execute("SELECT name FROM schema_migrations WHERE version = 8").fetchone()
         run_migrations(connection)
-        migration_count = connection.execute(
-            "SELECT COUNT(*) FROM schema_migrations WHERE version = 8"
-        ).fetchone()[0]
+        migration_count = connection.execute("SELECT COUNT(*) FROM schema_migrations WHERE version = 8").fetchone()[0]
 
     assert migration[0] == "litigation_documents"
     assert migration_count == 1
@@ -302,9 +292,7 @@ def test_save_manual_version_and_validate_version_issues(litigation_client):
     assert [i["code"] for i in no_cite.json()["issues"]] == ["no_citation"]
 
     # 伪造引用 → unknown_citation
-    fake = save_version(
-        client, doc_id, "依据 [[L999]] 原告主张；[[L888]] 被告抗辩"
-    )
+    fake = save_version(client, doc_id, "依据 [[L999]] 原告主张；[[L888]] 被告抗辩")
     assert fake.status_code == 201
     fake_issues = fake.json()["issues"]
     assert len(fake_issues) == 2
@@ -314,10 +302,7 @@ def test_save_manual_version_and_validate_version_issues(litigation_client):
     # 版本号递增
     assert fake.json()["current_version"]["version_number"] == 3
     # 历史版本不可变
-    first_version = next(
-        v for v in fake.json()["versions"]
-        if v["version_number"] == 1
-    )
+    first_version = next(v for v in fake.json()["versions"] if v["version_number"] == 1)
     assert first_version["body"] == ""
     assert first_version["status"] == "edited"  # 手动保存固定 edited
 
@@ -333,9 +318,7 @@ def test_confirm_rejects_on_unknown_citation_and_accepts_valid(litigation_client
     wait_for_task(client, gen_task_id, {"completed"})
 
     # 伪造引用 → confirm 被拒绝
-    save_version(
-        client, doc_id, "依据 [[L99]] 原告主张；[[L1]] 被告抗辩"
-    )
+    save_version(client, doc_id, "依据 [[L99]] 原告主张；[[L1]] 被告抗辩")
     rejected = client.post(f"/api/litigation-docs/{doc_id}/confirm")
     assert rejected.status_code == 422
     assert rejected.json()["detail"]["code"] == "litigation_validation_failed"
@@ -343,9 +326,7 @@ def test_confirm_rejects_on_unknown_citation_and_accepts_valid(litigation_client
     assert rejected.json()["detail"]["issues"][0]["handle"] == "L99"
 
     # 修正为有效引用 → confirm 成功
-    corrected = save_version(
-        client, doc_id, "依据 [[L1]] 原告主张；[[L2]] 被告抗辩"
-    ).json()
+    corrected = save_version(client, doc_id, "依据 [[L1]] 原告主张；[[L2]] 被告抗辩").json()
     corrected_id = corrected["current_version"]["id"]
     assert corrected["issues"] == []
     confirmed = client.post(f"/api/litigation-docs/{doc_id}/confirm")
@@ -355,7 +336,9 @@ def test_confirm_rejects_on_unknown_citation_and_accepts_valid(litigation_client
 
     # 确认后的新版本 base 指向 confirmed
     edited = save_version(
-        client, doc_id, "确认后的补充说明 [[L1]]",
+        client,
+        doc_id,
+        "确认后的补充说明 [[L1]]",
         base_version_id=corrected_id,
     ).json()
     assert edited["current_version"]["status"] == "edited"
@@ -404,9 +387,7 @@ def test_generate_creates_task_and_saved_version(litigation_client):
     assert len(final["versions"]) == 2
     assert final["current_version"]["version_number"] == 2
     # 历史 confirmed 版本不可变
-    first_confirmed = next(
-        v for v in final["versions"] if v["version_number"] == 1
-    )
+    first_confirmed = next(v for v in final["versions"] if v["version_number"] == 1)
     assert first_confirmed["status"] == "confirmed"
 
     # gateway 被调用两次
@@ -457,10 +438,13 @@ def test_archive_case_makes_litigation_docs_readonly(litigation_client):
     assert save_version(client, doc_id, "只读修改").status_code == 409
     assert client.post(f"/api/litigation-docs/{doc_id}/confirm").status_code == 409
     assert client.post(f"/api/litigation-docs/{doc_id}/generate").status_code == 409
-    assert client.post(
-        f"/api/cases/{case['id']}/litigation-docs",
-        json={"doc_type": "defense", "title": "新文书"},
-    ).status_code == 409
+    assert (
+        client.post(
+            f"/api/cases/{case['id']}/litigation-docs",
+            json={"doc_type": "defense", "title": "新文书"},
+        ).status_code
+        == 409
+    )
 
 
 def test_retry_generation_succeeds_after_failure(litigation_client):

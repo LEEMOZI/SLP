@@ -1,5 +1,3 @@
-from typing import Dict, Iterable, List, Optional, Set
-
 from pydantic import BaseModel
 
 
@@ -8,28 +6,26 @@ class TimelineEvent(BaseModel):
     type: str
     title: str
     at: str
-    detail: Dict = {}
+    detail: dict = {}
 
 
 class TimelinePage(BaseModel):
-    items: List[TimelineEvent]
+    items: list[TimelineEvent]
     total: int
-    next_cursor: Optional[int] = None
+    next_cursor: int | None = None
 
 
 def _parse_finished_status(status: str) -> str:
     return "success" if status == "success" else "partial" if status == "partial" else "failed"
 
 
-def collect_events(connection, case_id: str) -> Optional[List[TimelineEvent]]:
+def collect_events(connection, case_id: str) -> list[TimelineEvent] | None:
     """聚合单个案件的生命周期事件；案件不存在返回 None。"""
-    case = connection.execute(
-        "SELECT id, name, created_at, archived_at FROM cases WHERE id = ?", (case_id,)
-    ).fetchone()
+    case = connection.execute("SELECT id, name, created_at, archived_at FROM cases WHERE id = ?", (case_id,)).fetchone()
     if case is None:
         return None
 
-    events: List[TimelineEvent] = [
+    events: list[TimelineEvent] = [
         TimelineEvent(
             id=f"case.created:{case['id']}",
             type="case.created",
@@ -74,7 +70,9 @@ def collect_events(connection, case_id: str) -> Optional[List[TimelineEvent]]:
         (case_id,),
     ).fetchall():
         outcome = _parse_finished_status(row["status"])
-        label = "材料解析完成" if outcome == "success" else "材料解析部分完成" if outcome == "partial" else "材料解析失败"
+        label = (
+            "材料解析完成" if outcome == "success" else "材料解析部分完成" if outcome == "partial" else "材料解析失败"
+        )
         events.append(
             TimelineEvent(
                 id=f"material.parsed:{row['id']}",
@@ -106,7 +104,12 @@ def collect_events(connection, case_id: str) -> Optional[List[TimelineEvent]]:
     for parent, versions, event_type, title_prefix in (
         ("research_summaries", "research_summary_versions", "summary", "研究摘要"),
         ("contract_reviews", "contract_review_versions", "review", "合同审查"),
-        ("litigation_documents", "litigation_document_versions", "litigation", "诉讼文书"),
+        (
+            "litigation_documents",
+            "litigation_document_versions",
+            "litigation",
+            "诉讼文书",
+        ),
     ):
         for row in connection.execute(
             f"SELECT id, title, created_at FROM {parent} WHERE case_id = ?",
@@ -125,7 +128,7 @@ def collect_events(connection, case_id: str) -> Optional[List[TimelineEvent]]:
             f"""
             SELECT v.id, v.confirmed_at, p.title
             FROM {versions} v
-            JOIN {parent} p ON p.id = v.{'summary_id' if parent == 'research_summaries' else 'review_id' if parent == 'contract_reviews' else 'document_id'}
+            JOIN {parent} p ON p.id = v.{"summary_id" if parent == "research_summaries" else "review_id" if parent == "contract_reviews" else "document_id"}
             WHERE p.case_id = ? AND v.confirmed_at IS NOT NULL
             """,
             (case_id,),
@@ -153,7 +156,11 @@ def collect_events(connection, case_id: str) -> Optional[List[TimelineEvent]]:
                 type="delivery.exported",
                 title=f"导出交付：{row['summary_title']}（{str(row['format']).upper()}）",
                 at=row["exported_at"],
-                detail={"delivery_id": row["id"], "kind": row["kind"], "format": row["format"]},
+                detail={
+                    "delivery_id": row["id"],
+                    "kind": row["kind"],
+                    "format": row["format"],
+                },
             )
         )
 
@@ -161,8 +168,8 @@ def collect_events(connection, case_id: str) -> Optional[List[TimelineEvent]]:
 
 
 def build_page(
-    events: List[TimelineEvent],
-    types: Optional[Set[str]] = None,
+    events: list[TimelineEvent],
+    types: set[str] | None = None,
     cursor: int = 0,
     limit: int = 50,
 ) -> TimelinePage:

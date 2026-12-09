@@ -3,10 +3,10 @@ import sqlite3
 import time
 
 import pytest
+from conftest import StubHealthChecker
 from fastapi.testclient import TestClient
 
 from apps.workbench.backend.app import create_app
-from conftest import StubHealthChecker
 
 
 def wait_for_status(client, task_id, expected, timeout=4):
@@ -113,7 +113,10 @@ def test_cancel_is_cooperative_and_retry_preserves_history(demo_client):
     assert completed["error"] is None
 
     detail = demo_client.get(f"/api/tasks/{task_id}").json()
-    assert [attempt["status"] for attempt in detail["attempts"]] == ["cancelled", "completed"]
+    assert [attempt["status"] for attempt in detail["attempts"]] == [
+        "cancelled",
+        "completed",
+    ]
     assert detail["attempts"][0]["input_snapshot"]["outcome"] == "cancellable"
     assert detail["attempts"][1]["input_snapshot"]["scope"] == {
         "outcome": "completed",
@@ -136,7 +139,9 @@ def test_retry_defaults_to_original_input_snapshot(demo_client):
     assert detail["attempts"][1]["error"] == original_error
 
 
-def test_archived_case_cannot_create_or_retry_and_invalid_actions_return_409(demo_client):
+def test_archived_case_cannot_create_or_retry_and_invalid_actions_return_409(
+    demo_client,
+):
     case = create_case(demo_client)
     task_id = create_demo_task(demo_client, case["id"], outcome="failed").json()["id"]
     wait_for_status(demo_client, task_id, {"failed"})
@@ -160,9 +165,7 @@ def test_restart_marks_unknown_work_recovery_pending_and_allows_new_attempt(repo
         )
     ) as first_client:
         case = create_case(first_client)
-        task_id = create_demo_task(
-            first_client, case["id"], outcome="cancellable", delay_ms=100
-        ).json()["id"]
+        task_id = create_demo_task(first_client, case["id"], outcome="cancellable", delay_ms=100).json()["id"]
         wait_for_status(first_client, task_id, {"running"})
 
     with TestClient(
@@ -222,9 +225,11 @@ def test_fr05_schema_is_upgraded_with_idempotency_columns(repository):
     assert TaskRepository(repository).db_path == repository.db_path
 
 
-def test_task_creation_idempotency_returns_existing_and_rejects_changed_request(repository):
-    from apps.workbench.backend.task_service import TaskService
+def test_task_creation_idempotency_returns_existing_and_rejects_changed_request(
+    repository,
+):
     from apps.workbench.backend.cases import CaseCreate
+    from apps.workbench.backend.task_service import TaskService
     from apps.workbench.backend.tasks import (
         TaskIdempotencyConflictError,
         TaskOutcome,
@@ -288,9 +293,11 @@ def test_report_partial_persists_before_cancellation_checkpoint(repository):
     fake = FakeRepository()
     context = TaskExecutionContext(fake, "task-1", "attempt-1")
     with pytest.raises(TaskCancelled):
-        asyncio.run(context.report_partial(
-            current_stage="已保存部分结果",
-            progress_detail="一段已保存",
-            result={"segments": 1},
-        ))
+        asyncio.run(
+            context.report_partial(
+                current_stage="已保存部分结果",
+                progress_detail="一段已保存",
+                result={"segments": 1},
+            )
+        )
     assert fake.saved[2]["result"] == {"segments": 1}

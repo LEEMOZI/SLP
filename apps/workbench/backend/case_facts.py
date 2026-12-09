@@ -4,8 +4,6 @@ import json
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from pathlib import Path
-from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -51,13 +49,13 @@ class FactEvent(BaseModel):
 
 
 class CaseFacts(BaseModel):
-    parties: List[FactParty] = Field(default_factory=list)
-    claims: List[str] = Field(default_factory=list)
-    amounts: List[FactAmount] = Field(default_factory=list)
-    timeline: List[FactEvent] = Field(default_factory=list)
-    evidence: List[str] = Field(default_factory=list)
+    parties: list[FactParty] = Field(default_factory=list)
+    claims: list[str] = Field(default_factory=list)
+    amounts: list[FactAmount] = Field(default_factory=list)
+    timeline: list[FactEvent] = Field(default_factory=list)
+    evidence: list[str] = Field(default_factory=list)
     jurisdiction: str = Field(default="", max_length=200)
-    issues: List[str] = Field(default_factory=list)
+    issues: list[str] = Field(default_factory=list)
     notes: str = Field(default="", max_length=2000)
 
     @field_validator("claims", "evidence", "issues", mode="before")
@@ -86,8 +84,8 @@ REQUIRED_FIELDS = {
 }
 
 
-def missing_required_fields(facts: CaseFacts) -> List[str]:
-    missing: List[str] = []
+def missing_required_fields(facts: CaseFacts) -> list[str]:
+    missing: list[str] = []
     if not any(party.name.strip() for party in facts.parties):
         missing.append(REQUIRED_FIELDS["parties"])
     if not any(claim.strip() for claim in facts.claims):
@@ -105,18 +103,18 @@ class FactSheet(BaseModel):
     version_number: int
     status: str
     facts: CaseFacts
-    missing_fields: List[str]
+    missing_fields: list[str]
     created_at: str
-    confirmed_at: Optional[str] = None
+    confirmed_at: str | None = None
 
 
 class FactSheetList(BaseModel):
-    items: List[FactSheet]
+    items: list[FactSheet]
     total: int
 
 
 class FactSheetIncompleteError(Exception):
-    def __init__(self, missing_fields: List[str]) -> None:
+    def __init__(self, missing_fields: list[str]) -> None:
         super().__init__("事实表缺少关键项：" + "、".join(missing_fields))
         self.missing_fields = missing_fields
 
@@ -189,12 +187,10 @@ class FactSheetRepository:
                     now,
                 ),
             )
-            row = connection.execute(
-                "SELECT * FROM case_fact_sheets WHERE id = ?", (sheet_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM case_fact_sheets WHERE id = ?", (sheet_id,)).fetchone()
         return self.to_sheet(row)
 
-    def confirm(self, case_id: str, sheet_id: str) -> Optional[FactSheet]:
+    def confirm(self, case_id: str, sheet_id: str) -> FactSheet | None:
         self.require_case(case_id, writable=True)
         with self.connect() as connection:
             row = connection.execute(
@@ -211,12 +207,10 @@ class FactSheetRepository:
                 "UPDATE case_fact_sheets SET status = 'confirmed', confirmed_at = ? WHERE id = ?",
                 (now, sheet_id),
             )
-            row = connection.execute(
-                "SELECT * FROM case_fact_sheets WHERE id = ?", (sheet_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM case_fact_sheets WHERE id = ?", (sheet_id,)).fetchone()
         return self.to_sheet(row)
 
-    def latest(self, case_id: str) -> Optional[FactSheet]:
+    def latest(self, case_id: str) -> FactSheet | None:
         self.require_case(case_id)
         with self.connect() as connection:
             row = connection.execute(
@@ -228,7 +222,7 @@ class FactSheetRepository:
             ).fetchone()
         return self.to_sheet(row) if row else None
 
-    def list(self, case_id: str) -> List[FactSheet]:
+    def list(self, case_id: str) -> list[FactSheet]:
         self.require_case(case_id)
         with self.connect() as connection:
             rows = connection.execute(

@@ -1,11 +1,11 @@
 import asyncio
 
 import httpx
+from conftest import StubHealthChecker
 from fastapi.testclient import TestClient
 
 from apps.workbench.backend.app import create_app
 from apps.workbench.backend.health import HealthChecker, ServiceTarget
-from conftest import StubHealthChecker
 
 
 def test_readiness_degradation_does_not_block_case_management(client, repository):
@@ -43,7 +43,14 @@ def test_health_checker_reports_loaded_model():
     def handler(_):
         return httpx.Response(
             200,
-            json={"data": [{"id": "qwen/qwen3.6-35b-a3b", "loaded_instances": [{"id": "loaded"}]}]},
+            json={
+                "data": [
+                    {
+                        "id": "qwen/qwen3.6-35b-a3b",
+                        "loaded_instances": [{"id": "loaded"}],
+                    }
+                ]
+            },
         )
 
     checker = HealthChecker(
@@ -60,17 +67,16 @@ def test_health_checker_reports_loaded_model():
 # ---------------------------------------------------------------------------
 
 import sqlite3  # noqa: E402
-from datetime import datetime, timedelta, timezone  # noqa: E402
+from datetime import datetime, timedelta, UTC  # noqa: E402
 
 from apps.workbench.backend.app import (  # noqa: E402
-    StartupCheckError,
-    sanitize_capabilities,
     startup_selfcheck,
+    StartupCheckError,
 )
 
 
 def _freshness_iso(days_ago: int) -> str:
-    stamp = datetime.now(timezone.utc) - timedelta(days=days_ago)
+    stamp = datetime.now(UTC) - timedelta(days=days_ago)
     return stamp.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 

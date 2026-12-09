@@ -1,6 +1,7 @@
 import json
 import os
-from typing import Any, AsyncGenerator, Dict, Optional
+from collections.abc import AsyncGenerator
+from typing import Any
 
 import httpx
 
@@ -10,17 +11,13 @@ _CAPABILITY_TOP_KEYS = {"version", "parser", "sources", "summary", "review"}
 _CAPABILITY_PARSER_KEYS = {"formats", "version", "ocr_available", "limits"}
 
 
-def sanitize_capabilities(payload: Any) -> Dict[str, Any]:
+def sanitize_capabilities(payload: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         return {}
-    clean: Dict[str, Any] = {
-        key: value for key, value in payload.items() if key in _CAPABILITY_TOP_KEYS
-    }
+    clean: dict[str, Any] = {key: value for key, value in payload.items() if key in _CAPABILITY_TOP_KEYS}
     parser = clean.get("parser")
     if isinstance(parser, dict):
-        clean["parser"] = {
-            key: value for key, value in parser.items() if key in _CAPABILITY_PARSER_KEYS
-        }
+        clean["parser"] = {key: value for key, value in parser.items() if key in _CAPABILITY_PARSER_KEYS}
     return clean
 
 
@@ -31,14 +28,11 @@ class CapabilityError(Exception):
 class CapabilityGateway:
     def __init__(
         self,
-        base_url: Optional[str] = None,
-        token: Optional[str] = None,
-        transport: Optional[httpx.AsyncBaseTransport] = None,
+        base_url: str | None = None,
+        token: str | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self.base_url = (
-            base_url
-            or os.getenv("SLP_CAPABILITY_ADAPTER_URL", "http://127.0.0.1:8790")
-        ).rstrip("/")
+        self.base_url = (base_url or os.getenv("SLP_CAPABILITY_ADAPTER_URL", "http://127.0.0.1:8790")).rstrip("/")
         resolved_token = os.getenv("SLP_CAPABILITY_ADAPTER_TOKEN", "") if token is None else token
         self.client = httpx.AsyncClient(
             base_url=self.base_url,
@@ -47,7 +41,7 @@ class CapabilityGateway:
             transport=transport,
         )
 
-    async def capabilities(self) -> Dict[str, Any]:
+    async def capabilities(self) -> dict[str, Any]:
         try:
             response = await self.client.get("/v1/capabilities")
             response.raise_for_status()
@@ -55,7 +49,7 @@ class CapabilityGateway:
         except (httpx.HTTPError, ValueError) as error:
             raise CapabilityError("能力适配服务暂不可用") from error
 
-    async def parse_events(self, payload: Dict[str, Any]) -> AsyncGenerator[Dict[str, Any], None]:
+    async def parse_events(self, payload: dict[str, Any]) -> AsyncGenerator[dict[str, Any], None]:
         try:
             async with self.client.stream("POST", "/v1/parse", json=payload) as response:
                 if response.status_code != 200:
@@ -73,7 +67,7 @@ class CapabilityGateway:
         except (httpx.HTTPError, ValueError) as error:
             raise CapabilityError("材料解析服务连接中断") from error
 
-    async def search(self, source: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    async def search(self, source: str, payload: dict[str, Any]) -> dict[str, Any]:
         paths = {
             "law": "/v1/search/law",
             "guiding_cases": "/v1/search/guiding-cases",
@@ -94,7 +88,7 @@ class CapabilityGateway:
         except (httpx.HTTPError, ValueError) as error:
             raise CapabilityError("检索服务暂不可用") from error
 
-    async def generate_summary(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    async def generate_summary(self, payload: dict[str, Any]) -> dict[str, Any]:
         try:
             response = await self.client.post("/v1/summaries", json=payload)
             if response.status_code != 200:
@@ -115,17 +109,15 @@ class CapabilityGateway:
         except (httpx.HTTPError, ValueError) as error:
             raise CapabilityError("摘要生成服务暂不可用") from error
 
-    async def judgment_source(self, year: int, rowid: int) -> Dict[str, Any]:
+    async def judgment_source(self, year: int, rowid: int) -> dict[str, Any]:
         try:
-            response = await self.client.post(
-                "/v1/judgments/source", json={"year": year, "rowid": rowid}
-            )
+            response = await self.client.post("/v1/judgments/source", json={"year": year, "rowid": rowid})
             response.raise_for_status()
             return response.json()
         except (httpx.HTTPError, ValueError) as error:
             raise CapabilityError("裁判文书原文暂不可用") from error
 
-    async def generate_review(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    async def generate_review(self, payload: dict[str, Any]) -> dict[str, Any]:
         try:
             response = await self.client.post("/v1/reviews", json=payload)
             if response.status_code != 200:
@@ -146,7 +138,7 @@ class CapabilityGateway:
         except (httpx.HTTPError, ValueError) as error:
             raise CapabilityError("合同审查服务暂不可用") from error
 
-    async def generate_litigation(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    async def generate_litigation(self, payload: dict[str, Any]) -> dict[str, Any]:
         try:
             response = await self.client.post("/v1/litigation", json=payload)
             if response.status_code != 200:

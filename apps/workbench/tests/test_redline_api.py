@@ -5,13 +5,13 @@ import io
 import zipfile
 
 import pytest
+from conftest import StubHealthChecker
 from docx import Document as DocxDocument
 from fastapi.testclient import TestClient
-
-from apps.workbench.backend.app import create_app
-from conftest import StubHealthChecker
 from test_contract_reviews import ReviewGateway
 from test_materials import create_case, wait_for_task
+
+from apps.workbench.backend.app import create_app
 
 
 @pytest.fixture
@@ -76,9 +76,9 @@ def _prepare_review(client, paragraphs, title="服务合同审查"):
 
 def _material_path(repository, material_id):
     with repository.connect() as connection:
-        key = connection.execute(
-            "SELECT storage_key FROM materials WHERE id = ?", (material_id,)
-        ).fetchone()["storage_key"]
+        key = connection.execute("SELECT storage_key FROM materials WHERE id = ?", (material_id,)).fetchone()[
+            "storage_key"
+        ]
     return repository.db_path.parent / "files" / key
 
 
@@ -131,9 +131,7 @@ def test_redline_from_risks_creates_delivery(redline_client, repository):
 
 def test_explicit_suggestions_override_risks(redline_client):
     client = redline_client
-    _case, _material_id, review_id = _prepare_review(
-        client, ["甲方应在收到发票后三十日内付款。"]
-    )
+    _case, _material_id, review_id = _prepare_review(client, ["甲方应在收到发票后三十日内付款。"])
 
     response = client.post(
         f"/api/reviews/{review_id}/redline",
@@ -152,9 +150,7 @@ def test_explicit_suggestions_override_risks(redline_client):
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["report"]["applied"] == 1
-    xml = _document_xml(
-        client.get(f"/api/deliveries/{body['delivery']['id']}/download").content
-    )
+    xml = _document_xml(client.get(f"/api/deliveries/{body['delivery']['id']}/download").content)
     assert "六十日" in xml and "三十日" in xml
 
 
@@ -184,9 +180,7 @@ def test_non_docx_material_is_rejected(redline_client):
 
 def test_no_applicable_suggestions_returns_422(redline_client):
     client = redline_client
-    _case, _material_id, review_id = _prepare_review(
-        client, ["这份合同没有与风险清单匹配的条款文本。"]
-    )
+    _case, _material_id, review_id = _prepare_review(client, ["这份合同没有与风险清单匹配的条款文本。"])
 
     response = client.post(f"/api/reviews/{review_id}/redline")
     assert response.status_code == 422
@@ -207,9 +201,7 @@ def test_risk_decisions_upsert_and_validation(redline_client):
     empty = client.get(f"/api/reviews/{review_id}/decisions").json()
     assert empty == {"items": [], "total": 0}
 
-    accepted = client.put(
-        f"/api/reviews/{review_id}/decisions/0", json={"decision": "accept"}
-    )
+    accepted = client.put(f"/api/reviews/{review_id}/decisions/0", json={"decision": "accept"})
     assert accepted.status_code == 200
     assert accepted.json()["decision"] == "accept"
 
@@ -236,44 +228,38 @@ def test_risk_decisions_upsert_and_validation(redline_client):
     listed = client.get(f"/api/reviews/{review_id}/decisions").json()
     assert listed["total"] == 3
 
-    edit_without_revision = client.put(
-        f"/api/reviews/{review_id}/decisions/1", json={"decision": "edit"}
-    )
+    edit_without_revision = client.put(f"/api/reviews/{review_id}/decisions/1", json={"decision": "edit"})
     assert edit_without_revision.status_code == 422
-    reject_without_reason = client.put(
-        f"/api/reviews/{review_id}/decisions/1", json={"decision": "reject"}
-    )
+    reject_without_reason = client.put(f"/api/reviews/{review_id}/decisions/1", json={"decision": "reject"})
     assert reject_without_reason.status_code == 422
-    assert (
-        client.put(f"/api/reviews/{review_id}/decisions/99", json={"decision": "accept"})
-        .status_code
-        == 404
-    )
+    assert client.put(f"/api/reviews/{review_id}/decisions/99", json={"decision": "accept"}).status_code == 404
 
 
 def test_redline_respects_decisions(redline_client):
     client = redline_client
     _case, _material_id, review_id = _prepare_review(client, RISK_PARAGRAPHS)
 
-    assert client.put(
-        f"/api/reviews/{review_id}/decisions/0",
-        json={"decision": "reject", "reason": "接受该风险"},
-    ).status_code == 200
-    assert client.put(
-        f"/api/reviews/{review_id}/decisions/1",
-        json={"decision": "edit", "revision": "经编辑的第八条全文。"},
-    ).status_code == 200
-    assert client.put(
-        f"/api/reviews/{review_id}/decisions/2", json={"decision": "accept"}
-    ).status_code == 200
+    assert (
+        client.put(
+            f"/api/reviews/{review_id}/decisions/0",
+            json={"decision": "reject", "reason": "接受该风险"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.put(
+            f"/api/reviews/{review_id}/decisions/1",
+            json={"decision": "edit", "revision": "经编辑的第八条全文。"},
+        ).status_code
+        == 200
+    )
+    assert client.put(f"/api/reviews/{review_id}/decisions/2", json={"decision": "accept"}).status_code == 200
 
     response = client.post(f"/api/reviews/{review_id}/redline")
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["report"]["applied"] == 2  # reject 的 0 被排除
 
-    xml = _document_xml(
-        client.get(f"/api/deliveries/{body['delivery']['id']}/download").content
-    )
+    xml = _document_xml(client.get(f"/api/deliveries/{body['delivery']['id']}/download").content)
     assert "经编辑的第八条全文。" in xml
     assert "第 12 条 违约金以实际损失的 1.3 倍为限。" not in xml  # 被驳回

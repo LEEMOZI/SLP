@@ -2,16 +2,16 @@ import asyncio
 import hashlib
 import json
 import logging
-from typing import Any, Awaitable, Callable, Dict, Optional
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from .tasks import (
+    new_id,
     Task,
     TaskOutcome,
     TaskRepository,
     TaskStateError,
-    new_id,
 )
-
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +37,8 @@ class TaskExecutionContext:
         *,
         current_stage: str,
         progress_detail: str,
-        progress: Optional[int] = None,
-        result: Optional[Dict[str, Any]] = None,
+        progress: int | None = None,
+        result: dict[str, Any] | None = None,
     ) -> None:
         if progress is not None and not 0 <= progress <= 100:
             raise ValueError("progress 必须位于 0 到 100 之间")
@@ -57,8 +57,8 @@ class TaskExecutionContext:
         *,
         current_stage: str,
         progress_detail: str,
-        progress: Optional[int] = None,
-        result: Optional[Dict[str, Any]] = None,
+        progress: int | None = None,
+        result: dict[str, Any] | None = None,
     ) -> None:
         if progress is not None and not 0 <= progress <= 100:
             raise ValueError("progress 必须位于 0 到 100 之间")
@@ -73,16 +73,14 @@ class TaskExecutionContext:
         await self.checkpoint()
 
 
-TaskHandler = Callable[
-    [TaskExecutionContext, Dict[str, Any]], Awaitable[Optional[TaskOutcome]]
-]
+TaskHandler = Callable[[TaskExecutionContext, dict[str, Any]], Awaitable[TaskOutcome | None]]
 
 
 class TaskService:
     def __init__(self, repository: TaskRepository):
         self.repository = repository
-        self.handlers: Dict[str, TaskHandler] = {}
-        self.running: Dict[str, asyncio.Task] = {}
+        self.handlers: dict[str, TaskHandler] = {}
+        self.running: dict[str, asyncio.Task] = {}
 
     def register_handler(self, task_type: str, handler: TaskHandler) -> None:
         self.handlers[task_type] = handler
@@ -93,9 +91,9 @@ class TaskService:
         case_id: str,
         task_type: str,
         title: str,
-        input_snapshot: Dict[str, Any],
-        model_role: Optional[str] = None,
-        client_request_id: Optional[str] = None,
+        input_snapshot: dict[str, Any],
+        model_role: str | None = None,
+        client_request_id: str | None = None,
     ) -> Task:
         if task_type not in self.handlers:
             raise TaskStateError(f"任务类型 {task_type} 尚未注册执行器")
@@ -134,7 +132,7 @@ class TaskService:
     def cancel(self, task_id: str) -> Task:
         return self.repository.request_cancel(task_id)
 
-    async def retry(self, task_id: str, scope: Optional[Dict[str, Any]] = None) -> Task:
+    async def retry(self, task_id: str, scope: dict[str, Any] | None = None) -> Task:
         task = self.repository.get(task_id)
         if task.task_type not in self.handlers:
             raise TaskStateError(f"任务类型 {task.task_type} 尚未注册执行器")

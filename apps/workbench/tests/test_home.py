@@ -17,12 +17,8 @@ def test_home_empty_state(client):
 
 def test_home_aggregates_cases_consultations_and_counts(client, repository):
     client_item = client.post("/api/clients", json={"name": "聚合客户"}).json()
-    case = client.post(
-        "/api/cases", json={"name": "聚合案件", "client_id": client_item["id"]}
-    ).json()
-    consultation = client.post(
-        "/api/consultations", json={"title": "聚合咨询", "client_id": client_item["id"]}
-    ).json()
+    case = client.post("/api/cases", json={"name": "聚合案件", "client_id": client_item["id"]}).json()
+    consultation = client.post("/api/consultations", json={"title": "聚合咨询", "client_id": client_item["id"]}).json()
 
     # 聚合端点只读；任务/材料/成果链路较重，这里直接落最小行验证统计口径
     with repository.connect() as connection:
@@ -60,9 +56,7 @@ def test_home_aggregates_cases_consultations_and_counts(client, repository):
             VALUES ('v1', 's1', 1, 'draft', '', '2026-12-04T00:00:00Z')
             """
         )
-        connection.execute(
-            "UPDATE research_summaries SET current_version_id = 'v1' WHERE id = 's1'"
-        )
+        connection.execute("UPDATE research_summaries SET current_version_id = 'v1' WHERE id = 's1'")
 
     body = client.get("/api/home").json()
     assert [item["id"] for item in body["recent_cases"]] == [case["id"]]

@@ -5,16 +5,16 @@
 
 from __future__ import annotations
 
+import builtins
 import json
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from .cases import CaseArchivedError, CaseRepository, utc_now
-from .contract_reviews import LawSource, check_citations
+from .contract_reviews import check_citations, LawSource
 from .summaries import CITATION_PATTERN, CitationIssue
-from .tasks import TaskCaseNotFoundError, new_id
-
+from .tasks import new_id, TaskCaseNotFoundError
 
 # ---- 文书类型 ----
 
@@ -29,6 +29,7 @@ DOC_TYPE_LABELS = {
 
 # ---- Pydantic 模型 ----
 
+
 class LitigationDocument(BaseModel):
     id: str
     case_id: str
@@ -38,10 +39,10 @@ class LitigationDocument(BaseModel):
     claims: str
     facts: str
     focus_points: str
-    current_version_id: Optional[str] = None
-    current_version_number: Optional[int] = None
-    current_sources: List[LawSource] = Field(default_factory=list)
-    latest_task_id: Optional[str] = None
+    current_version_id: str | None = None
+    current_version_number: int | None = None
+    current_sources: list[LawSource] = Field(default_factory=list)
+    latest_task_id: str | None = None
     created_at: str
     updated_at: str
 
@@ -52,29 +53,29 @@ class LitigationDocumentVersion(BaseModel):
     version_number: int
     status: Literal["draft", "edited", "confirmed"]
     body: str
-    citations: Dict[str, LawSource]
-    base_version_id: Optional[str] = None
-    task_id: Optional[str] = None
-    attempt_id: Optional[str] = None
-    generator_provider: Optional[str] = None
-    requested_provider: Optional[str] = None
-    actual_model: Optional[str] = None
-    coverage: Dict[str, Any] = Field(default_factory=dict)
+    citations: dict[str, LawSource]
+    base_version_id: str | None = None
+    task_id: str | None = None
+    attempt_id: str | None = None
+    generator_provider: str | None = None
+    requested_provider: str | None = None
+    actual_model: str | None = None
+    coverage: dict[str, Any] = Field(default_factory=dict)
     saved_at: str
-    confirmed_at: Optional[str] = None
+    confirmed_at: str | None = None
 
 
 class LitigationDocumentList(BaseModel):
-    items: List[LitigationDocument]
+    items: list[LitigationDocument]
     total: int
 
 
 class LitigationDocumentDetail(BaseModel):
     document: LitigationDocument
-    sources: List[LawSource]
-    current_version: Optional[LitigationDocumentVersion] = None
-    versions: List[LitigationDocumentVersion]
-    issues: List[CitationIssue] = Field(default_factory=list)
+    sources: list[LawSource]
+    current_version: LitigationDocumentVersion | None = None
+    versions: list[LitigationDocumentVersion]
+    issues: list[CitationIssue] = Field(default_factory=list)
 
 
 class LitigationDocumentCreate(BaseModel):
@@ -88,10 +89,11 @@ class LitigationDocumentCreate(BaseModel):
 
 class LitigationDocumentVersionCreate(BaseModel):
     body: str = Field(default="", max_length=200000)
-    base_version_id: Optional[str] = None
+    base_version_id: str | None = None
 
 
 # ---- 异常 ----
+
 
 class LitigationDocumentNotFoundError(Exception):
     pass
@@ -102,22 +104,24 @@ class LitigationDocumentValidationError(Exception):
 
 
 class LitigationDocumentConfirmationError(Exception):
-    def __init__(self, issues: List[CitationIssue]) -> None:
+    def __init__(self, issues: list[CitationIssue]) -> None:
         super().__init__("诉讼文书仍存在引用或内容问题")
         self.issues = issues
 
 
 # ---- 工具函数 ----
 
+
 def _dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _loads(value: Optional[str], default: Any) -> Any:
+def _loads(value: str | None, default: Any) -> Any:
     return json.loads(value) if value is not None else default
 
 
 # ---- Repository ----
+
 
 class LitigationDocumentRepository:
     def __init__(self, case_repository: CaseRepository) -> None:
@@ -128,9 +132,7 @@ class LitigationDocumentRepository:
 
     def require_case(self, case_id: str, writable: bool = False) -> None:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT archived_at FROM cases WHERE id = ?", (case_id,)
-            ).fetchone()
+            row = connection.execute("SELECT archived_at FROM cases WHERE id = ?", (case_id,)).fetchone()
             if row is None:
                 raise TaskCaseNotFoundError(case_id)
             if writable and row["archived_at"] is not None:
@@ -139,18 +141,14 @@ class LitigationDocumentRepository:
     @staticmethod
     def _doc_from_row(row) -> LitigationDocument:
         values = dict(row)
-        values["current_sources"] = [
-            LawSource(**item)
-            for item in _loads(values.get("current_sources"), [])
-        ]
+        values["current_sources"] = [LawSource(**item) for item in _loads(values.get("current_sources"), [])]
         return LitigationDocument(**values)
 
     @staticmethod
     def _version_from_row(row) -> LitigationDocumentVersion:
         values = dict(row)
         values["citations"] = {
-            handle: LawSource(**source)
-            for handle, source in _loads(values["citations"], {}).items()
+            handle: LawSource(**source) for handle, source in _loads(values["citations"], {}).items()
         }
         values["coverage"] = _loads(values["coverage"], {})
         return LitigationDocumentVersion(**values)
@@ -167,9 +165,7 @@ class LitigationDocumentRepository:
         focus_points: str = "",
     ) -> LitigationDocument:
         if doc_type not in DOC_TYPES:
-            raise LitigationDocumentValidationError(
-                f"不支持的文书类型：{doc_type}，可选：{', '.join(DOC_TYPES)}"
-            )
+            raise LitigationDocumentValidationError(f"不支持的文书类型：{doc_type}，可选：{', '.join(DOC_TYPES)}")
         self.require_case(case_id, writable=True)
         with self.connect() as connection:
             doc_id = new_id()
@@ -212,7 +208,7 @@ class LitigationDocumentRepository:
             raise LitigationDocumentNotFoundError(doc_id)
         return self._doc_from_row(row)
 
-    def list(self, case_id: str) -> List[LitigationDocument]:
+    def list(self, case_id: str) -> builtins.list[LitigationDocument]:
         self.require_case(case_id)
         with self.connect() as connection:
             rows = connection.execute(
@@ -246,10 +242,7 @@ class LitigationDocumentRepository:
                     current = version
                     break
         sources = doc.current_sources
-        if current is not None:
-            issues = validate_version(doc, current)
-        else:
-            issues = []
+        issues = validate_version(doc, current) if current is not None else []
         return LitigationDocumentDetail(
             document=doc,
             sources=sources,
@@ -263,13 +256,13 @@ class LitigationDocumentRepository:
         doc_id: str,
         *,
         body: str,
-        citations: Dict[str, LawSource],
-        provider: Optional[str] = None,
-        requested_provider: Optional[str] = None,
-        actual_model: Optional[str] = None,
-        task_id: Optional[str] = None,
-        attempt_id: Optional[str] = None,
-        sources: Optional[List[LawSource]] = None,
+        citations: dict[str, LawSource],
+        provider: str | None = None,
+        requested_provider: str | None = None,
+        actual_model: str | None = None,
+        task_id: str | None = None,
+        attempt_id: str | None = None,
+        sources: builtins.list[LawSource] | None = None,
     ) -> LitigationDocumentVersion:
         doc = self.get(doc_id)
         if sources is not None:
@@ -312,7 +305,7 @@ class LitigationDocumentRepository:
         return self._fetch_version(version_id)
 
     def save_manual_version(
-        self, doc_id: str, *, body: str, base_version_id: Optional[str] = None
+        self, doc_id: str, *, body: str, base_version_id: str | None = None
     ) -> LitigationDocumentVersion:
         doc = self.get(doc_id)
         with self.connect() as connection:
@@ -364,10 +357,10 @@ class LitigationDocumentRepository:
         issues = validate_version(detail.document, version)
         if issues:
             raise LitigationDocumentConfirmationError(issues)
-        warnings = check_citations(version.body, [
-            {"law_name": s.law_name, "article": s.article}
-            for s in version.citations.values()
-        ])
+        check_citations(
+            version.body,
+            [{"law_name": s.law_name, "article": s.article} for s in version.citations.values()],
+        )
         with self.connect() as connection:
             now = utc_now()
             connection.execute(
@@ -380,9 +373,7 @@ class LitigationDocumentRepository:
             )
         return self.detail(doc_id)
 
-    def _set_current_sources(
-        self, case_id: str, doc_id: str, sources: List[LawSource]
-    ) -> None:
+    def _set_current_sources(self, case_id: str, doc_id: str, sources: builtins.list[LawSource]) -> None:
         ordered = sorted(sources, key=lambda s: (s.sequence or 0, s.handle))
         with self.connect() as connection:
             connection.execute(
@@ -406,32 +397,36 @@ class LitigationDocumentRepository:
 
 # ---- 版本校验 ----
 
-def validate_version(
-    doc: LitigationDocument, version: LitigationDocumentVersion
-) -> List[CitationIssue]:
-    issues: List[CitationIssue] = []
+
+def validate_version(doc: LitigationDocument, version: LitigationDocumentVersion) -> list[CitationIssue]:
+    issues: list[CitationIssue] = []
     body = version.body or ""
     handles_in_body = {match.group(1) for match in CITATION_PATTERN.finditer(body)}
     if not body.strip():
         issues.append(CitationIssue(code="empty_document", message="诉讼文书正文为空"))
         return issues
     if not handles_in_body:
-        issues.append(CitationIssue(
-            code="no_citation",
-            message="文书未引用任何法条来源（[[handle]] 形式），请补充法条引用后再确认",
-        ))
+        issues.append(
+            CitationIssue(
+                code="no_citation",
+                message="文书未引用任何法条来源（[[handle]] 形式），请补充法条引用后再确认",
+            )
+        )
         return issues
     for handle in handles_in_body:
         if handle not in version.citations:
-            issues.append(CitationIssue(
-                code="unknown_citation",
-                handle=handle,
-                message=f"正文引用的 [[{handle}]] 未在本次法条来源中找到",
-            ))
+            issues.append(
+                CitationIssue(
+                    code="unknown_citation",
+                    handle=handle,
+                    message=f"正文引用的 [[{handle}]] 未在本次法条来源中找到",
+                )
+            )
     return issues
 
 
 # ---- Handler ----
+
 
 class LitigationHandler:
     def __init__(
@@ -444,7 +439,7 @@ class LitigationHandler:
         self.tasks = tasks
         self.gateway = gateway
 
-    def prepare(self, doc_id: str) -> Dict[str, Any]:
+    def prepare(self, doc_id: str) -> dict[str, Any]:
         detail = self.documents.detail(doc_id)
         doc = detail.document
         self.documents.require_case(doc.case_id, writable=True)
@@ -458,12 +453,12 @@ class LitigationHandler:
             "focus_points": doc.focus_points,
         }
 
-    def normalize_retry(self, scope: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    def normalize_retry(self, scope: dict[str, Any] | None) -> dict[str, Any] | None:
         if scope is not None:
             raise LitigationDocumentValidationError("诉讼文书重试沿用原快照，暂不支持修改输入")
         return None
 
-    async def __call__(self, context, input_snapshot: Dict[str, Any]) -> Any:
+    async def __call__(self, context, input_snapshot: dict[str, Any]) -> Any:
         doc_id = str(input_snapshot.get("document_id") or "")
         detail = self.documents.detail(doc_id)
         task = self.tasks.get(context.task_id)
@@ -475,16 +470,18 @@ class LitigationHandler:
             progress_detail="已冻结案情快照，等待法条检索与模型返回",
         )
 
-        response = await self.gateway.generate_litigation({
-            "doc_type": str(input_snapshot.get("doc_type") or ""),
-            "title": str(input_snapshot.get("title") or ""),
-            "parties": str(input_snapshot.get("parties") or ""),
-            "claims": str(input_snapshot.get("claims") or ""),
-            "facts": str(input_snapshot.get("facts") or "")[:80000],
-            "focus_points": str(input_snapshot.get("focus_points") or ""),
-            "top_k": 8,
-            "quality": False,
-        })
+        response = await self.gateway.generate_litigation(
+            {
+                "doc_type": str(input_snapshot.get("doc_type") or ""),
+                "title": str(input_snapshot.get("title") or ""),
+                "parties": str(input_snapshot.get("parties") or ""),
+                "claims": str(input_snapshot.get("claims") or ""),
+                "facts": str(input_snapshot.get("facts") or "")[:80000],
+                "focus_points": str(input_snapshot.get("focus_points") or ""),
+                "top_k": 8,
+                "quality": False,
+            }
+        )
 
         document = str(response.get("document") or "").strip()
         raw_citations = response.get("citations") or {}
@@ -496,14 +493,16 @@ class LitigationHandler:
             progress_detail=f"已获取 {len(raw_citations)} 个法条来源",
         )
 
-        citations: Dict[str, LawSource] = {}
-        law_sources: List[LawSource] = []
+        citations: dict[str, LawSource] = {}
+        law_sources: list[LawSource] = []
         for handle, item in raw_citations.items():
-            source = LawSource(**{
-                **item,
-                "source_id": item.get("source_id") or handle,
-                "case_id": detail.document.case_id,
-            })
+            source = LawSource(
+                **{
+                    **item,
+                    "source_id": item.get("source_id") or handle,
+                    "case_id": detail.document.case_id,
+                }
+            )
             citations[handle] = source
             law_sources.append(source)
 
@@ -521,10 +520,7 @@ class LitigationHandler:
 
         return TaskOutcome(
             current_stage="诉讼文书已生成",
-            progress_detail=(
-                f"已保存第 {version.version_number} 版，"
-                f"共 {len(raw_citations)} 条法条来源"
-            ),
+            progress_detail=(f"已保存第 {version.version_number} 版，共 {len(raw_citations)} 条法条来源"),
             result={
                 "document_id": doc_id,
                 "version_id": version.id,

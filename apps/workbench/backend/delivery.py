@@ -11,20 +11,17 @@ import io
 import json
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from .cases import utc_now
-from .contract_reviews import ContractReviewVersion, LawSource, RiskItem
+from .contract_reviews import ContractReviewVersion
 from .summaries import (
     CITATION_PATTERN,
     CitationIssue,
     SummarySource,
     SummaryVersion,
 )
-from .tasks import new_id
-
 
 # 事实抽取正则与归一化逻辑复制自 MCP/law-search/core/delivery_gate.py
 # （该模块内部依赖 core.contract_review，无法跨包导入）。
@@ -54,12 +51,7 @@ STATUS_LABELS = {"official": "正式交付", "draft": "草稿（保留未核实�
 
 
 def _norm_fact(value: str) -> str:
-    return (
-        value.replace("（", "(")
-        .replace("）", ")")
-        .replace(" ", "")
-        .replace("\u3000", "")
-    )
+    return value.replace("（", "(").replace("）", ")").replace(" ", "").replace("\u3000", "")
 
 
 def _norm_text(value: str) -> str:
@@ -75,13 +67,13 @@ def _raw_span(line: str, value: str):
     return 0, min(len(line), len(value))
 
 
-def extract_facts(body: str) -> List[Dict[str, Any]]:
+def extract_facts(body: str) -> list[dict[str, Any]]:
     """逐行抽取案号/日期/金额，位置记录行号与 ±10 字摘录。
 
     案号在压缩空白后的行文本上匹配（与 MCP/law-search delivery_gate 一致），
     日期与金额直接在原始行上匹配。
     """
-    facts: List[Dict[str, Any]] = []
+    facts: list[dict[str, Any]] = []
     for lineno, line in enumerate((body or "").splitlines(), start=1):
         compact = re.sub(r"\s+", "", line)
         for kind, pattern in _FACT_PATTERNS:
@@ -94,14 +86,14 @@ def extract_facts(body: str) -> List[Dict[str, Any]]:
                         "line": lineno,
                         "kind": kind,
                         "value": value,
-                        "excerpt": line[max(0, start - 10):min(len(line), end + 10)],
+                        "excerpt": line[max(0, start - 10) : min(len(line), end + 10)],
                     }
                 )
     return facts
 
 
-def summarize_facts(facts: List[Dict[str, Any]]) -> Dict[str, Any]:
-    result: Dict[str, Any] = {
+def summarize_facts(facts: list[dict[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {
         "case_numbers": [],
         "dates": [],
         "amounts": [],
@@ -114,16 +106,12 @@ def summarize_facts(facts: List[Dict[str, Any]]) -> Dict[str, Any]:
     return result
 
 
-def check_traceability(
-    body: str, citations: Dict[str, SummarySource]
-) -> List[CitationIssue]:
+def check_traceability(body: str, citations: dict[str, SummarySource]) -> list[CitationIssue]:
     """导出事实必须出现在正文实际引用来源的冻结文本中。"""
     cited_handles = {match.group(1) for match in CITATION_PATTERN.finditer(body or "")}
-    corpus = "\n".join(
-        citations[handle].text for handle in sorted(cited_handles) if handle in citations
-    )
+    corpus = "\n".join(citations[handle].text for handle in sorted(cited_handles) if handle in citations)
     normalized_corpus = _norm_text(corpus)
-    issues: List[CitationIssue] = []
+    issues: list[CitationIssue] = []
     for fact in extract_facts(body):
         if _norm_text(fact["value"]) not in normalized_corpus:
             label = FACT_KIND_LABELS[fact["kind"]]
@@ -131,8 +119,7 @@ def check_traceability(
                 CitationIssue(
                     code="fact_unverified",
                     message=(
-                        f"第 {fact['line']} 行的{label}“{fact['value']}”"
-                        f"未在已引用来源中出现（…{fact['excerpt']}…）"
+                        f"第 {fact['line']} 行的{label}“{fact['value']}”未在已引用来源中出现（…{fact['excerpt']}…）"
                     ),
                 )
             )
@@ -160,10 +147,10 @@ def render_markdown(
     question: str,
     version: SummaryVersion,
     status: str,
-    issues: List[CitationIssue],
+    issues: list[CitationIssue],
     exported_at: str,
 ) -> str:
-    lines: List[str] = []
+    lines: list[str] = []
     lines.append(f"# {summary_title}")
     lines.append("")
     lines.append("## 交付信息")
@@ -200,9 +187,7 @@ def render_markdown(
         if source.source_label:
             lines.append(f"  - 来源：{source.source_label}")
         if source.locator:
-            lines.append(
-                f"  - 定位：{json.dumps(source.locator, ensure_ascii=False)}"
-            )
+            lines.append(f"  - 定位：{json.dumps(source.locator, ensure_ascii=False)}")
         lines.append(f"  - 抓取状态：{source.origin_status or '未知'}")
     lines.append("")
     return "\n".join(lines)
@@ -213,7 +198,7 @@ def render_docx(
     question: str,
     version: SummaryVersion,
     status: str,
-    issues: List[CitationIssue],
+    issues: list[CitationIssue],
     exported_at: str,
 ) -> bytes:
     from docx import Document
@@ -232,9 +217,7 @@ def render_docx(
     if status == "official":
         document.add_paragraph("校验结论：引用与事实可追溯性校验通过")
     else:
-        document.add_paragraph(
-            f"校验结论：存在 {len(issues)} 个未核实问题，本文件为草稿"
-        )
+        document.add_paragraph(f"校验结论：存在 {len(issues)} 个未核实问题，本文件为草稿")
         for issue in issues:
             document.add_paragraph(issue.message, style="List Bullet 2")
     document.add_paragraph(f"导出时间：{exported_at}")
@@ -251,9 +234,7 @@ def render_docx(
         if source.source_label:
             details.append(f"来源：{source.source_label}")
         if source.locator:
-            details.append(
-                f"定位：{json.dumps(source.locator, ensure_ascii=False)}"
-            )
+            details.append(f"定位：{json.dumps(source.locator, ensure_ascii=False)}")
         details.append(f"抓取状态：{source.origin_status or '未知'}")
         for item in details:
             document.add_paragraph(item, style="List Bullet 2")
@@ -274,10 +255,10 @@ def render_review_markdown(
     focus_points: str,
     version: ContractReviewVersion,
     status: str,
-    issues: List[CitationIssue],
+    issues: list[CitationIssue],
     exported_at: str,
 ) -> str:
-    lines: List[str] = []
+    lines: list[str] = []
     lines.append(f"# {title}")
     lines.append("")
     lines.append("## 基本信息")
@@ -291,9 +272,10 @@ def render_review_markdown(
     lines.append("")
 
     lines.append("## 风险清单")
-    if version.risks:
+    risks = getattr(version, "risks", []) or []
+    if risks:
         level_counts = {"高危": 0, "中等": 0, "提示": 0}
-        for risk in version.risks:
+        for risk in risks:
             level_counts[risk.level] = level_counts.get(risk.level, 0) + 1
         summary_parts = []
         if level_counts["高危"]:
@@ -305,7 +287,7 @@ def render_review_markdown(
         lines.append(f"共发现 **{' / '.join(summary_parts)}** 条风险。")
         lines.append("")
 
-        for risk in version.risks:
+        for risk in risks:
             level_label = RISK_LEVEL_LABELS.get(risk.level, risk.level)
             lines.append(f"### [{level_label}] {risk.excerpt or '（无条款引用）'}")
             if risk.risk_issue:
@@ -341,7 +323,11 @@ def render_review_markdown(
             law_name = getattr(src, "law_name", None) or getattr(src, "title", "")
             article = getattr(src, "article", None)
             law_type = getattr(src, "law_type", "")
-            lines.append(f"- {handle} 《{law_name}》" + (f" 第{article}条" if article else "") + (f" [{law_type}]" if law_type else ""))
+            lines.append(
+                f"- {handle} 《{law_name}》"
+                + (f" 第{article}条" if article else "")
+                + (f" [{law_type}]" if law_type else "")
+            )
     else:
         lines.append("_本版本无法条来源记录_")
     lines.append("")
@@ -355,7 +341,7 @@ def render_review_docx(
     focus_points: str,
     version: ContractReviewVersion,
     status: str,
-    issues: List[CitationIssue],
+    issues: list[CitationIssue],
     exported_at: str,
 ) -> bytes:
     from docx import Document  # type: ignore
@@ -377,9 +363,10 @@ def render_review_docx(
         document.add_paragraph(line)
 
     document.add_heading("风险清单", level=1)
-    if version.risks:
+    risks = getattr(version, "risks", []) or []
+    if risks:
         level_counts = {"高危": 0, "中等": 0, "提示": 0}
-        for risk in version.risks:
+        for risk in risks:
             level_counts[risk.level] = level_counts.get(risk.level, 0) + 1
         summary_parts = []
         if level_counts["高危"]:
@@ -390,7 +377,7 @@ def render_review_docx(
             summary_parts.append(f"提示 {level_counts['提示']}")
         document.add_paragraph(f"共发现 {' / '.join(summary_parts)} 条风险。")
 
-        for risk in version.risks:
+        for risk in risks:
             document.add_heading(
                 f"[{RISK_LEVEL_LABELS.get(risk.level, risk.level)}] {risk.excerpt or '（无条款引用）'}",
                 level=2,
@@ -448,9 +435,15 @@ class ExportCreate(BaseModel):
 class DeliveryVersion(BaseModel):
     id: str
     case_id: str
-    summary_id: Optional[str] = None
-    review_id: Optional[str] = None
-    kind: Literal["summary", "contract_review", "litigation_document", "redline", "template_export"] = "summary"
+    summary_id: str | None = None
+    review_id: str | None = None
+    kind: Literal[
+        "summary",
+        "contract_review",
+        "litigation_document",
+        "redline",
+        "template_export",
+    ] = "summary"
     version_id: str
     summary_title: str
     version_number: int
@@ -459,16 +452,16 @@ class DeliveryVersion(BaseModel):
     storage_key: str = Field(exclude=True)
     sha256: str
     size_bytes: int
-    facts: Dict[str, Any] = Field(default_factory=dict)
-    issues: List[CitationIssue] = Field(default_factory=list)
-    generator_provider: Optional[str] = None
-    actual_model: Optional[str] = None
-    task_id: Optional[str] = None
+    facts: dict[str, Any] = Field(default_factory=dict)
+    issues: list[CitationIssue] = Field(default_factory=list)
+    generator_provider: str | None = None
+    actual_model: str | None = None
+    task_id: str | None = None
     exported_at: str
 
 
 class DeliveryList(BaseModel):
-    items: List[DeliveryVersion]
+    items: list[DeliveryVersion]
     total: int
 
 
@@ -480,7 +473,7 @@ class DeliveryStorage:
     def __init__(self, data_dir: Path) -> None:
         self.files_root = (data_dir / "files").resolve()
 
-    def save(self, delivery_id: str, fmt: str, content: bytes) -> Dict[str, Any]:
+    def save(self, delivery_id: str, fmt: str, content: bytes) -> dict[str, Any]:
         ext = "md" if fmt == "markdown" else "docx"
         storage_key = f"deliveries/{delivery_id}.{ext}"
         final_path = self.files_root / storage_key
@@ -509,30 +502,28 @@ class DeliveryRepository:
     def _from_row(row) -> DeliveryVersion:
         values = dict(row)
         values["facts"] = json.loads(values["facts"] or "{}")
-        values["issues"] = [
-            CitationIssue(**item) for item in json.loads(values["issues"] or "[]")
-        ]
+        values["issues"] = [CitationIssue(**item) for item in json.loads(values["issues"] or "[]")]
         return DeliveryVersion(**values)
 
     def create(
         self,
         delivery_id: str,
         case_id: str,
-        summary_id: Optional[str],
-        review_id: Optional[str],
+        summary_id: str | None,
+        review_id: str | None,
         kind: str,
         version_id: str,
         summary_title: str,
         version_number: int,
         fmt: str,
         status: str,
-        storage: Dict[str, Any],
-        facts: Dict[str, Any],
-        issues: List[CitationIssue],
+        storage: dict[str, Any],
+        facts: dict[str, Any],
+        issues: list[CitationIssue],
         exported_at: str,
-        generator_provider: Optional[str] = None,
-        actual_model: Optional[str] = None,
-        task_id: Optional[str] = None,
+        generator_provider: str | None = None,
+        actual_model: str | None = None,
+        task_id: str | None = None,
     ) -> DeliveryVersion:
         record = {
             "id": delivery_id,
@@ -549,9 +540,7 @@ class DeliveryRepository:
             "sha256": storage["sha256"],
             "size_bytes": storage["size_bytes"],
             "facts": json.dumps(facts, ensure_ascii=False),
-            "issues": json.dumps(
-                [issue.model_dump() for issue in issues], ensure_ascii=False
-            ),
+            "issues": json.dumps([issue.model_dump() for issue in issues], ensure_ascii=False),
             "generator_provider": generator_provider,
             "actual_model": actual_model,
             "task_id": task_id,
@@ -586,7 +575,7 @@ class DeliveryRepository:
             exported_at=exported_at,
         )
 
-    def list_by_case(self, case_id: str) -> List[DeliveryVersion]:
+    def list_by_case(self, case_id: str) -> list[DeliveryVersion]:
         with self.connect() as connection:
             rows = connection.execute(
                 """
@@ -600,9 +589,7 @@ class DeliveryRepository:
 
     def get(self, delivery_id: str) -> DeliveryVersion:
         with self.connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM delivery_versions WHERE id = ?", (delivery_id,)
-            ).fetchone()
+            row = connection.execute("SELECT * FROM delivery_versions WHERE id = ?", (delivery_id,)).fetchone()
         if row is None:
             raise DeliveryNotFoundError(delivery_id)
         return self._from_row(row)
