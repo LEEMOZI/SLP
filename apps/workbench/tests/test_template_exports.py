@@ -1,9 +1,37 @@
 """R3 模板生成链路：四类确定性导出（材料清单/证据目录/事实时间线/咨询摘要）。"""
 
 import io
+import uuid
 
 from docx import Document
 from test_materials import create_case, upload
+
+
+def _create_task_and_attempt(connection, case_id):
+    """创建测试用的 task 和 attempt 记录，返回 (task_id, attempt_id)。"""
+    task_id = f"t{uuid.uuid4().hex[:8]}"
+    attempt_id = f"a{uuid.uuid4().hex[:8]}"
+    now = "2026-12-04T00:00:00Z"
+
+    # 先创建 task，active_attempt_id 指向即将创建的 attempt
+    connection.execute(
+        """
+        INSERT INTO tasks (id, case_id, task_type, title, status, current_stage,
+                           progress_detail, input_snapshot, active_attempt_id, created_at, updated_at)
+        VALUES (?, ?, 'search', '测试任务', 'completed', 'done', '完成', '{}', ?, ?, ?)
+        """,
+        (task_id, case_id, attempt_id, now, now),
+    )
+    # 再创建 attempt
+    connection.execute(
+        """
+        INSERT INTO task_attempts (id, task_id, attempt_number, status, current_stage,
+                                   progress_detail, input_snapshot, created_at, started_at, finished_at)
+        VALUES (?, ?, 1, 'completed', 'done', '完成', '{}', ?, ?, ?)
+        """,
+        (attempt_id, task_id, now, now, now),
+    )
+    return task_id, attempt_id
 
 
 def _docx_text(content: bytes) -> str:
@@ -39,6 +67,7 @@ def test_material_inventory_export(client):
 def test_evidence_catalog_export(client, repository):
     case = create_case(client, "证据目录导出")
     with repository.connect() as connection:
+        task_id, attempt_id = _create_task_and_attempt(connection, case["id"])
         for index, (group, title) in enumerate([("合同文件", "采购合同"), ("付款凭证", "银行回单")], start=1):
             connection.execute(
                 """
@@ -46,9 +75,9 @@ def test_evidence_catalog_export(client, repository):
                     id, case_id, task_id, attempt_id, group_name, source, title,
                     source_label, excerpt, content, hit_reason, match_type,
                     partial_match, rank, created_at
-                ) VALUES (?, ?, 't0', 'a0', ?, 'law', ?, '库 A', ?, '全文', '命中', 'exact', 0, ?, '2026-12-04T00:00:00Z')
+                ) VALUES (?, ?, ?, ?, ?, 'law', ?, '库 A', ?, '全文', '命中', 'exact', 0, ?, '2026-12-04T00:00:00Z')
                 """,
-                (f"e{index}", case["id"], group, title, f"{title}摘要", index),
+                (f"e{index}", case["id"], task_id, attempt_id, group, title, f"{title}摘要", index),
             )
 
     _delivery, text = _export(client, case["id"], "evidence-catalog")

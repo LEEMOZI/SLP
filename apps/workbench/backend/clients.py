@@ -1,11 +1,11 @@
 import sqlite3
 import uuid
-from contextlib import contextmanager
 from pathlib import Path
 
 from pydantic import BaseModel, Field, field_validator
 
 from .cases import utc_now
+from .db import connect as db_connect
 
 
 def _normalize(value):
@@ -79,18 +79,8 @@ class ClientRepository:
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
 
-    @contextmanager
     def connect(self):
-        connection = sqlite3.connect(str(self.db_path), timeout=5)
-        connection.row_factory = sqlite3.Row
-        try:
-            yield connection
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
+        return db_connect(self.db_path, timeout=5)
 
     @staticmethod
     def to_client(row: sqlite3.Row) -> Client:

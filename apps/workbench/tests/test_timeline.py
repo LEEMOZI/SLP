@@ -1,5 +1,34 @@
 """R2 案件时间线：生命周期事件聚合、类型过滤与分页。"""
 
+import uuid
+
+
+def _create_task_and_attempt(connection, case_id):
+    """创建测试用的 task 和 attempt 记录，返回 (task_id, attempt_id)。"""
+    task_id = f"t{uuid.uuid4().hex[:8]}"
+    attempt_id = f"a{uuid.uuid4().hex[:8]}"
+    now = "2026-12-04T09:00:00Z"
+
+    # 先创建 task，active_attempt_id 指向即将创建的 attempt
+    connection.execute(
+        """
+        INSERT INTO tasks (id, case_id, task_type, title, status, current_stage,
+                           progress_detail, input_snapshot, active_attempt_id, created_at, updated_at)
+        VALUES (?, ?, 'parse', '测试解析', 'completed', 'done', '完成', '{}', ?, ?, ?)
+        """,
+        (task_id, case_id, attempt_id, now, now),
+    )
+    # 再创建 attempt
+    connection.execute(
+        """
+        INSERT INTO task_attempts (id, task_id, attempt_number, status, current_stage,
+                                   progress_detail, input_snapshot, created_at, started_at, finished_at)
+        VALUES (?, ?, 1, 'completed', 'done', '完成', '{}', ?, ?, ?)
+        """,
+        (attempt_id, task_id, now, now, now),
+    )
+    return task_id, attempt_id
+
 
 def test_timeline_empty_case_and_missing(client):
     case = client.post("/api/cases", json={"name": "时间线空案件"}).json()
@@ -19,6 +48,7 @@ def test_timeline_aggregates_lifecycle_events(client, repository):
     case_id = converted.json()["id"]
 
     with repository.connect() as connection:
+        task_id, attempt_id = _create_task_and_attempt(connection, case_id)
         connection.execute(
             """
             INSERT INTO materials (id, case_id, original_name, format, size_bytes,
@@ -32,9 +62,10 @@ def test_timeline_aggregates_lifecycle_events(client, repository):
             """
             INSERT INTO material_parse_versions
                 (id, material_id, task_id, attempt_id, status, char_count, created_at, finished_at)
-            VALUES ('pv1', 'm1', 't0', 'a0', 'success', 1234,
+            VALUES ('pv1', 'm1', ?, ?, 'success', 1234,
                     '2026-12-04T09:01:00.000Z', '2026-12-04T09:02:00.000Z')
-            """
+            """,
+            (task_id, attempt_id),
         )
         connection.execute(
             """

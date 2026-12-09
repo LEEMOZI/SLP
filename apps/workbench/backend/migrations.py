@@ -13,6 +13,7 @@ MIGRATION_VERSIONS = {
     10: "review_risk_decisions",
     11: "case_fact_sheets",
     12: "document_template_library",
+    13: "delivery_document_id",
 }
 
 
@@ -288,6 +289,7 @@ def run_migrations(connection: sqlite3.Connection) -> None:
     if 7 not in applied:
         # 让 delivery_versions 同时支持 research_summary 和 contract_review 两种来源
         # SQLite 不支持 ALTER COLUMN，用表重建方式使 summary_id 变为 nullable
+        # 注意：version_id 不再设外键约束，因为多态引用（summary/review/litigation）
         connection.executescript(
             """
             PRAGMA foreign_keys=off;
@@ -296,7 +298,7 @@ def run_migrations(connection: sqlite3.Connection) -> None:
                 id TEXT PRIMARY KEY,
                 case_id TEXT NOT NULL REFERENCES cases(id),
                 summary_id TEXT REFERENCES research_summaries(id),
-                version_id TEXT NOT NULL REFERENCES research_summary_versions(id),
+                version_id TEXT NOT NULL,
                 summary_title TEXT NOT NULL,
                 version_number INTEGER NOT NULL,
                 format TEXT NOT NULL,
@@ -546,4 +548,18 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (12, MIGRATION_VERSIONS[12]),
+        )
+
+    if 13 not in applied:
+        # 阶段 1.2：delivery_versions 添加 document_id 字段支持诉讼文书导出
+        # 同时添加 kind='litigation' 的支持
+        connection.execute(
+            "ALTER TABLE delivery_versions ADD COLUMN document_id TEXT REFERENCES litigation_documents(id)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_deliveries_document ON delivery_versions(document_id, exported_at DESC)"
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (13, MIGRATION_VERSIONS[13]),
         )

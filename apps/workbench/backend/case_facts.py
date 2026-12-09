@@ -3,11 +3,11 @@
 import json
 import sqlite3
 import uuid
-from contextlib import contextmanager
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .cases import CaseArchivedError, CaseRepository, utc_now
+from .db import connect as db_connect
 
 
 def _normalize(value):
@@ -128,18 +128,8 @@ class FactSheetRepository:
         self.case_repository = case_repository
         self.db_path = case_repository.db_path
 
-    @contextmanager
     def connect(self):
-        connection = sqlite3.connect(str(self.db_path), timeout=5)
-        connection.row_factory = sqlite3.Row
-        try:
-            yield connection
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
+        return db_connect(self.db_path, timeout=5)
 
     @staticmethod
     def to_sheet(row: sqlite3.Row) -> FactSheet:
