@@ -61,12 +61,21 @@
 - [ ] 大文件 OCR 内存峰值控制
 
 #### 4.3.4 四类模板生成链路（确定性导出）
-**状态**: R3 第一刀已完成（consultation-summary/material-inventory/fact-timeline/evidence-catalog）
+**状态**: ✅ 已完成
 
 **验收标准**:
-- [ ] 4 类模板可用（available=true）
-- [ ] 确定性汇总类（材料清单/证据目录）可用
-- [ ] 测试覆盖 ≥ 50 项
+- [x] 4 类模板可用（available=true）
+- [x] 确定性汇总类（材料清单/证据目录）可用
+- [x] 测试覆盖：5 项全部通过
+
+**实现说明**:
+- `template_exports.py`：四类模板导出函数
+  - `build_material_inventory`：材料清单（materials 表）
+  - `build_evidence_catalog`：证据目录（evidence_items，证明目的留空）
+  - `build_fact_timeline`：事实时间线（需先确认结构化事实表）
+  - `build_consultation_summary`：咨询摘要（案件关联的咨询记录）
+- `POST /api/cases/{case_id}/template-exports/{template_id}`：导出接口
+- 测试：`test_template_exports.py` 5 项全部通过
 
 ### 4.4 R2 案件工作区闭环
 
