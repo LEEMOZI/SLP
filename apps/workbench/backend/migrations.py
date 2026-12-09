@@ -14,6 +14,7 @@ MIGRATION_VERSIONS = {
     11: "case_fact_sheets",
     12: "document_template_library",
     13: "delivery_document_id",
+    14: "delivery_version_id_drop_fk",
 }
 
 
@@ -562,4 +563,69 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (13, MIGRATION_VERSIONS[13]),
+        )
+
+    if 14 not in applied:
+        # 阶段 1.3：修复历史库。迁移 7 的 version_id 去外键修复是在该迁移已应用之后做的，
+        # 对存量库不生效——delivery_versions.version_id 仍带
+        # REFERENCES research_summary_versions(id)，多态引用（诉讼/合同审查）会触发
+        # foreign_key_check 违规。这里检测并重建表去除该外键；
+        # 新库经修正版迁移 7 建表已无此外键，只记录版本号。
+        fk_rows = connection.execute("PRAGMA foreign_key_list(delivery_versions)").fetchall()
+        needs_rebuild = any(row[2] == "research_summary_versions" and row[3] == "version_id" for row in fk_rows)
+        if needs_rebuild:
+            connection.executescript(
+                """
+                PRAGMA foreign_keys=off;
+                BEGIN;
+                CREATE TABLE delivery_versions_new (
+                    id TEXT PRIMARY KEY,
+                    case_id TEXT NOT NULL REFERENCES cases(id),
+                    summary_id TEXT REFERENCES research_summaries(id),
+                    version_id TEXT NOT NULL,
+                    summary_title TEXT NOT NULL,
+                    version_number INTEGER NOT NULL,
+                    format TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    storage_key TEXT NOT NULL UNIQUE,
+                    sha256 TEXT NOT NULL,
+                    size_bytes INTEGER NOT NULL,
+                    facts TEXT NOT NULL DEFAULT '{}',
+                    issues TEXT NOT NULL DEFAULT '[]',
+                    generator_provider TEXT,
+                    actual_model TEXT,
+                    task_id TEXT,
+                    exported_at TEXT NOT NULL,
+                    review_id TEXT REFERENCES contract_reviews(id),
+                    kind TEXT NOT NULL DEFAULT 'summary',
+                    document_id TEXT REFERENCES litigation_documents(id)
+                );
+                INSERT INTO delivery_versions_new (
+                    id, case_id, summary_id, version_id, summary_title,
+                    version_number, format, status, storage_key, sha256,
+                    size_bytes, facts, issues, generator_provider, actual_model,
+                    task_id, exported_at, review_id, kind, document_id
+                )
+                SELECT id, case_id, summary_id, version_id, summary_title,
+                    version_number, format, status, storage_key, sha256,
+                    size_bytes, facts, issues, generator_provider, actual_model,
+                    task_id, exported_at, review_id, kind, document_id
+                FROM delivery_versions;
+                DROP TABLE delivery_versions;
+                ALTER TABLE delivery_versions_new RENAME TO delivery_versions;
+                CREATE INDEX IF NOT EXISTS idx_deliveries_case
+                ON delivery_versions(case_id, exported_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_deliveries_summary
+                ON delivery_versions(summary_id, exported_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_deliveries_review
+                ON delivery_versions(review_id, exported_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_deliveries_document
+                ON delivery_versions(document_id, exported_at DESC);
+                COMMIT;
+                PRAGMA foreign_keys=on;
+                """
+            )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (14, MIGRATION_VERSIONS[14]),
         )

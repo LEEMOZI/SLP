@@ -100,7 +100,85 @@ def test_v7_migration_upgrades_delivery_tables(repository):
             11,
             12,
             13,
+            14,
         }
+
+
+def test_v14_migration_drops_legacy_version_id_fk(repository):
+    """v14 修复历史库：version_id 仍带旧外键时重建表去除（阶段 1.3 恢复演练发现）。"""
+    import sqlite3
+
+    from apps.workbench.backend.migrations import run_migrations
+    from apps.workbench.backend.tasks import TaskRepository
+
+    repository.initialize()
+    TaskRepository(repository).initialize()
+    with sqlite3.connect(repository.db_path) as conn:
+        # 模拟历史库：迁移 7 在修复前已应用，version_id 仍带旧外键
+        conn.executescript(
+            """
+            PRAGMA foreign_keys=off;
+            DROP TABLE delivery_versions;
+            CREATE TABLE delivery_versions (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(id),
+                summary_id TEXT REFERENCES research_summaries(id),
+                version_id TEXT NOT NULL REFERENCES research_summary_versions(id),
+                summary_title TEXT NOT NULL,
+                version_number INTEGER NOT NULL,
+                format TEXT NOT NULL,
+                status TEXT NOT NULL,
+                storage_key TEXT NOT NULL UNIQUE,
+                sha256 TEXT NOT NULL,
+                size_bytes INTEGER NOT NULL,
+                facts TEXT NOT NULL DEFAULT '{}',
+                issues TEXT NOT NULL DEFAULT '[]',
+                generator_provider TEXT,
+                actual_model TEXT,
+                task_id TEXT,
+                exported_at TEXT NOT NULL,
+                review_id TEXT REFERENCES contract_reviews(id),
+                kind TEXT NOT NULL DEFAULT 'summary',
+                document_id TEXT REFERENCES litigation_documents(id)
+            );
+            """
+        )
+        # 生产库的真实形态：kind=litigation_document 的多态 version_id
+        # 指向 litigation_document_versions，在 research_summary_versions 中不存在
+        conn.execute(
+            """
+            INSERT INTO delivery_versions (
+                id, case_id, summary_id, version_id, summary_title, version_number,
+                format, status, storage_key, sha256, size_bytes, exported_at, kind
+            ) VALUES ('dv-legacy', 'case-x', NULL, 'ghost-version-id', '诉讼文书交付', 1,
+                      'docx', 'final', 'sk-legacy', 'sha-legacy', 1,
+                      '2026-12-09T00:00:00', 'litigation_document')
+            """
+        )
+        conn.execute("DELETE FROM schema_migrations WHERE version = 14")
+        conn.commit()
+
+        # 只关心 version_id → research_summary_versions 的违规
+        # （测试行的 case_id 是占位值，与迁移 14 修复目标无关）
+        def rs_violations():
+            return [r for r in conn.execute("PRAGMA foreign_key_check") if r[2] == "research_summary_versions"]
+
+        # 修复前：外键校验应发现违规
+        assert rs_violations()
+
+        run_migrations(conn)
+
+        # 修复后：违规消除，数据保留
+        assert rs_violations() == []
+        row = conn.execute("SELECT id, version_id, kind FROM delivery_versions WHERE id='dv-legacy'").fetchone()
+        assert row == ("dv-legacy", "ghost-version-id", "litigation_document")
+        # version_id 不再有外键约束
+        fk_cols = [r[3] for r in conn.execute("PRAGMA foreign_key_list(delivery_versions)")]
+        assert "version_id" not in fk_cols
+
+        # 幂等：再跑一次不重建、不报错
+        run_migrations(conn)
+        assert rs_violations() == []
 
 
 def test_unconfirmed_review_cannot_export(review_export_client):
