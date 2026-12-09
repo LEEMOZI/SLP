@@ -10,6 +10,7 @@
 - http：streamable-http 于 :8766/mcp（Bearer 鉴权；未配 token 仅允许回环监听），
   /files/ 下载需 Bearer 或短期签名 URL（R1 安全项 3/4）
 """
+
 import hashlib
 import hmac
 import json
@@ -24,12 +25,13 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
+import blob_store as blob_store_mod
 import zstandard
 from fastmcp import FastMCP
 
 DB_DIR = Path(__file__).parent / "data" / "judgments"
 DELIVERY_DIR = Path.home() / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "SLP交付输出"
-EXTERNAL_BASE = os.environ.get("JUDGMENT_EXTERNAL_BASE", "http://100.66.217.64:8766")
+EXTERNAL_BASE = os.environ.get("JUDGMENT_EXTERNAL_BASE", "http://100.96.210.55:8766")
 
 mcp = FastMCP("judgment-search")
 _zctx = zstandard.ZstdDecompressor()
@@ -40,9 +42,16 @@ _HTTP_RUNTIME = {
     "token": "",  # main() 启动时填充；空=仅回环匿名（由启动守卫保证非回环必带 token）
     "files_ttl_s": max(60, int(os.environ.get("JUDGMENT_FILES_LINK_TTL_S", "604800"))),
 }
-_WEAK_TOKENS = frozenset({
-    "abcd1234ef", "local-internal-token", "changeme", "secret", "test", "token",
-})
+_WEAK_TOKENS = frozenset(
+    {
+        "abcd1234ef",
+        "local-internal-token",
+        "changeme",
+        "secret",
+        "test",
+        "token",
+    }
+)
 
 
 def _read_token_file(path: str) -> str:
@@ -75,7 +84,7 @@ def _guard_http_token(token: str, host: str, service: str) -> None:
     if token.lower() in _WEAK_TOKENS or len(token) < 16:
         print(
             f"[{service}] 拒绝启动：token 为默认/弱值（已知默认值或长度 <16）。"
-            "请改用随机长 token：python3 -c \"import secrets;print(secrets.token_hex(32))\"",
+            '请改用随机长 token：python3 -c "import secrets;print(secrets.token_hex(32))"',
             file=sys.stderr,
         )
         raise SystemExit(2)
@@ -117,8 +126,9 @@ def _files_request_authorized(request, token: str) -> bool:
     prefix = "/files/"
     if not raw.startswith(prefix):
         return False
-    expected = _files_signature(raw[len(prefix):], exp, token)
+    expected = _files_signature(raw[len(prefix) :], exp, token)
     return hmac.compare_digest(sig, expected)
+
 
 # 工具输出截断 + 落盘：避免单份判决书全文把 prompt 撑爆
 _TOOL_OUTPUT_MAX_CHARS = int(os.environ.get("JUDGMENT_TOOL_OUTPUT_MAX_CHARS", "4000"))
@@ -151,15 +161,17 @@ def _cap_tool_output(text: str, tool: str) -> str:
         f"offset={_TOOL_OUTPUT_MAX_CHARS}, max_chars=4000)。"
     )
 
+
 # 高频保护阈值：两档简化（去掉中间档以优化双词 AND 查询的探针速度）
 # 双词 AND 查询在大库 FTS 求交集本身就慢，EXISTS OFFSET 20000 比 OFFSET 200000 快 7-8x
-RANK_WINDOW = 20000     # 命中 ≤2万：全库 bm25 精确排序
+RANK_WINDOW = 20000  # 命中 ≤2万：全库 bm25 精确排序
 # 命中 >2万：入库序兜底（时间序≈相关性足够，且毫秒级返回）
 
 
 def _setup_logging():
     global logger
     import logging
+
     logger = logging.getLogger("judgment-search")
     if not logger.handlers:
         logger.setLevel(logging.INFO)
@@ -198,23 +210,24 @@ def _available_dbs() -> list[Path]:
     """列出已建好的年度库（按年份降序：新案优先）。未建完（无 done 标记）的自动跳过。"""
     return sorted(
         (p for p in DB_DIR.glob("judgments_*.db") if _year_done(p)),
-        key=lambda p: p.stem, reverse=True,
+        key=lambda p: p.stem,
+        reverse=True,
     )
 
 
 def _highlight(nr: str, terms: list[str], width: int = 120) -> str:
     """本地高亮：找第一个命中词的位置，返回前后文窗口。"""
     if not terms:
-        return nr[:width * 2]
+        return nr[: width * 2]
     pos = -1
     for t in terms:
         p = nr.find(t)
         if p >= 0 and (pos < 0 or p < pos):
             pos = p
     if pos < 0:
-        return nr[:width * 2]
+        return nr[: width * 2]
     start = max(0, pos - width)
-    return ("…" if start > 0 else "") + nr[start:pos + len(terms[0]) + width] + "…"
+    return ("…" if start > 0 else "") + nr[start : pos + len(terms[0]) + width] + "…"
 
 
 # 与 build_judgment_db.seg 同款：入库时 CJK 逐字空格化，查询侧必须同步转换，
@@ -227,9 +240,67 @@ def _seg(s: str) -> str:
 
 
 # 整句提问里的疑问/语气标记；单串长句按这些位置切分成关键词片段
-_SENTENCE_SPLIT = re.compile(
-    r"是否|能否|可否|如何|为什么|怎么|怎样|哪些|多少|何种|吗|？|。|，|,|、|；|;"
-)
+_SENTENCE_SPLIT = re.compile(r"是否|能否|可否|如何|为什么|怎么|怎样|哪些|多少|何种|吗|？|。|，|,|、|；|;")
+
+
+# ---- 全文 blob 外置读取层（2026-12-08 迁移后架构）----
+# B' 迁移：docs.nr_zst 内嵌 blob 拆分到 NAS pack 文件（nr_pack/nr_off/nr_plen 三列），
+# FTS 索引与元数据留本地。NAS 断连时检索列表仍可用，仅全文/摘要降级。
+_NAS_OFFLINE_MSG = "NAS 未挂载或离线，全文暂不可用；请检查 NAS 连接（挂载守护每 60s 自动重挂）后重试"
+
+_blob_store_instance = None
+
+
+def _blob_store() -> blob_store_mod.BlobStore:
+    global _blob_store_instance
+    if _blob_store_instance is None:
+        _blob_store_instance = blob_store_mod.open_blob_store()
+    return _blob_store_instance
+
+
+_ext_cols_cache: dict[Path, bool] = {}
+
+
+def _has_ext_cols(db_path: Path) -> bool:
+    """该分库是否为外置 blob 架构（docs 有 nr_pack 列），按库缓存。"""
+    cached = _ext_cols_cache.get(db_path)
+    if cached is not None:
+        return cached
+    has = False
+    try:
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            cols = {r[1] for r in con.execute("PRAGMA table_info(docs)")}
+            has = "nr_pack" in cols
+        finally:
+            con.close()
+    except sqlite3.Error:
+        has = False
+    _ext_cols_cache[db_path] = has
+    return has
+
+
+def _fetch_cols(db_path: Path) -> str:
+    """按库架构返回 Phase 2 取数列（旧内嵌库取 nr_zst，外置库取 pack 三元组）。"""
+    if _has_ext_cols(db_path):
+        return (
+            "d.id, d.ah, d.ajmc, d.fy, d.ssdq, d.ajlx, d.slcx, d.cprq, d.ay, d.nr_len, d.nr_pack, d.nr_off, d.nr_plen"
+        )
+    return "d.id, d.ah, d.ajmc, d.fy, d.ssdq, d.ajlx, d.slcx, d.cprq, d.ay, d.nr_len, d.nr_zst"
+
+
+def _fetch_text(row, year: str, zctx: zstandard.ZstdDecompressor) -> tuple[str | None, str]:
+    """按行取全文。返回 (text, status)：ok / nas_offline / missing。
+    兼容两种架构：nr_zst 内嵌（迁移前）与 nr_pack 外置（迁移后）。"""
+    keys = set(row.keys())
+    if "nr_zst" in keys and row["nr_zst"] is not None:
+        return zctx.decompress(row["nr_zst"]).decode("utf-8", errors="replace"), "ok"
+    if "nr_pack" not in keys or row["nr_pack"] is None:
+        return None, "missing"
+    data = _blob_store().read(str(year), row["nr_pack"], row["nr_off"], row["nr_plen"])
+    if data is None:
+        return None, "nas_offline"
+    return zctx.decompress(data).decode("utf-8", errors="replace"), "ok"
 
 
 def _query_terms(query: str) -> list[str]:
@@ -295,17 +366,20 @@ def search_judgment(
         """单个年份库的检索。预算耗尽时立即返回空结果，供并行调度快速收尾。"""
         year = int(re.search(r"(\d{4})", db_path.stem).group(1))
         if time.perf_counter() > deadline:
-            return {"results": [], "rank_note": None,
-                    "timed_out": True, "attempted": False}
+            return {
+                "results": [],
+                "rank_note": None,
+                "nas_offline": 0,
+                "timed_out": True,
+                "attempted": False,
+            }
 
         rows, rank_note, hit_deadline = [], None, False
         zctx = zstandard.ZstdDecompressor()  # 每线程独立，避免共享实例的线程安全问题
         con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         con.row_factory = sqlite3.Row
         # 单库内部的长查询同样受总预算约束：SQLite 每 1000 个 VM 步回调一次
-        con.set_progress_handler(
-            lambda: 1 if time.perf_counter() > deadline else 0, 1000
-        )
+        con.set_progress_handler(lambda: 1 if time.perf_counter() > deadline else 0, 1000)
         try:
             # ── Phase 1: 探针 + 排序（纯 FTS 表，无 JOIN，无 BLOB）──────
             # 优化 1: 探针用 EXISTS OFFSET 20000，只扫到第 20001 行就停
@@ -313,7 +387,8 @@ def search_judgment(
             # 优化 2: 两档简化（去掉中间档），>2万命中直接入库序兜底
             over_cap = con.execute(
                 "SELECT EXISTS(SELECT 1 FROM docs_fts WHERE docs_fts MATCH ? LIMIT 1 OFFSET ?)",
-                (expr, RANK_WINDOW)).fetchone()[0]
+                (expr, RANK_WINDOW),
+            ).fetchone()[0]
 
             # 取比 per_db 多 10 倍的 rowids，防止结构化过滤后数量不够
             fetch_cap = min(per_db * 10, 20000)  # 排序阶段最多取 2 万 rowids
@@ -334,21 +409,35 @@ def search_judgment(
                 # AND 零命中 → 降级部分匹配（OR），按相关性排序，避免整句提问 0 召回
                 over_cap = con.execute(
                     "SELECT EXISTS(SELECT 1 FROM docs_fts WHERE docs_fts MATCH ? LIMIT 1 OFFSET ?)",
-                    (or_expr, RANK_WINDOW)).fetchone()[0]
+                    (or_expr, RANK_WINDOW),
+                ).fetchone()[0]
                 if over_cap:
-                    top_rids = [r[0] for r in con.execute(
-                        "SELECT rowid FROM docs_fts WHERE docs_fts MATCH ? ORDER BY rowid LIMIT ?",
-                        (or_expr, fetch_cap)).fetchall()]
+                    top_rids = [
+                        r[0]
+                        for r in con.execute(
+                            "SELECT rowid FROM docs_fts WHERE docs_fts MATCH ? ORDER BY rowid LIMIT ?",
+                            (or_expr, fetch_cap),
+                        ).fetchall()
+                    ]
                 else:
-                    top_rids = [r[0] for r in con.execute(
-                        "SELECT rowid FROM docs_fts WHERE docs_fts MATCH ? ORDER BY bm25(docs_fts) LIMIT ?",
-                        (or_expr, fetch_cap)).fetchall()]
+                    top_rids = [
+                        r[0]
+                        for r in con.execute(
+                            "SELECT rowid FROM docs_fts WHERE docs_fts MATCH ? ORDER BY bm25(docs_fts) LIMIT ?",
+                            (or_expr, fetch_cap),
+                        ).fetchall()
+                    ]
                 if top_rids:
                     rank_note = f"{year}(部分匹配)"
 
             if not top_rids:
-                return {"results": [], "rank_note": rank_note,
-                        "timed_out": False, "attempted": True}
+                return {
+                    "results": [],
+                    "rank_note": rank_note,
+                    "nas_offline": 0,
+                    "timed_out": False,
+                    "attempted": True,
+                }
 
             # ── Phase 2: 批量取数（JOIN docs 带过滤条件）────────────────
             # 优化：先取排序 rowids，再用 IN 查询 docs，避免排序阶段 JOIN BLOB 大字段
@@ -370,37 +459,49 @@ def search_judgment(
                 filter_params.append(f"%{case_type}%")
 
             placeholders = ",".join("?" * len(top_rids))
-            cols = ("d.id, d.ah, d.ajmc, d.fy, d.ssdq, d.ajlx, d.slcx, d.cprq,"
-                    " d.ay, d.nr_len, d.nr_zst")
+            cols = _fetch_cols(db_path)
             where_filter = (" AND " + " AND ".join(conds)) if conds else ""
-            fetch_sql = (f"SELECT {cols} FROM docs d WHERE d.id IN ({placeholders})"
-                         f"{where_filter} LIMIT ?")
+            fetch_sql = f"SELECT {cols} FROM docs d WHERE d.id IN ({placeholders}){where_filter} LIMIT ?"
             fetch_params = top_rids + filter_params + [per_db]
 
+            nas_offline_count = 0
             for r in con.execute(fetch_sql, fetch_params):
-                nr = zctx.decompress(r["nr_zst"]).decode("utf-8", errors="replace")
-                rows.append({
-                    "db": db_path.stem.replace("judgments_", ""),
-                    "rowid": r["id"],
-                    "案号": r["ah"],
-                    "案件名称": r["ajmc"],
-                    "法院": r["fy"],
-                    "地区": r["ssdq"],
-                    "类型": r["ajlx"],
-                    "程序": r["slcx"],
-                    "裁判日期": r["cprq"],
-                    "案由": r["ay"],
-                    "全文长度": r["nr_len"],
-                    "摘要": _highlight(nr, terms),
-                })
+                nr, status = _fetch_text(r, str(year), zctx)
+                if status == "ok":
+                    summary = _highlight(nr, terms)
+                else:
+                    # NAS 离线/缺失：检索列表不受影响，仅摘要降级
+                    nas_offline_count += 1
+                    summary = "（全文暂不可用：NAS 离线）"
+                rows.append(
+                    {
+                        "db": db_path.stem.replace("judgments_", ""),
+                        "rowid": r["id"],
+                        "案号": r["ah"],
+                        "案件名称": r["ajmc"],
+                        "法院": r["fy"],
+                        "地区": r["ssdq"],
+                        "类型": r["ajlx"],
+                        "程序": r["slcx"],
+                        "裁判日期": r["cprq"],
+                        "案由": r["ay"],
+                        "全文长度": r["nr_len"],
+                        "摘要": summary,
+                    }
+                )
         except sqlite3.OperationalError as exc:
             if "interrupt" in str(exc).lower():
                 hit_deadline = True
             # 其它 OperationalError：该年 fts 表为空或未建
         finally:
             con.close()
-        return {"results": rows, "rank_note": rank_note,
-                "timed_out": hit_deadline, "attempted": True}
+        return {
+            "results": rows,
+            "rank_note": rank_note,
+            "nas_offline": nas_offline_count,
+            "timed_out": hit_deadline,
+            "attempted": True,
+        }
 
     selected = []
     for db_path in all_dbs:
@@ -414,6 +515,7 @@ def search_judgment(
     workers = max(1, min(int(os.environ.get("JUDGMENT_SEARCH_WORKERS", "6")), 8))
     results, searched, timed_out = [], 0, False
     rank_notes = []  # 未做全库相关性排序的年份（高频保护触发记录）
+    nas_offline_total = 0
     if selected:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [pool.submit(_search_one, p) for p in selected]
@@ -426,18 +528,25 @@ def search_judgment(
                 if part["attempted"]:
                     searched += 1
                 results.extend(part["results"])
+                nas_offline_total += part.get("nas_offline", 0)
                 if part["rank_note"]:
                     rank_notes.append(part["rank_note"])
                 timed_out = timed_out or part["timed_out"]
 
     # bm25 越小越相关；跨库按库内排名合并：取每库前 limit 条再全局截断
-    results = results[:limit * 3]
+    results = results[: limit * 3]
     elapsed = time.perf_counter() - t0
     out = {
         "query": query,
-        "filters": {"court": court, "cause": cause, "case_type": case_type,
-                    "date_from": date_from, "date_to": date_to,
-                    "year_from": year_from, "year_to": year_to},
+        "filters": {
+            "court": court,
+            "cause": cause,
+            "case_type": case_type,
+            "date_from": date_from,
+            "date_to": date_to,
+            "year_from": year_from,
+            "year_to": year_to,
+        },
         "searched_years": searched,
         "available_years": len(all_dbs),
         "total_hits_shown": len(results[:limit]),
@@ -453,8 +562,11 @@ def search_judgment(
             "或增加 court / cause / case_type 过滤后重试。"
         )
     if rank_notes:
-        out["rank_note"] = ("高频保护，以下年份未做全库相关性排序 → " + "、".join(rank_notes)
-                            + "；建议添加过滤条件或使用更精确关键词")
+        out["rank_note"] = (
+            "高频保护，以下年份未做全库相关性排序 → " + "、".join(rank_notes) + "；建议添加过滤条件或使用更精确关键词"
+        )
+    if nas_offline_total:
+        out["fulltext_degraded"] = f"{nas_offline_total} 条结果摘要降级：{_NAS_OFFLINE_MSG}"
     logger.info("search_judgment | %r | %s hits | %.3fs", query, len(results[:limit]), elapsed)
     return _cap_tool_output(json.dumps(out, ensure_ascii=False, indent=2), "search_judgment")
 
@@ -470,23 +582,50 @@ def get_judgment(db: str, rowid: int) -> str:
     _setup_logging()
     db_path = DB_DIR / f"judgments_{db}.db"
     if not db_path.exists():
-        return f"库不存在：{db_path.name}。可用年份：{[p.stem.replace('judgments_','') for p in _available_dbs()]}"
+        return f"库不存在：{db_path.name}。可用年份：{[p.stem.replace('judgments_', '') for p in _available_dbs()]}"
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
         r = con.execute("SELECT * FROM docs WHERE id=?", (int(rowid),)).fetchone()
         if not r:
             return f"未找到 rowid={rowid}"
-        nr = _zctx.decompress(r["nr_zst"]).decode("utf-8", errors="replace")
-        meta = {k: r[k] for k in ("ah", "ajmc", "fy", "ssdq", "ajlx", "slcx", "cprq", "ay", "fl", "nr_len")}
-        out = {"db": db, "rowid": rowid, **meta, "全文": nr}
-        logger.info("get_judgment | %s/%s | %s 字", db, rowid, r["nr_len"])
+        nr, status = _fetch_text(r, str(db), _zctx)
+        meta = {
+            k: r[k]
+            for k in (
+                "ah",
+                "ajmc",
+                "fy",
+                "ssdq",
+                "ajlx",
+                "slcx",
+                "cprq",
+                "ay",
+                "fl",
+                "nr_len",
+            )
+        }
+        if status == "ok":
+            out = {"db": db, "rowid": rowid, **meta, "全文": nr}
+        else:
+            # NAS 离线降级：返回元数据 + 明确状态说明，模型可据此向用户解释
+            reason = _NAS_OFFLINE_MSG if status == "nas_offline" else "该文书无全文数据"
+            out = {
+                "db": db,
+                "rowid": rowid,
+                **meta,
+                "全文": None,
+                "全文状态": reason,
+                "提示": "检索列表与元数据不受影响；NAS 恢复后重试即可取回全文",
+            }
+        logger.info("get_judgment | %s/%s | %s | %s 字", db, rowid, status, r["nr_len"])
         return _cap_tool_output(json.dumps(out, ensure_ascii=False, indent=2), "get_judgment")
     finally:
         con.close()
 
 
 # ---------- 交付链路（与 law-search 同款）----------
+
 
 def _ensure_delivery_dir() -> Path:
     target = DELIVERY_DIR
@@ -517,6 +656,16 @@ def export_judgment(db: str, rowid: int, filename: str = "") -> str:
         data = json.loads(raw)
     except json.JSONDecodeError:
         return raw  # 错误信息透传
+    if data.get("全文") is None:
+        return json.dumps(
+            {
+                "status": "blocked",
+                "reason": data.get("全文状态", "全文不可用"),
+                "提示": data.get("提示", ""),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
     name = filename.strip() or (data.get("ah") or f"judgment_{db}_{rowid}").replace("/", "_")
     name = re.sub(r"[^\w\u4e00-\u9fff\-]", "_", name).strip("_") or "judgment"
     target = _ensure_delivery_dir()
@@ -527,16 +676,25 @@ def export_judgment(db: str, rowid: int, filename: str = "") -> str:
         full = f"{name}_{counter}.txt"
         dest = target / full
         counter += 1
-    body = (f"{data.get('ajmc','')}\n{data.get('ah','')} | {data.get('fy','')} | "
-            f"{data.get('cprq','')}\n案由：{data.get('ay','')}\n{'='*40}\n"
-            f"{data.get('全文','')}")
+    body = (
+        f"{data.get('ajmc', '')}\n{data.get('ah', '')} | {data.get('fy', '')} | "
+        f"{data.get('cprq', '')}\n案由：{data.get('ay', '')}\n{'=' * 40}\n"
+        f"{data.get('全文', '')}"
+    )
     dest.write_text(body, encoding="utf-8")
     url = _build_file_url(full)
     logger.info("export_judgment | %s/%s -> %s", db, rowid, full)
-    return json.dumps({"status": "ok", "filename": full, "url": url,
-                       "size_bytes": len(body.encode()),
-                       "icloud_sync": "已写入 iCloud，iPhone「文件」App 可见"},
-                      ensure_ascii=False, indent=2)
+    return json.dumps(
+        {
+            "status": "ok",
+            "filename": full,
+            "url": url,
+            "size_bytes": len(body.encode()),
+            "icloud_sync": "已写入 iCloud，iPhone「文件」App 可见",
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
 
 
 @mcp.tool()
@@ -564,16 +722,25 @@ def export_result(content: str, filename: str = "", format: str = "txt") -> str:
         counter += 1
     dest.write_text(content, encoding="utf-8")
     logger.info("export_result | %s | %s B", full, len(content.encode()))
-    return json.dumps({"status": "ok", "filename": full,
-                       "url": _build_file_url(full),
-                       "size_bytes": len(content.encode()),
-                       "icloud_sync": "已写入 iCloud，iPhone「文件」App 可见"},
-                      ensure_ascii=False, indent=2)
+    return json.dumps(
+        {
+            "status": "ok",
+            "filename": full,
+            "url": _build_file_url(full),
+            "size_bytes": len(content.encode()),
+            "icloud_sync": "已写入 iCloud，iPhone「文件」App 可见",
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
 
 
 @mcp.tool()
 def deliver_file(file_path: str, filename: str = "") -> str:
     """将已生成的任意格式文件（docx/pptx/xlsx/pdf 等）原样复制到 iCloud 交付目录并返回 URL。
+
+    阶段 1.5：源文件白名单限制——仅允许 process-generated 目录（tool_outputs/tmp）
+    和案件工作区（~/.slp-workbench/dev/files/deliveries），并校验文件大小/类型。
 
     Args:
         file_path: 源文件绝对路径（必填）
@@ -586,6 +753,41 @@ def deliver_file(file_path: str, filename: str = "") -> str:
     src_path = Path(os.path.expanduser(src)).resolve()
     if not src_path.is_file():
         return f"文件不存在：{src_path}"
+
+    # 阶段 1.5：源文件白名单校验
+    # 白名单：允许的源文件目录
+    # - tool_outputs/：MCP 工具输出目录
+    # - tmp/：临时文件目录
+    # - ~/.slp-workbench/dev/files/：案件材料目录
+    # - ~/.slp-workbench/dev/deliveries/：交付文件目录
+    home = Path.home()
+    allowed_dirs = [
+        Path.cwd() / "tool_outputs",
+        Path.cwd() / "tmp",
+        home / ".slp-workbench" / "dev" / "files",
+        home / ".slp-workbench" / "dev" / "deliveries",
+    ]
+    try:
+        src_in_whitelist = any(str(src_path).startswith(str(d)) for d in allowed_dirs)
+    except Exception:
+        src_in_whitelist = False
+
+    if not src_in_whitelist:
+        return f"源文件不在白名单目录内：{src_path}\n允许的目录：{', '.join(str(d) for d in allowed_dirs)}"
+
+    # 文件大小限制（100MB）
+    MAX_SIZE = 100 * 1024 * 1024
+    try:
+        file_size = src_path.stat().st_size
+    except Exception as exc:
+        return f"无法读取文件大小：{exc}"
+    if file_size > MAX_SIZE:
+        return f"文件过大（{file_size} 字节），最大允许 100MB"
+
+    # 文件扩展名白名单
+    allowed_extensions = {".docx", ".pdf", ".xlsx", ".pptx", ".txt", ".md", ".html", ".htm", ".csv", ".json"}
+    if src_path.suffix.lower() not in allowed_extensions:
+        return f"不支持的文件类型：{src_path.suffix}\n允许的扩展名：{', '.join(sorted(allowed_extensions))}"
     if filename and filename.strip():
         base = re.sub(r"[^\w\u4e00-\u9fff\-]", "_", filename.strip()).strip("_") or "file"
         full = f"{base}{src_path.suffix}"
@@ -600,12 +802,18 @@ def deliver_file(file_path: str, filename: str = "") -> str:
     if not dest.exists():
         shutil.copy2(src_path, dest)
     logger.info("deliver_file | %s -> %s", src_path, dest.name)
-    return json.dumps({"status": "ok", "filename": dest.name,
-                       "url": _build_file_url(dest.name),
-                       "size_bytes": dest.stat().st_size,
-                       "format": dest.suffix.lstrip(".") or "unknown",
-                       "icloud_sync": "已写入 iCloud（原格式不变）"},
-                      ensure_ascii=False, indent=2)
+    return json.dumps(
+        {
+            "status": "ok",
+            "filename": dest.name,
+            "url": _build_file_url(dest.name),
+            "size_bytes": dest.stat().st_size,
+            "format": dest.suffix.lstrip(".") or "unknown",
+            "icloud_sync": "已写入 iCloud（原格式不变）",
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
 
 
 def _build_http_app():
@@ -650,15 +858,22 @@ def _build_http_app():
                 con.close()
             except sqlite3.Error:
                 pass
-        return JSONResponse({"service": "judgment-search", "years": len(dbs),
-                             "docs_total": total, "status": "ok"})
+        return JSONResponse(
+            {
+                "service": "judgment-search",
+                "years": len(dbs),
+                "docs_total": total,
+                "status": "ok",
+            }
+        )
 
     async def root(_r):
         return PlainTextResponse(
             "judgment-search MCP server\n"
             "- endpoint: /mcp (streamable HTTP)\n"
             "- files:    /files/<filename>\n"
-            f"- auth:     Bearer Token ({token[:4]}****)\n")
+            f"- auth:     Bearer Token ({token[:4]}****)\n"
+        )
 
     # stateless_http：不维护会话。检索类工具调用可能长达 60s+，客户端超时后
     # 取消请求会触发 mcp 库的 "Request already responded to" 断言并让整个会话
@@ -680,32 +895,39 @@ def _build_http_app():
 
 def main():
     import argparse
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--transport", default="stdio", choices=["stdio", "http"])
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8766)
     ap.add_argument(
-        "--auth-token", default="",
+        "--auth-token",
+        default="",
         help="Bearer Token（http 模式必备；空=仅回环匿名，非回环监听时拒绝启动）",
     )
     ap.add_argument(
-        "--auth-token-from-file", default="",
+        "--auth-token-from-file",
+        default="",
         help="从文件读取 Bearer Token（首行，文件权限应 0600）；--auth-token 优先",
     )
     args = ap.parse_args()
     _setup_logging()
 
     if args.transport == "http":
-        token = (args.auth_token or _read_token_file(args.auth_token_from_file)
-                 or os.environ.get("JUDGMENT_TOKEN", ""))
+        token = args.auth_token or _read_token_file(args.auth_token_from_file) or os.environ.get("JUDGMENT_TOKEN", "")
         _guard_http_token(token, args.host, "judgment-search")
         _HTTP_RUNTIME["token"] = token
 
     if args.transport == "http":
         import uvicorn
+
         app = _build_http_app()
-        logger.info("judgment-search http on %s:%s | dbs=%s",
-                    args.host, args.port, len(_available_dbs()))
+        logger.info(
+            "judgment-search http on %s:%s | dbs=%s",
+            args.host,
+            args.port,
+            len(_available_dbs()),
+        )
         uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     else:
         mcp.run()

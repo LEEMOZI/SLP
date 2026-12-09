@@ -24,11 +24,10 @@ import signal
 import sys
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
-from typing import List, Optional
 
-from fastmcp import FastMCP, Context
+from fastmcp import Context, FastMCP
 
 BASE_DIR = Path(__file__).resolve().parent
 LOG_PATH = BASE_DIR / "logs" / "server.log"
@@ -48,11 +47,7 @@ def _vector_store_signal() -> dict:
         mtime = db_file.stat().st_mtime
     except Exception:
         return {}
-    stamp = (
-        datetime.fromtimestamp(mtime, timezone.utc)
-        .isoformat(timespec="seconds")
-        .replace("+00:00", "Z")
-    )
+    stamp = datetime.fromtimestamp(mtime, UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
     return {"vector_store_modified_at": stamp}
 
 
@@ -69,7 +64,10 @@ def configure_logger() -> logging.Logger:
             datefmt="%Y-%m-%d %H:%M:%S",
         )
         file_handler = logging.handlers.RotatingFileHandler(
-            LOG_PATH, maxBytes=10 * 1024 * 1024, backupCount=5, encoding="utf-8",
+            LOG_PATH,
+            maxBytes=10 * 1024 * 1024,
+            backupCount=5,
+            encoding="utf-8",
         )
         file_handler.setFormatter(formatter)
         stderr_handler = logging.StreamHandler(sys.stderr)
@@ -96,7 +94,7 @@ _SPILL_DIR = Path(
 )
 
 
-def _spill_text(text: str, tool: str) -> Optional[Path]:
+def _spill_text(text: str, tool: str) -> Path | None:
     """把完整输出落盘，返回路径；失败返回 None。"""
     try:
         _SPILL_DIR.mkdir(parents=True, exist_ok=True)
@@ -121,6 +119,7 @@ def _cap_tool_output(text: str, tool: str) -> str:
         f'需要剩余内容时调用 read_document(file_path="{spill}", '
         f"offset={_TOOL_OUTPUT_MAX_CHARS}, max_chars=4000)。"
     )
+
 
 mcp = FastMCP("law-search")
 
@@ -162,7 +161,9 @@ def _log_allowed_roots() -> None:
     if required:
         logger.warning(
             "授权目录不存在或不可读（%d/%d）：%s",
-            len(required), len(ALLOWED_ROOTS), ", ".join(required),
+            len(required),
+            len(ALLOWED_ROOTS),
+            ", ".join(required),
         )
     if DSH_UPLOADS_ROOT in missing:
         logger.info("DSH 上传区尚未创建（首次上传时自动创建）：%s", DSH_UPLOADS_ROOT)
@@ -242,9 +243,7 @@ def _warmup_pipeline() -> None:
             started = time.perf_counter()
             pipeline = _get_pipeline()
             pipeline.warmup()
-            logger.info(
-                "Pipeline warmup finished in %.2fs", time.perf_counter() - started
-            )
+            logger.info("Pipeline warmup finished in %.2fs", time.perf_counter() - started)
         except Exception as exc:  # noqa: BLE001 — 预热失败仅记录，不阻断服务
             logger.warning("Pipeline warmup skipped/failed: %s", exc)
 
@@ -285,16 +284,15 @@ def _make_stream_reporter(ctx: Context, started: float):
             _fire(ctx.info(f"流式生成开始 | 首 token {now - started:.1f}s"))
             return
 
-        if (
-            now - state["last_push_at"] >= 1.5
-            or state["chars"] - state["last_push_chars"] >= 400
-        ):
+        if now - state["last_push_at"] >= 1.5 or state["chars"] - state["last_push_chars"] >= 400:
             state["last_push_at"] = now
             state["last_push_chars"] = state["chars"]
-            _fire(ctx.report_progress(
-                float(state["chars"]),
-                message=f"已生成 {state['chars']} 字",
-            ))
+            _fire(
+                ctx.report_progress(
+                    float(state["chars"]),
+                    message=f"已生成 {state['chars']} 字",
+                )
+            )
 
     return on_delta
 
@@ -362,7 +360,12 @@ async def search_law(
         logger.warning("Rejected oversized search request | len=%s", len(clean_question))
         return f"查询内容过长（{len(clean_question)} 字），请精简至 {_MAX_INPUT_CHARS} 字以内。"
 
-    logger.info("Tool call received | question=%r | top_k=%s | quality=%s", clean_question, top_k, quality)
+    logger.info(
+        "Tool call received | question=%r | top_k=%s | quality=%s",
+        clean_question,
+        top_k,
+        quality,
+    )
 
     try:
         pipeline = _get_pipeline()
@@ -379,22 +382,20 @@ async def search_law(
         )
         logger.info(
             "search_law finished | chars=%s | total=%.2fs",
-            len(final_answer), time.perf_counter() - started,
+            len(final_answer),
+            time.perf_counter() - started,
         )
         return _cap_tool_output(final_answer, "search_law")
 
-    except asyncio.TimeoutError:
-        logger.error("search_law timed out after %ss", _PIPELINE_TIMEOUT_SEC)
+    except TimeoutError:
+        logger.exception("search_law timed out after %ss", _PIPELINE_TIMEOUT_SEC)
         return (
             f"本地法律检索超时（{_PIPELINE_TIMEOUT_SEC}s）。"
             "可能原因：LM Studio 模型加载中 / 内存不足 / 网络延迟。请稍后重试。"
         )
     except Exception:
         logger.exception("search_law failed after %.2fs", time.perf_counter() - started)
-        return (
-            "本地法律检索暂时无法完成。请查看本地日志 "
-            f"{LOG_PATH} 以定位错误。"
-        )
+        return f"本地法律检索暂时无法完成。请查看本地日志 {LOG_PATH} 以定位错误。"
 
 
 # ---------------------------------------------------------------------------
@@ -432,7 +433,11 @@ async def write_litigation(
     """
     started = time.perf_counter()
 
-    for _field, _val in [("case_facts", case_facts), ("parties", parties), ("claims", claims)]:
+    for _field, _val in [
+        ("case_facts", case_facts),
+        ("parties", parties),
+        ("claims", claims),
+    ]:
         if _val and len(_val) > _MAX_INPUT_CHARS:
             return f"{_field} 内容过长（{len(_val)} 字），请精简至 {_MAX_INPUT_CHARS} 字以内。"
 
@@ -452,19 +457,16 @@ async def write_litigation(
         )
         logger.info(
             "write_litigation finished | ok=%s | doc_type=%s | chars=%s | total=%.2fs",
-            result["ok"], result["doc_type"], len(result["final"]),
+            result["ok"],
+            result["doc_type"],
+            len(result["final"]),
             time.perf_counter() - started,
         )
         return result["final"]
 
     except Exception:
-        logger.exception(
-            "write_litigation failed after %.2fs", time.perf_counter() - started
-        )
-        return (
-            "文书起草暂时无法完成。请查看本地日志 "
-            f"{LOG_PATH} 以定位错误。"
-        )
+        logger.exception("write_litigation failed after %.2fs", time.perf_counter() - started)
+        return f"文书起草暂时无法完成。请查看本地日志 {LOG_PATH} 以定位错误。"
 
 
 # ---------------------------------------------------------------------------
@@ -520,19 +522,16 @@ async def review_contract(
         )
         logger.info(
             "review_contract finished | ok=%s | file=%s | chars=%s | total=%.2fs",
-            result["ok"], file_path, len(result["final"]),
+            result["ok"],
+            file_path,
+            len(result["final"]),
             time.perf_counter() - started,
         )
         return result["final"]
 
     except Exception:
-        logger.exception(
-            "review_contract failed after %.2fs", time.perf_counter() - started
-        )
-        return (
-            "合同审查暂时无法完成。请查看本地日志 "
-            f"{LOG_PATH} 以定位错误。"
-        )
+        logger.exception("review_contract failed after %.2fs", time.perf_counter() - started)
+        return f"合同审查暂时无法完成。请查看本地日志 {LOG_PATH} 以定位错误。"
 
 
 # ---------------------------------------------------------------------------
@@ -566,7 +565,11 @@ async def evaluate_evidence(
     """
     started = time.perf_counter()
 
-    for _field, _val in [("evidence_text", evidence_text), ("case_facts", case_facts), ("claims", claims)]:
+    for _field, _val in [
+        ("evidence_text", evidence_text),
+        ("case_facts", case_facts),
+        ("claims", claims),
+    ]:
         if _val and len(_val) > _MAX_INPUT_CHARS:
             return f"{_field} 内容过长（{len(_val)} 字），请精简至 {_MAX_INPUT_CHARS} 字以内。"
 
@@ -584,23 +587,21 @@ async def evaluate_evidence(
         )
         logger.info(
             "evaluate_evidence finished | ok=%s | chars=%s | total=%.2fs",
-            result["ok"], len(result["final"]), time.perf_counter() - started,
+            result["ok"],
+            len(result["final"]),
+            time.perf_counter() - started,
         )
         return result["final"]
 
     except Exception:
-        logger.exception(
-            "evaluate_evidence failed after %.2fs", time.perf_counter() - started
-        )
-        return (
-            "证据评估暂时无法完成。请查看本地日志 "
-            f"{LOG_PATH} 以定位错误。"
-        )
+        logger.exception("evaluate_evidence failed after %.2fs", time.perf_counter() - started)
+        return f"证据评估暂时无法完成。请查看本地日志 {LOG_PATH} 以定位错误。"
 
 
 # ---------------------------------------------------------------------------
 # search_case：案例检索（case_library，指导性案例等）——与 search_law 独立
 # ---------------------------------------------------------------------------
+
 
 @mcp.tool()
 async def search_case(question: str, top_k: int = 6) -> str:
@@ -629,19 +630,17 @@ async def search_case(question: str, top_k: int = 6) -> str:
         from core.retrieval_service import get_retriever
 
         items, _timing = await asyncio.to_thread(
-            get_retriever().search_cases, clean_question, top_k=max(1, min(top_k, 20)),
+            get_retriever().search_cases,
+            clean_question,
+            top_k=max(1, min(top_k, 20)),
         )
         if not items:
-            return (
-                "本地案例库暂未检索到与该问题相关的案例。"
-                "可尝试调整关键词，或改用 search_law 检索法条依据。"
-            )
+            return "本地案例库暂未检索到与该问题相关的案例。可尝试调整关键词，或改用 search_law 检索法条依据。"
 
         lines = [f"共检索到 {len(items)} 条相关案例（按相关性排序）：", ""]
         for i, item in enumerate(items, 1):
             meta = item.get("metadata") or {}
-            title = (item.get("title") or meta.get("document_title")
-                     or meta.get("filename") or "未命名案例")
+            title = item.get("title") or meta.get("document_title") or meta.get("filename") or "未命名案例"
             page = item.get("page") or meta.get("page_number") or ""
             if page in ("None", None, ""):
                 page = ""
@@ -654,21 +653,21 @@ async def search_case(question: str, top_k: int = 6) -> str:
 
         logger.info(
             "search_case finished | question=%r | hits=%s | total=%.2fs",
-            clean_question, len(items), time.perf_counter() - started,
+            clean_question,
+            len(items),
+            time.perf_counter() - started,
         )
         return _cap_tool_output("\n".join(lines), "search_case")
 
     except Exception:
         logger.exception("search_case failed after %.2fs", time.perf_counter() - started)
-        return (
-            "案例检索暂时无法完成。请查看本地日志 "
-            f"{LOG_PATH} 以定位错误。"
-        )
+        return f"案例检索暂时无法完成。请查看本地日志 {LOG_PATH} 以定位错误。"
 
 
 # ---------------------------------------------------------------------------
 # search_reference：工具书/业务学习/操作指引检索（reference_library）——独立库
 # ---------------------------------------------------------------------------
+
 
 @_register
 async def search_reference(question: str, top_k: int = 6) -> str:
@@ -692,19 +691,19 @@ async def search_reference(question: str, top_k: int = 6) -> str:
         from core.retrieval_service import get_retriever
 
         items, _timing = await asyncio.to_thread(
-            get_retriever().search_reference, clean_question, top_k=max(1, min(top_k, 20)),
+            get_retriever().search_reference,
+            clean_question,
+            top_k=max(1, min(top_k, 20)),
         )
         if not items:
             return (
-                "本地工具书/业务指引库暂未检索到与该问题相关的内容。"
-                "可尝试调整关键词，或改用 search_law 检索法条依据。"
+                "本地工具书/业务指引库暂未检索到与该问题相关的内容。可尝试调整关键词，或改用 search_law 检索法条依据。"
             )
 
         lines = [f"共检索到 {len(items)} 条相关内容（按相关性排序）：", ""]
         for i, item in enumerate(items, 1):
             meta = item.get("metadata") or {}
-            title = (item.get("title") or meta.get("document_title")
-                     or meta.get("filename") or "未命名条目")
+            title = item.get("title") or meta.get("document_title") or meta.get("filename") or "未命名条目"
             page = item.get("page") or meta.get("page_number") or ""
             if page in ("None", None, ""):
                 page = ""
@@ -717,16 +716,15 @@ async def search_reference(question: str, top_k: int = 6) -> str:
 
         logger.info(
             "search_reference finished | question=%r | hits=%s | total=%.2fs",
-            clean_question, len(items), time.perf_counter() - started,
+            clean_question,
+            len(items),
+            time.perf_counter() - started,
         )
         return _cap_tool_output("\n".join(lines), "search_reference")
 
     except Exception:
         logger.exception("search_reference failed after %.2fs", time.perf_counter() - started)
-        return (
-            "工具书/业务指引检索暂时无法完成。请查看本地日志 "
-            f"{LOG_PATH} 以定位错误。"
-        )
+        return f"工具书/业务指引检索暂时无法完成。请查看本地日志 {LOG_PATH} 以定位错误。"
 
 
 # ---------------------------------------------------------------------------
@@ -741,7 +739,6 @@ def _get_chroma_admin_client():
     global _CHROMA_ADMIN_CLIENT
     if _CHROMA_ADMIN_CLIENT is None:
         import chromadb
-
         from config import CHROMA_PATH
 
         _CHROMA_ADMIN_CLIENT = chromadb.PersistentClient(path=str(CHROMA_PATH))
@@ -835,9 +832,7 @@ def chroma_status() -> str:
 
         p = Path(HASH_INDEX_FILE)
         if p.exists():
-            result["hash_index_mtime"] = datetime.fromtimestamp(
-                p.stat().st_mtime
-            ).strftime("%Y-%m-%d %H:%M:%S")
+            result["hash_index_mtime"] = datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
     except Exception as exc:
         result["errors"].append(f"hash index inspect failed: {exc!r}")
 
@@ -845,7 +840,9 @@ def chroma_status() -> str:
 
     logger.info(
         "chroma_status | ok=%s | chunks=%s | fill_rate=%s | errors=%s",
-        result["ok"], result["total_chunks"], result["law_name_fill_rate"],
+        result["ok"],
+        result["total_chunks"],
+        result["law_name_fill_rate"],
         len(result["errors"]),
     )
     return _json.dumps(result, ensure_ascii=False, indent=2)
@@ -853,8 +850,8 @@ def chroma_status() -> str:
 
 @_register
 def ingest_rebuild(
-    libraries: Optional[List[str]] = None,
-    limit: Optional[int] = None,
+    libraries: list[str] | None = None,
+    limit: int | None = None,
     confirm: bool = False,
 ) -> str:
     """重建/增量更新本地法律知识库（封装 ingest.py）。
@@ -890,8 +887,12 @@ def ingest_rebuild(
         "error": None,
     }
 
-    logger.info("ingest_rebuild start | mode=%s | libraries=%s | limit=%s",
-                result["mode"], libraries, limit)
+    logger.info(
+        "ingest_rebuild start | mode=%s | libraries=%s | limit=%s",
+        result["mode"],
+        libraries,
+        limit,
+    )
 
     try:
         proc = subprocess.run(
@@ -947,6 +948,7 @@ def search_external(
         JSON 字符串，包含搜索结果文本和元数据。
     """
     import json as _json
+
     from core.web_search import web_search
 
     text, meta = web_search(
@@ -963,6 +965,7 @@ def search_external(
 # read_document：通用文档解析（PDF / Office / 图片 / 纯文本 → 纯文本）
 # ---------------------------------------------------------------------------
 
+
 @mcp.tool()
 def read_document(file_path: str, offset: int = 0, max_chars: int = 4000) -> str:
     """读取文档文件并返回提取的纯文本内容（分页返回，避免单次输出撑爆上下文）。
@@ -978,6 +981,7 @@ def read_document(file_path: str, offset: int = 0, max_chars: int = 4000) -> str
         max_chars: 单次返回的最大字符数（默认 4000，上限 8000）。
     """
     import json as _json
+
     from core.contract_review import extract_text
 
     started = time.perf_counter()
@@ -988,12 +992,10 @@ def read_document(file_path: str, offset: int = 0, max_chars: int = 4000) -> str
 
     # 授权目录检查（与 contract_review.ALLOWED_ROOTS 保持一致）
     from core.contract_review import ALLOWED_ROOTS as _CONTRACT_ALLOWED_ROOTS
+
     real_path = os.path.realpath(os.path.expanduser(path))
     if not any(real_path.startswith(r + os.sep) or real_path == r for r in _CONTRACT_ALLOWED_ROOTS):
-        return (
-            f"文件路径不在授权目录内（{real_path}）。"
-            f"仅限：{', '.join(_CONTRACT_ALLOWED_ROOTS)}。"
-        )
+        return f"文件路径不在授权目录内（{real_path}）。仅限：{', '.join(_CONTRACT_ALLOWED_ROOTS)}。"
 
     if not os.path.isfile(real_path):
         return f"文件不存在：{real_path}"
@@ -1007,7 +1009,7 @@ def read_document(file_path: str, offset: int = 0, max_chars: int = 4000) -> str
         meta["chars"] = total
         meta["offset"] = start
         meta["max_chars"] = page
-        segment = text[start:start + page]
+        segment = text[start : start + page]
 
         if start > 0 or len(segment) < total:
             meta["truncated"] = True
@@ -1017,7 +1019,10 @@ def read_document(file_path: str, offset: int = 0, max_chars: int = 4000) -> str
         result = {"text": segment, "metadata": meta}
         logger.info(
             "read_document | file=%s | total=%s | returned=%s | offset=%s | %.2fs",
-            real_path, total, len(segment), start,
+            real_path,
+            total,
+            len(segment),
+            start,
             time.perf_counter() - started,
         )
         return _json.dumps(result, ensure_ascii=False, indent=2)
@@ -1041,16 +1046,23 @@ def read_document(file_path: str, offset: int = 0, max_chars: int = 4000) -> str
 _DELIVERY_DIR = Path.home() / "SLP交付输出"
 
 # 运行时确定的外部可达基址（Tailscale IP 或 --host）
-_EXTERNAL_BASE = os.environ.get("LAW_SEARCH_EXTERNAL_BASE", "http://100.66.217.64:8765")
+_EXTERNAL_BASE = os.environ.get("LAW_SEARCH_EXTERNAL_BASE", "http://100.96.210.55:8765")
 
 # ---- R1 安全项 3/4：HTTP token 运行时 + /files/ 签名下载 ----
 _HTTP_RUNTIME = {
     "token": "",  # __main__ 启动时填充；空=仅回环匿名（启动守卫保证非回环必带 token）
     "files_ttl_s": max(60, int(os.environ.get("LAW_FILES_LINK_TTL_S", "604800"))),
 }
-_WEAK_TOKENS = frozenset({
-    "abcd1234ef", "local-internal-token", "changeme", "secret", "test", "token",
-})
+_WEAK_TOKENS = frozenset(
+    {
+        "abcd1234ef",
+        "local-internal-token",
+        "changeme",
+        "secret",
+        "test",
+        "token",
+    }
+)
 
 
 def _read_token_file(path: str) -> str:
@@ -1083,7 +1095,7 @@ def _guard_http_token(token: str, host: str, service: str) -> None:
     if token.lower() in _WEAK_TOKENS or len(token) < 16:
         print(
             f"[{service}] 拒绝启动：token 为默认/弱值（已知默认值或长度 <16）。"
-            "请改用随机长 token：python3 -c \"import secrets;print(secrets.token_hex(32))\"",
+            '请改用随机长 token：python3 -c "import secrets;print(secrets.token_hex(32))"',
             file=sys.stderr,
         )
         raise SystemExit(2)
@@ -1115,7 +1127,7 @@ def _files_request_authorized(request, token: str) -> bool:
     prefix = "/files/"
     if not raw.startswith(prefix):
         return False
-    expected = _files_signature(raw[len(prefix):], exp, token)
+    expected = _files_signature(raw[len(prefix) :], exp, token)
     return hmac.compare_digest(sig, expected)
 
 
@@ -1173,6 +1185,8 @@ def _prepare_case(case_id: str, source_docs: str) -> dict:
     """校验/登记案件；空 case_id 表示 draft，不做正式交付门禁。"""
     from core.case_registry import (
         check_case,
+    )
+    from core.case_registry import (
         open_case as _open_case,
     )
 
@@ -1357,7 +1371,10 @@ def export_result(
         )
         logger.info(
             "export_result | case=%s | file=%s | verify=%s | %.3fs",
-            safe_case, full_name, verification["status"], elapsed,
+            safe_case,
+            full_name,
+            verification["status"],
+            elapsed,
         )
         return _json.dumps(result, ensure_ascii=False, indent=2)
 
@@ -1386,6 +1403,9 @@ def deliver_file(
     正式交付必须提供 case_id 和 source_docs；交付前会校验案号、日期、金额，
     不一致时进入 _quarantine 并返回 blocked。
 
+    阶段 1.5：源文件白名单限制——仅允许 process-generated 目录（tool_outputs/tmp）
+    和案件工作区（~/.slp-workbench/dev/files/deliveries），并校验文件大小/类型。
+
     Args:
         file_path: 源文件的绝对路径（必填）。
         filename: 交付后的文件名（含扩展名）。留空则沿用源文件名。
@@ -1404,8 +1424,7 @@ def deliver_file(
     )
     from core.observability import record_tool
 
-    started = time.perf_counter()
-
+    # 阶段 1.5：源文件白名单校验
     src = (file_path or "").strip()
     if not src:
         return "文件路径不能为空。"
@@ -1413,6 +1432,60 @@ def deliver_file(
     src_path = Path(os.path.expanduser(src)).resolve()
     if not src_path.is_file():
         return f"文件不存在：{src_path}"
+
+    # 白名单：允许的源文件目录
+    # - tool_outputs/：MCP 工具输出目录
+    # - tmp/：临时文件目录
+    # - ~/.slp-workbench/dev/files/：案件材料目录
+    # - ~/.slp-workbench/dev/deliveries/：交付文件目录
+    home = Path.home()
+    allowed_dirs = [
+        Path.cwd() / "tool_outputs",
+        Path.cwd() / "tmp",
+        home / ".slp-workbench" / "dev" / "files",
+        home / ".slp-workbench" / "dev" / "deliveries",
+    ]
+    try:
+        src_in_whitelist = any(str(src_path).startswith(str(d)) for d in allowed_dirs)
+    except Exception:
+        src_in_whitelist = False
+
+    if not src_in_whitelist:
+        record_tool(
+            tool="deliver_file",
+            status="blocked",
+            reason="source_path_not_whitelisted",
+            extra={"source_path": str(src_path)},
+        )
+        return f"源文件不在白名单目录内：{src_path}\n允许的目录：{', '.join(str(d) for d in allowed_dirs)}"
+
+    # 文件大小限制（100MB）
+    MAX_SIZE = 100 * 1024 * 1024
+    try:
+        file_size = src_path.stat().st_size
+    except Exception as exc:
+        return f"无法读取文件大小：{exc}"
+    if file_size > MAX_SIZE:
+        record_tool(
+            tool="deliver_file",
+            status="blocked",
+            reason="file_too_large",
+            extra={"source_path": str(src_path), "size": file_size},
+        )
+        return f"文件过大（{file_size} 字节），最大允许 100MB"
+
+    # 文件扩展名白名单
+    allowed_extensions = {".docx", ".pdf", ".xlsx", ".pptx", ".txt", ".md", ".html", ".htm", ".csv", ".json"}
+    if src_path.suffix.lower() not in allowed_extensions:
+        record_tool(
+            tool="deliver_file",
+            status="blocked",
+            reason="file_extension_not_whitelisted",
+            extra={"source_path": str(src_path), "extension": src_path.suffix},
+        )
+        return f"不支持的文件类型：{src_path.suffix}\n允许的扩展名：{', '.join(sorted(allowed_extensions))}"
+
+    started = time.perf_counter()
 
     case = _prepare_case(case_id, source_docs)
     if not case["ok"]:
@@ -1474,7 +1547,9 @@ def deliver_file(
             )
             logger.warning(
                 "deliver_file blocked | case=%s | file=%s | mismatches=%s",
-                safe_case, dest_path.name, verification["mismatches"],
+                safe_case,
+                dest_path.name,
+                verification["mismatches"],
             )
             return _json.dumps(
                 {
@@ -1527,7 +1602,12 @@ def deliver_file(
         )
         logger.info(
             "deliver_file | case=%s | %s -> %s | verify=%s | size=%s | %.3fs",
-            safe_case, src_path, dest_path.name, verification["status"], size, elapsed,
+            safe_case,
+            src_path,
+            dest_path.name,
+            verification["status"],
+            size,
+            elapsed,
         )
         return _json.dumps(result, ensure_ascii=False, indent=2)
 
@@ -1559,21 +1639,31 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="law-search MCP server")
     parser.add_argument(
-        "--transport", choices=["stdio", "http", "sse"], default="stdio",
+        "--transport",
+        choices=["stdio", "http", "sse"],
+        default="stdio",
         help="MCP transport（默认 stdio；http=streamable HTTP / sse=SSE 供远程 client 接入）",
     )
     parser.add_argument("--host", default="127.0.0.1", help="HTTP/SSE 监听地址")
     parser.add_argument("--port", type=int, default=8765, help="HTTP/SSE 监听端口")
     parser.add_argument(
-        "--auth-token", "--token", dest="auth_token", default="",
+        "--auth-token",
+        "--token",
+        dest="auth_token",
+        default="",
         help="Bearer Token 鉴权密钥（空=不启用鉴权；可传固定字符串或 'auto' 自动生成）；短别名 --token 与 run_cloud.sh / 文档一致",
     )
     parser.add_argument(
-        "--auth-token-file", "--token-file", dest="auth_token_file", default="",
+        "--auth-token-file",
+        "--token-file",
+        dest="auth_token_file",
+        default="",
         help="将 token 写入指定文件（方便客户端读取）；短别名 --token-file",
     )
     parser.add_argument(
-        "--auth-token-from-file", dest="auth_token_from_file", default="",
+        "--auth-token-from-file",
+        dest="auth_token_from_file",
+        default="",
         help="从文件读取 Bearer Token（首行，文件权限应 0600）；--auth-token 优先",
     )
     args = parser.parse_args()
@@ -1600,7 +1690,8 @@ if __name__ == "__main__":
 
         logger.info(
             "Bearer Token 鉴权已就绪（transport=%s, token_len=%s）。所有非 PUBLIC_PATHS/FILES 请求必须带 Header: Authorization: Bearer <token>，否则返回 401。",
-            args.transport, len(actual_token),
+            args.transport,
+            len(actual_token),
         )
     elif args.auth_token and args.transport == "stdio":
         logger.warning("--auth-token 在 stdio transport 下无效，已忽略（stdio 由父进程挂载，不走 HTTP）。")
@@ -1620,10 +1711,10 @@ if __name__ == "__main__":
         另外在外层 Starlette 注册 /health /healthz / 三个公开路由（无需鉴权），
         修掉 fastmcp http_app 不自带 /health 造成的 404 误导。
         """
+        from starlette.applications import Starlette
         from starlette.middleware.base import BaseHTTPMiddleware
         from starlette.responses import JSONResponse, PlainTextResponse
-        from starlette.applications import Starlette
-        from starlette.routing import Route, Mount
+        from starlette.routing import Mount, Route
         from starlette.staticfiles import StaticFiles
 
         _token = token  # closure
@@ -1669,7 +1760,8 @@ if __name__ == "__main__":
                         return await call_next(request)
                     logger.warning("files-download | %s | %s | denied", client, path)
                     return JSONResponse(
-                        {"error": "Missing or invalid download token"}, status_code=401,
+                        {"error": "Missing or invalid download token"},
+                        status_code=401,
                     )
                 auth_header = request.headers.get("Authorization", "")
                 if not auth_header.startswith("Bearer "):
@@ -1721,10 +1813,16 @@ if __name__ == "__main__":
             # 注意：lifespan 必须显式传入外层 Starlette，否则 SessionManager task group
             # 不会初始化 → RuntimeError 500（2026-09-03 实测坑点）
             asgi_app = _build_wrapped_app(mcp_app, actual_token, lifespan=mcp_app.lifespan)
-            logger.info("HTTP(streamable) + Bearer Token 鉴权 | uvicorn 启动 | 端点: %s", endpoint)
+            logger.info(
+                "HTTP(streamable) + Bearer Token 鉴权 | uvicorn 启动 | 端点: %s",
+                endpoint,
+            )
         else:
             asgi_app = mcp_app
-            logger.info("HTTP(streamable) | uvicorn 启动（无鉴权，仅限 loopback） | 端点: %s", endpoint)
+            logger.info(
+                "HTTP(streamable) | uvicorn 启动（无鉴权，仅限 loopback） | 端点: %s",
+                endpoint,
+            )
         uvicorn.run(asgi_app, host=args.host, port=args.port)
 
     elif args.transport == "sse":
