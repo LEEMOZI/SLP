@@ -1,3 +1,10 @@
+import os
+
+# 阶段 1.4：security middleware 兼容测试环境。默认禁用 token 校验（token 空串），
+# Host 白名单包含 TestClient 默认的 testserver。
+os.environ["SLP_WORKBENCH_TOKEN"] = ""
+os.environ["SLP_WORKBENCH_ALLOWED_HOSTS"] = "testserver,127.0.0.1:8780,localhost:8780,127.0.0.1,localhost"
+
 import pytest
 from fastapi.testclient import TestClient
 

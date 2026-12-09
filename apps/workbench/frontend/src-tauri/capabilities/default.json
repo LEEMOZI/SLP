@@ -11,8 +11,7 @@
     {
       "identifier": "fs:default",
       "allow": [
-        { "path": "**" },
-        { "path": "$HOME/**" }
+        { "path": "$HOME/.slp-workbench/**" }
       ]
     }
   ]

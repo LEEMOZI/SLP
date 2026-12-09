@@ -82,10 +82,30 @@ export class ApiRequestError extends Error {
   }
 }
 
+/**
+ * 阶段 1.4：工作台 API 内部 token。
+ * 分发版：后端在 index.html 注入 <meta name="slp-token">（跨源页面读不到）；
+ * 开发版：start.sh 导出 VITE_SLP_TOKEN 给 vite。
+ * 未配置时为空串，后端同样跳过校验（开发/测试模式）。
+ */
+function resolveInternalToken(): string {
+  if (typeof document !== "undefined") {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="slp-token"]');
+    const fromMeta = meta?.getAttribute("content");
+    if (fromMeta) return fromMeta;
+  }
+  return (import.meta.env.VITE_SLP_TOKEN as string | undefined) ?? "";
+}
+
+const INTERNAL_TOKEN = resolveInternalToken();
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (typeof init?.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
+  }
+  if (INTERNAL_TOKEN) {
+    headers.set("X-SLP-Token", INTERNAL_TOKEN);
   }
   const response = await fetch(url, { ...init, headers });
   if (!response.ok) {
@@ -327,7 +347,9 @@ export const api = {
       body: JSON.stringify({ case_id: caseId, outcome, delay_ms: 50 }),
     }),
   streamTask: (taskId: string, onEvent: (task: TaskDetail) => void, onDone: () => void) => {
-    const es = new EventSource(`/api/tasks/${taskId}/stream`);
+    // EventSource 无法自定义请求头，SSE 端点接受 ?token= 查询参数（后端仅对 /stream 放行）
+    const query = INTERNAL_TOKEN ? `?token=${encodeURIComponent(INTERNAL_TOKEN)}` : "";
+    const es = new EventSource(`/api/tasks/${taskId}/stream${query}`);
     es.onmessage = (e) => {
       const task = JSON.parse(e.data) as TaskDetail;
       onEvent(task);

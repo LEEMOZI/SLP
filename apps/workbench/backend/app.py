@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 import sqlite3
 import tempfile
@@ -17,7 +18,7 @@ from fastapi import (
     Request,
     UploadFile,
 )
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .case_facts import (
@@ -156,6 +157,11 @@ from .searches import (
     SearchHistory,
     SearchNotFoundError,
     SearchValidationError,
+)
+from .security import (
+    install_security_middleware,
+    resolve_allowed_hosts,
+    resolve_internal_token,
 )
 from .summaries import (
     SummaryConfirmationError,
@@ -337,6 +343,19 @@ def create_app(
     app.state.summary_repository = summary_repository
     app.state.summary_handler = summary_handler
     app.state.capability_gateway = capability_gateway
+
+    # 阶段 1.4：Host 白名单 + /api 内部 token（审计 §6.3）。
+    # token 未配置时跳过 /api 校验（开发/测试模式），Host 校验始终生效。
+    internal_token = resolve_internal_token()
+    if not internal_token:
+        logging.getLogger(__name__).warning(
+            "SLP_WORKBENCH_TOKEN 未配置：/api 内部 token 校验已禁用（仅限开发/测试环境）"
+        )
+    install_security_middleware(
+        app,
+        token=internal_token,
+        allowed_hosts=resolve_allowed_hosts(),
+    )
 
     # R1 安全项 6：前端页面由本服务直接提供（frontendDist=http://127.0.0.1:8780），
     # Tauri 不会向远程 URL 加载的页面注入 CSP，安全头必须在这里下发。
@@ -1944,7 +1963,18 @@ def create_app(
 
         @app.get("/", include_in_schema=False)
         def index():
-            return FileResponse(frontend_dist / "index.html")
+            html_path = frontend_dist / "index.html"
+            if internal_token:
+                # 把内部 token 注入页面，前端 api.ts 从 meta 标签读取并随请求携带。
+                # 跨源页面受同源策略限制读不到这份 HTML，token 不会泄露给第三方站点。
+                html = html_path.read_text(encoding="utf-8")
+                html = html.replace(
+                    "</head>",
+                    f'<meta name="slp-token" content="{internal_token}"></head>',
+                    1,
+                )
+                return HTMLResponse(html)
+            return FileResponse(html_path)
     else:
 
         @app.get("/", include_in_schema=False)

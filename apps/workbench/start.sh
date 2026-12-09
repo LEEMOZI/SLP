@@ -27,6 +27,20 @@ if [[ -z "${SLP_CAPABILITY_ADAPTER_TOKEN:-}" ]]; then
   export SLP_CAPABILITY_ADAPTER_TOKEN="$(cat "$TOKEN_FILE")"
 fi
 
+# 阶段 1.4：工作台 API 内部 token（同 adapter token 机制，但独立文件）
+WORKBENCH_TOKEN_FILE="${SLP_WORKBENCH_TOKEN_FILE:-$HOME/.slp-workbench/dev/workbench.token}"
+if [[ -z "${SLP_WORKBENCH_TOKEN:-}" ]]; then
+  if [[ ! -s "$WORKBENCH_TOKEN_FILE" ]]; then
+    mkdir -p "$(dirname "$WORKBENCH_TOKEN_FILE")"
+    umask 077
+    "$VENV" -c 'import secrets; print(secrets.token_hex(32))' > "$WORKBENCH_TOKEN_FILE" \
+      || python3 -c 'import secrets; print(secrets.token_hex(32))' > "$WORKBENCH_TOKEN_FILE"
+  fi
+  export SLP_WORKBENCH_TOKEN="$(cat "$WORKBENCH_TOKEN_FILE")"
+fi
+# 注入 vite dev 前端（api.ts 读取 import.meta.env.VITE_SLP_TOKEN）
+export VITE_SLP_TOKEN="$SLP_WORKBENCH_TOKEN"
+
 start_sidecar() {
   echo "==> 启动 Capability Adapter sidecar (127.0.0.1:8790)"
   "$VENV" -m uvicorn apps.capability_adapter.app:app \
