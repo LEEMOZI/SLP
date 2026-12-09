@@ -42,6 +42,7 @@ jobs:
           python -m venv .venv
           source .venv/bin/activate
           pip install -r apps/workbench/requirements.txt
+          pip install -r apps/capability_adapter/requirements.txt
           pip install pytest pytest-cov
 
       - name: Run tests
