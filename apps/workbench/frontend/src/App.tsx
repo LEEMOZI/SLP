@@ -7,6 +7,7 @@ import CaseDashboard from "./CaseDashboard";
 import CaseEditDialog from "./CaseEditDialog";
 import CaseFactSheetPanel from "./CaseFactSheetPanel";
 import CaseTimeline from "./CaseTimeline";
+import CaseWorkspace from "./CaseWorkspace";
 import ClientsDialog from "./ClientsDialog";
 import HomeOverview from "./HomeOverview";
 import ContractReviewPanel from "./ContractReviewPanel";
@@ -328,6 +329,9 @@ export default function App() {
           <span>Mac Studio 本机环境</span>
           <span className="environment-divider" />
           <strong>{readiness ? `${readiness.available_count}/${readiness.total_count} 项服务可用` : "正在检查服务"}</strong>
+          <button className="button secondary small" type="button" onClick={runUpdateCheck} title="检查更新">
+            <span aria-hidden="true">🔄</span> 检查更新
+          </button>
         </div>
       </header>
 
