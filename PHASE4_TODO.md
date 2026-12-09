@@ -198,12 +198,23 @@
 **验证**: `bash scripts/ci_health_check.sh` 通过
 
 #### 4.6.2 E2E 测试
-**状态**: R3 引入端到端测试基建，待补充
+**状态**: ✅ 已完成
 
-**待完成**:
-- [ ] 关键路径 E2E 测试（客户→咨询→案件→任务→交付）
-- [ ] 升级路径 E2E 测试
-- [ ] 离线使用测试
+**完成内容**:
+- [x] 关键路径 E2E 测试（客户→咨询→案件→任务→交付）
+- [x] 升级路径 E2E 测试
+- [x] 离线使用测试
+
+**实现说明**:
+- 新建 `apps/workbench/tests/e2e/` 包
+  * `test_contracts.py` - 服务契约测试（11 项）
+  * `test_e2e_workflow.py` - 关键路径 E2E（3 项）
+  * `test_recovery.py` - 中断恢复测试（3 项）
+  * `test_large_files.py` - 大文件处理测试（3 项）
+  * `test_live_services.py` - 服务健康检查（4 项，已有）
+- 新建 `scripts/run_e2e.sh` 测试脚本
+- 新建 `docs/E2E_TESTING.md` 文档
+- 集成到 CI/CD：`.github/workflows/build.yml`
 
 ### 4.7 文档完善
 
