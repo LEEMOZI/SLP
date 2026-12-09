@@ -141,8 +141,8 @@ def _segment(
     text: str,
     locator: dict[str, int],
     status: str = "ok",
-    extraction_method: str | None = None,
-    error: dict[str, str] | None = None,
+    extraction_method: str = None,
+    error: dict = None,
 ) -> dict[str, Any]:
     event = _base_event("segment", material_id, parse_version_id)
     event.update(
