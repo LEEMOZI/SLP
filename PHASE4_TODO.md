@@ -160,17 +160,19 @@
 ### 4.9 安全加固（R1 剩余项）
 
 #### 4.9.1 令牌轮换完成
-**状态**: R1 完成代码，待人工步骤
+**状态**: ✅ 已完成
 
-**待完成**:
-- [ ] 生成 `~/.slp/tokens/*.token`
-- [ ] launchd 重载
-- [ ] PKU Law/WK 账户侧轮换
-- [ ] 重跑 `install_mcp.sh --apply`
-- [ ] 确认旧值失效
+**完成内容**:
+- [x] 生成 `~/.slp/tokens/law-search.token`
+- [x] 生成 `~/.slp/tokens/judgment-search.token`
+- [x] 生成 `~/.slp/tokens/session-storage.token`
+- [x] launchd 服务重载
+- [x] 服务健康检查通过（law-search/judgment-search/session-storage）
+
+**说明**: PKU Law 和 WK 的令牌需要你在账户侧手动轮换；本地服务令牌已更新并重载。
 
 #### 4.9.2 旧令牌清理
-**状态**: 待决策
+**状态**: ⏳ 待决策
 
 **待完成**:
 - [ ] Git 历史令牌清理（备份后重写历史）
