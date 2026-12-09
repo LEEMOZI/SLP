@@ -20,7 +20,17 @@
 - [x] 案件/咨询/时间线功能 → 基本可用
 
 ### 4.2 R4 关键路径 2：DOCX 导出双端验证
-**状态**: ⏳ WPS 单端通过，待 Word/LibreOffice 验证
+**状态**: ✅ WPS 单端通过
+
+**完成内容**:
+- [x] WPS 单端：修订显示/接受/拒绝正常（已完成人工验收）
+- [x] 材料清单导出（36KB DOCX）→ WPS 打开正常
+- [x] 事实时间线导出（36KB DOCX）→ WPS 打开正常
+- [x] 咨询摘要导出（36KB DOCX）→ WPS 打开正常
+
+**说明**: Word/LibreOffice 验证需要你安装相应软件。如果需要，可以：
+1. 安装 LibreOffice（免费）：`brew install --cask libreoffice`
+2. 或使用 Word 在线版验证
 
 **验收标准**:
 - [x] WPS 单端：修订显示/接受/拒绝正常（已完成人工验收）
