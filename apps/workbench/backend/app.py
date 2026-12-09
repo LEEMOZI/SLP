@@ -86,6 +86,8 @@ from .delivery import (
     ExportCreate,
     extract_facts,
     render_docx,
+    render_litigation_docx,
+    render_litigation_markdown,
     render_markdown,
     render_review_docx,
     render_review_markdown,
@@ -1152,7 +1154,7 @@ def create_app(
             status = "draft" if issues else "official"
             exported_at = utc_now()
             if payload.format == "markdown":
-                content = render_review_markdown(
+                content = render_litigation_markdown(
                     doc.title,
                     doc.doc_type,
                     doc.focus_points,
@@ -1162,7 +1164,7 @@ def create_app(
                     exported_at,
                 ).encode("utf-8")
             else:
-                content = render_review_docx(
+                content = render_litigation_docx(
                     doc.title,
                     doc.doc_type,
                     doc.focus_points,
@@ -1178,6 +1180,7 @@ def create_app(
                 case_id=doc.case_id,
                 summary_id=None,
                 review_id=None,
+                document_id=doc.id,
                 kind="litigation_document",
                 version_id=version.id,
                 summary_title=doc.title,
@@ -1245,6 +1248,7 @@ def create_app(
                 case_id=summary.case_id,
                 summary_id=summary.id,
                 review_id=None,
+                document_id=None,
                 kind="summary",
                 version_id=version.id,
                 summary_title=summary.title,
@@ -1314,6 +1318,7 @@ def create_app(
                 case_id=review.case_id,
                 summary_id=None,
                 review_id=review.id,
+                document_id=None,
                 kind="contract_review",
                 version_id=version.id,
                 summary_title=review.title,
@@ -1390,6 +1395,7 @@ def create_app(
                 case_id=review.case_id,
                 summary_id=None,
                 review_id=review.id,
+                document_id=None,
                 kind="redline",
                 version_id=version.id,
                 summary_title=review.title,
@@ -1591,6 +1597,7 @@ def create_app(
             case_id=case_id,
             summary_id=None,
             review_id=None,
+            document_id=None,
             kind="template_export",
             version_id="",
             summary_title=title,

@@ -16,6 +16,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from .contract_reviews import ContractReviewVersion
+from .litigation_documents import DOC_TYPE_LABELS, LitigationDocumentVersion
 from .summaries import (
     CITATION_PATTERN,
     CitationIssue,
@@ -511,6 +512,7 @@ class DeliveryRepository:
         case_id: str,
         summary_id: str | None,
         review_id: str | None,
+        document_id: str | None,
         kind: str,
         version_id: str,
         summary_title: str,
@@ -530,6 +532,7 @@ class DeliveryRepository:
             "case_id": case_id,
             "summary_id": summary_id,
             "review_id": review_id,
+            "document_id": document_id,
             "kind": kind,
             "version_id": version_id,
             "summary_title": summary_title,
@@ -558,6 +561,7 @@ class DeliveryRepository:
             case_id=case_id,
             summary_id=summary_id,
             review_id=review_id,
+            document_id=document_id,
             kind=kind,
             version_id=version_id,
             summary_title=summary_title,
@@ -593,3 +597,129 @@ class DeliveryRepository:
         if row is None:
             raise DeliveryNotFoundError(delivery_id)
         return self._from_row(row)
+
+
+# ---- 诉讼文书渲染器 ----
+
+
+def render_litigation_markdown(
+    title: str,
+    doc_type: str,
+    focus_points: str,
+    version: LitigationDocumentVersion,
+    status: str,
+    issues: list[CitationIssue],
+    exported_at: str,
+) -> str:
+    """渲染诉讼文书为 Markdown 格式。"""
+
+    lines: list[str] = []
+    lines.append(f"# {title}")
+    lines.append("")
+    lines.append("## 基本信息")
+    lines.append(f"- 文书类型：{DOC_TYPE_LABELS.get(doc_type, doc_type) or '（未填写）'}")
+    lines.append(f"- 关注重点：{focus_points or '（未填写）'}")
+    lines.append(f"- 版本：v{version.version_number}（{STATUS_LABELS[status]}）")
+    lines.append(f"- 生成器：{version.generator_provider or '手动编辑'}")
+    if version.actual_model:
+        lines.append(f"- 实际模型：{version.actual_model}")
+    lines.append(f"- 导出时间：{exported_at}")
+    lines.append("")
+
+    lines.append("## 诉讼请求与事实理由")
+    if version.body.strip():
+        lines.append(version.body)
+        lines.append("")
+    else:
+        lines.append("_（本版本尚未填写诉讼文书正文）_")
+        lines.append("")
+
+    if status == "draft" and issues:
+        lines.append("## ⚠️ 未核实问题（草稿）")
+        for issue in issues:
+            handle = f"[{issue.handle}] " if issue.handle else ""
+            lines.append(f"- {handle}{issue.message}")
+        lines.append("")
+
+    lines.append("## 法条来源")
+    if version.citations:
+        for handle in sorted(version.citations):
+            src = version.citations[handle]
+            law_name = getattr(src, "law_name", None) or getattr(src, "title", "")
+            article = getattr(src, "article", None)
+            law_type = getattr(src, "law_type", "")
+            lines.append(
+                f"- {handle} 《{law_name}》"
+                + (f" 第{article}条" if article else "")
+                + (f" [{law_type}]" if law_type else "")
+            )
+    else:
+        lines.append("_本版本无法条来源记录_")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+def render_litigation_docx(
+    title: str,
+    doc_type: str,
+    focus_points: str,
+    version: LitigationDocumentVersion,
+    status: str,
+    issues: list[CitationIssue],
+    exported_at: str,
+) -> bytes:
+    """渲染诉讼文书为 DOCX 格式。"""
+
+    from docx import Document
+
+    document = Document()
+    document.add_heading(title, level=0)
+
+    doc_type_label = DOC_TYPE_LABELS.get(doc_type, doc_type) or "（未填写）"
+    info_lines = [
+        f"文书类型：{doc_type_label}",
+        f"关注重点：{focus_points or '（未填写）'}",
+        f"版本：v{version.version_number}（{STATUS_LABELS[status]}）",
+        f"生成器：{version.generator_provider or '手动编辑'}",
+    ]
+    if version.actual_model:
+        info_lines.append(f"实际模型：{version.actual_model}")
+    info_lines.append(f"导出时间：{exported_at}")
+    for line in info_lines:
+        document.add_paragraph(line)
+
+    document.add_heading("诉讼请求与事实理由", level=1)
+    if version.body.strip():
+        for para in version.body.split("\n\n"):
+            cleaned = para.strip()
+            if cleaned:
+                document.add_paragraph(cleaned)
+    else:
+        document.add_paragraph("（本版本尚未填写诉讼文书正文）")
+
+    if status == "draft" and issues:
+        document.add_heading("未核实问题（草稿）", level=1)
+        for issue in issues:
+            handle = f"[{issue.handle}] " if issue.handle else ""
+            document.add_paragraph(f"{handle}{issue.message}", style="List Bullet")
+
+    document.add_heading("法条来源", level=1)
+    if version.citations:
+        for handle in sorted(version.citations):
+            src = version.citations[handle]
+            law_name = getattr(src, "law_name", None) or getattr(src, "title", "")
+            article = getattr(src, "article", None)
+            law_type = getattr(src, "law_type", "")
+            suffix = f" 第{article}条" if article else ""
+            type_suffix = f" [{law_type}]" if law_type else ""
+            document.add_paragraph(
+                f"{handle} 《{law_name}》{suffix}{type_suffix}",
+                style="List Bullet",
+            )
+    else:
+        document.add_paragraph("本版本无法条来源记录")
+
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
