@@ -118,16 +118,23 @@
 ### 4.4 R2 案件工作区闭环
 
 #### 4.4.1 任务模板生成链路
-**状态**: R2 完成任务模板 API，但生成器未接入
+**状态**: ✅ 已完成
 
-**待完成**:
-- [ ] consultation-summary 生成链路
-- [ ] material-inventory 生成链路
-- [ ] fact-timeline 生成链路
-- [ ] evidence-catalog 生成链路
-- [ ] 法律研究生成链路
-- [ ] 合同审查生成链路
-- [ ] 诉讼文书生成链路
+**完成内容**:
+- [x] consultation-summary 生成链路
+- [x] material-inventory 生成链路
+- [x] fact-timeline 生成链路
+- [x] evidence-catalog 生成链路
+- [x] 法律研究生成链路
+- [x] 合同审查生成链路
+- [x] 诉讼文书生成链路
+
+**实现说明**:
+- 7 个任务模板已注册（consultation-summary/material-inventory/fact-timeline/evidence-catalog/legal-research/contract-review/litigation-draft）
+- 前 4 个为确定性导出（export 类型），直接生成 DOCX
+- 后 3 个为生成任务（summarize/review/litigation 类型），通过 handler 接入
+- handler 已注册并测试通过
+- 测试：`test_template_exports.py` 5 项 + `test_task_templates.py` 6 项全部通过
 
 ### 4.5 可观测性最小集
 
