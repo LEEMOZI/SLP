@@ -2,7 +2,6 @@ import asyncio
 import json
 import logging
 import os
-import sqlite3
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -75,6 +74,7 @@ from .contract_reviews import (
 from .contract_reviews import (
     validate_version as validate_review_version,
 )
+from .db import connect as db_connect
 from .delivery import (
     check_traceability,
     DeliveryList,
@@ -236,11 +236,8 @@ def startup_selfcheck(
     probe.write_text("ok", encoding="utf-8")
     probe.unlink()
 
-    connection = sqlite3.connect(str(db_path), timeout=2.0)
-    try:
+    with db_connect(db_path, timeout=2.0, busy_timeout=0) as connection:
         connection.execute("SELECT 1").fetchone()
-    finally:
-        connection.close()
 
     if adapter_url is None:
         adapter_url = os.getenv("SLP_CAPABILITY_ADAPTER_URL", "http://127.0.0.1:8790")

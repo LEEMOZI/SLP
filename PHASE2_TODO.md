@@ -63,14 +63,17 @@ class DeliveryVersion(BaseModel):
 
 **修复方案**: 新增 `render_litigation_markdown` 和 `render_litigation_docx` 函数
 
-## P1 问题修复
-
 ### 2.4 修正数据库外键
 **文件**: `apps/workbench/backend/db.py:15-30`
 
 **问题**: `connect()` 未开启 `PRAGMA foreign_keys=ON`
 
-**修复方案**: 确保 `foreign_keys=True` 默认开启
+**修复方案**: 
+- `db.py` 已正确配置 `foreign_keys=True` 默认开启
+- `health.py`: 使用 `db_connect` 替代直接 `sqlite3.connect`
+- `app.py`: 使用 `db_connect` 替代直接 `sqlite3.connect`
+
+## P1 问题修复
 
 ### 2.5 拆分 app.py
 **文件**: `apps/workbench/backend/app.py`
@@ -109,4 +112,12 @@ pytest apps/workbench/tests/test_security.py -q
 ```
 apps/workbench/tests/ 153 passed, 4 skipped
 apps/capability_adapter/tests/ 37 passed
+```
+
+## 提交记录
+
+```
+256c370 fix(phase-2.4): 修正数据库外键 - 使用 db.connect 替代直接 sqlite3.connect
+569e340 docs: 更新阶段 2 任务清单 - 修复完成
+c47595a feat(phase-2.1-2.3): 修复 dashboard SQL + 诉讼导出枚举 + 新增 litigation 渲染器
 ```

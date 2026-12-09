@@ -169,6 +169,7 @@ class HealthChecker:
             )
         started = time.monotonic()
         try:
+            # 使用 mode=ro 确保只读打开，不存在时会失败
             connection = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True, timeout=2.0)
             try:
                 connection.execute("SELECT 1").fetchone()
