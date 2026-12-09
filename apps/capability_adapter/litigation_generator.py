@@ -6,14 +6,13 @@ build_litigation_prompt 从 MCP law-search/core/litigation_builder.py
 """
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from .retrieval import search as retrieval_search
 from .summarizer import SummarySettings
-
 
 # ---- 文书类型模板 ----
 
@@ -80,11 +79,9 @@ _QUERY_HEAD_CHARS = 400
 _ARTICLE_NO_RE = re.compile(r"第[0-9一二三四五六七八九十百千]+条")
 
 
-def build_litigation_query(
-    facts: str, claims: str = "", doc_type: str = ""
-) -> str:
+def build_litigation_query(facts: str, claims: str = "", doc_type: str = "") -> str:
     """从案情和诉求构建法条检索查询。"""
-    parts: List[str] = []
+    parts: list[str] = []
     type_label = DOC_TYPE_LABELS.get(doc_type, "")
     if type_label:
         parts.append(f"{type_label} 相关法律规定")
@@ -96,6 +93,7 @@ def build_litigation_query(
 
 
 # ---- Prompt 构建 ----
+
 
 def build_litigation_prompt(
     doc_type: str,
@@ -116,54 +114,51 @@ def build_litigation_prompt(
     claims_line = claims.strip() or "（未提供，请根据案情拟定）"
     facts_line = facts.strip() or "（未提供）"
     focus_line = focus_points.strip() or "（未指定，请全面论述）"
-    trunc_note = (
-        "\n注意：案情过长已被截断，仅基于前部分内容起草，文书中须说明此限制。"
-        if truncated else ""
-    )
-    evidence_block = (
-        evidence_context.strip()
-        or "（检索未找到可用法条，请在文书中注明：本次起草未经知识库法条校验）"
-    )
+    trunc_note = "\n注意：案情过长已被截断，仅基于前部分内容起草，文书中须说明此限制。" if truncated else ""
+    evidence_block = evidence_context.strip() or "（检索未找到可用法条，请在文书中注明：本次起草未经知识库法条校验）"
     structure_lines = "\n".join(f"  {item}" for item in template["structure"])
 
-    return "\n".join([
-        template["role"],
-        "",
-        f"【文书类型】{type_label}",
-        "",
-        f"【文书标题】{title_line}",
-        "",
-        "【当事人信息】",
-        parties_line,
-        "",
-        "【诉讼请求/核心主张】",
-        claims_line,
-        "",
-        "【案件事实】",
-        facts_line,
-        f"{trunc_note}",
-        "",
-        "【重点关注】",
-        focus_line,
-        "",
-        "【可用法律依据】（来自本地法律知识库检索，只可引用其中确实支持的条文）",
-        evidence_block,
-        "",
-        "【文书结构要求】",
-        structure_lines,
-        "",
-        "【写作要求】",
-        "1. 严格使用简体中文；法条引用必须采用《法名》第X条格式，且仅限【可用法律依据】中出现的条文，不得虚构。",
-        "2. 事实叙述须基于【案件事实】，不得臆测未出现的事实。",
-        "3. 若【可用法律依据】中没有能支持某项论述的条文，该处写“（本次检索证据未覆盖，建议人工核对相关法律规定）”，不得编造。",
-        "4. 必须完整输出所有结构部分，不得省略。",
-        "5. 直接输出文书正文，不要输出任何解释、前言或后记。",
-    ])
+    return "\n".join(
+        [
+            template["role"],
+            "",
+            f"【文书类型】{type_label}",
+            "",
+            f"【文书标题】{title_line}",
+            "",
+            "【当事人信息】",
+            parties_line,
+            "",
+            "【诉讼请求/核心主张】",
+            claims_line,
+            "",
+            "【案件事实】",
+            facts_line,
+            f"{trunc_note}",
+            "",
+            "【重点关注】",
+            focus_line,
+            "",
+            "【可用法律依据】（来自本地法律知识库检索，只可引用其中确实支持的条文）",
+            evidence_block,
+            "",
+            "【文书结构要求】",
+            structure_lines,
+            "",
+            "【写作要求】",
+            "1. 严格使用简体中文；法条引用必须采用《法名》第X条格式，且仅限【可用法律依据】中出现的条文，不得虚构。",
+            "2. 事实叙述须基于【案件事实】，不得臆测未出现的事实。",
+            "3. 若【可用法律依据】中没有能支持某项论述的条文，该处写“（本次检索证据未覆盖，建议人工核对相关法律规定）”，不得编造。",
+            "4. 必须完整输出所有结构部分，不得省略。",
+            "5. 直接输出文书正文，不要输出任何解释、前言或后记。",
+        ]
+    )
 
 
 # ---- 检索 → evidence 构造（复用 review_generator 的模式） ----
 
-def build_evidence_context(retrieval_result: Dict[str, Any], max_items: int = 12) -> str:
+
+def build_evidence_context(retrieval_result: dict[str, Any], max_items: int = 12) -> str:
     items = []
     seen_laws = set()
     for row in retrieval_result.get("items", [])[:max_items]:
@@ -188,8 +183,8 @@ def build_evidence_context(retrieval_result: Dict[str, Any], max_items: int = 12
     return "\n".join(items) if items else ""
 
 
-def build_evidence_pack(retrieval_result: Dict[str, Any], max_items: int = 30) -> List[Dict[str, Any]]:
-    pack: List[Dict[str, Any]] = []
+def build_evidence_pack(retrieval_result: dict[str, Any], max_items: int = 30) -> list[dict[str, Any]]:
+    pack: list[dict[str, Any]] = []
     for row in retrieval_result.get("items", [])[:max_items]:
         title = str(row.get("title") or row.get("name") or "").strip()
         m = re.search(r"《([^《》]{2,40})》", title)
@@ -205,17 +200,20 @@ def build_evidence_pack(retrieval_result: Dict[str, Any], max_items: int = 30) -
                 article = article_raw
         if not law_name:
             continue
-        pack.append({
-            "law_name": law_name,
-            "article": article,
-            "title": title,
-            "text": text,
-            "retrieval_score": row.get("score") or row.get("rank") or 0.0,
-        })
+        pack.append(
+            {
+                "law_name": law_name,
+                "article": article,
+                "title": title,
+                "text": text,
+                "retrieval_score": row.get("score") or row.get("rank") or 0.0,
+            }
+        )
     return pack
 
 
 # ---- Pydantic ----
+
 
 class LitigationRequest(BaseModel):
     doc_type: str = Field(min_length=1, max_length=40)
@@ -252,16 +250,17 @@ class LitigationGenerationError(Exception):
 
 # ---- Generator ----
 
+
 class LitigationGenerator:
     def __init__(
         self,
-        settings: Optional[SummarySettings] = None,
+        settings: SummarySettings | None = None,
         retriever: Any = None,
     ) -> None:
         self.settings = settings or SummarySettings.from_env()
         self.retriever = retriever
 
-    def capability(self) -> Dict[str, Any]:
+    def capability(self) -> dict[str, Any]:
         return {
             "provider": self.settings.provider,
             "openai_configured": self.settings.openai_configured,
@@ -270,7 +269,7 @@ class LitigationGenerator:
             "limits": {"facts_chars": 80000, "max_top_k": 20},
         }
 
-    def generate(self, payload: LitigationRequest) -> Dict[str, Any]:
+    async def generate(self, payload: LitigationRequest) -> dict[str, Any]:
         if self.settings.provider != "openai-compatible" or not self.settings.openai_configured:
             raise LitigationGenerationError(
                 "provider_unavailable",
@@ -282,9 +281,7 @@ class LitigationGenerator:
 
         query = build_litigation_query(facts, payload.claims, payload.doc_type)
         try:
-            retrieval_result = retrieval_search(
-                "law", query, limit=payload.top_k, retriever=self.retriever
-            )
+            retrieval_result = retrieval_search("law", query, limit=payload.top_k, retriever=self.retriever)
         except Exception:
             retrieval_result = {"items": [], "source": "law", "total": 0}
         evidence_context = build_evidence_context(retrieval_result)
@@ -313,7 +310,7 @@ class LitigationGenerator:
             ) from exc
 
         # 构造 citations（法条来源 → LawSource 兼容结构）
-        citations: Dict[str, Dict[str, Any]] = {}
+        citations: dict[str, dict[str, Any]] = {}
         for idx, item in enumerate(evidence_pack, start=1):
             handle = f"L{idx}"
             citations[handle] = {
@@ -342,28 +339,32 @@ class LitigationGenerator:
             "evidence_pack": evidence_pack,
         }
 
-    def _call_llm(self, prompt: str, *, max_tokens: int = 8000, quality: bool = False) -> str:
+    async def _call_llm(self, prompt: str, *, max_tokens: int = 8000, quality: bool = False) -> str:
         try:
-            response = httpx.post(
-                f"{self.settings.openai_base_url.rstrip('/')}/chat/completions",
-                headers={"Authorization": f"Bearer {self.settings.openai_api_key}"},
-                json={
-                    "model": self.settings.model_for(quality),
-                    "messages": [
-                        {"role": "system", "content": "你是一名资深中国执业律师，专长诉讼文书起草。"},
-                        {"role": "user", "content": prompt},
-                    ],
-                    "temperature": 0.1,
-                    "max_tokens": max_tokens,
-                },
-                timeout=httpx.Timeout(self.settings.timeout_s, connect=5.0),
-            )
-            response.raise_for_status()
-            result = response.json()
-            content = result["choices"][0]["message"]["content"]
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError("empty model content")
-            return content.strip()
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{self.settings.openai_base_url.rstrip('/')}/chat/completions",
+                    headers={"Authorization": f"Bearer {self.settings.openai_api_key}"},
+                    json={
+                        "model": self.settings.model_for(quality),
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": "你是一名资深中国执业律师，专长诉讼文书起草。",
+                            },
+                            {"role": "user", "content": prompt},
+                        ],
+                        "temperature": 0.1,
+                        "max_tokens": max_tokens,
+                    },
+                    timeout=httpx.Timeout(self.settings.timeout_s, connect=5.0),
+                )
+                response.raise_for_status()
+                result = response.json()
+                content = result["choices"][0]["message"]["content"]
+                if not isinstance(content, str) or not content.strip():
+                    raise ValueError("empty model content")
+                return content.strip()
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as error:
             raise LitigationGenerationError(
                 "llm_failed",

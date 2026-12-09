@@ -52,12 +52,14 @@
 - 新增 `slp_shared/citation_check.py`（引用校验逻辑）
 - 新增 `slp_shared/risk_parser.py`（风险解析逻辑）
 
+### 2.7 sidecar 异步化（完成）
+**文件**: `apps/capability_adapter/review_generator.py`, `apps/capability_adapter/litigation_generator.py`
+
+**方案**: 
+- `review_generator.py`: 将 `_call_llm` 改为异步
+- `litigation_generator.py`: 将 `generate` 和 `_call_llm` 改为异步
+
 ## P1 问题修复
-
-### 2.7 sidecar 异步化
-**文件**: `apps/capability_adapter/integrations.py`
-
-**方案**: 使用 `httpx.AsyncClient` + `asyncio.to_thread`
 
 ### 2.8 打包闭环
 **文件**: `apps/workbench/frontend/src-tauri/tauri.conf.json`
@@ -81,11 +83,13 @@ pytest apps/workbench/tests/test_security.py -q
 ```
 apps/workbench/tests/ 153 passed, 4 skipped
 apps/capability_adapter/tests/ 37 passed
+总计: 190 passed, 4 skipped
 ```
 
 ## 提交记录
 
 ```
+279c234 refactor(phase-2.7): sidecar 异步化
 e9858bf refactor(phase-2.6): 抽取 slp_shared 共享包
 f33d190 docs: 更新阶段 2 任务清单 - 2.5 完成
 8a95493 refactor(phase-2.5): 创建 routers 目录结构
