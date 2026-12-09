@@ -1,6 +1,6 @@
 # SLP 项目状态（自动生成）
 
-> 本文件由 `scripts/generate_status.py` 于 2026-11-27 15:12 UTC 生成——**勿手工编辑**；
+> 本文件由 `scripts/generate_status.py` 于 2026-12-09 09:19 UTC 生成——**勿手工编辑**；
 > 叙述性内容见 `DEVELOPMENT_PLAN.md`（路线与执行状态）、`THIRD_PARTY_COMPONENTS.md`（合规）、
 > `MCP_PERMISSIONS.md`（MCP 权限台账）、`docs/reports/PROJECT_STATUS_2026-10-12_archived.md`（历史存档）。
 
@@ -8,10 +8,10 @@
 
 | 组件 | 版本 |
 |---|---|
-| 桌面 APP（Tauri） | 0.2.3 |
+| 桌面 APP（Tauri） | 0.2.5 |
 | workbench 后端（FastAPI） | 0.1.0 |
 | capability_adapter（sidecar） | 1.0.0 |
-| 生成基线提交 | r1-security · 8824c33 2026-11-27 |
+| 生成基线提交 | main · b53ef23 2026-12-09 |
 
 ## 2. 服务拓扑（来自 mcp_registry.json）
 
@@ -19,8 +19,8 @@
 |---|---|---|---|---|
 | filesystem | stdio | `stdio: npx` | 7 | 2 |
 | law-search | stdio | `stdio: /Users/simon/Documents/1-SLP/venv/bin/python` | 11 | 2 |
-| law-search-cloud | streamable-http | `http://100.66.217.64:8765/mcp` | 11 | 1 |
-| judgment-search | streamable-http | `http://100.66.217.64:8766/mcp` | 5 | 1 |
+| law-search-cloud | streamable-http | `http://100.96.210.55:8765/mcp` | 11 | 1 |
+| judgment-search | streamable-http | `http://100.96.210.55:8766/mcp` | 5 | 1 |
 | chinese-law | stdio | `stdio: npx` | 8 | 4 |
 | pkulaw-law-search | sse | `https://apim-gateway.pkulaw.com/mcp-law-search-service` | 0 | 2 |
 | pkulaw-law-keyword | sse | `https://apim-gateway.pkulaw.com/mcp-law` | 0 | 2 |
@@ -35,6 +35,8 @@
 ## 3. launchd 服务定义
 
 - `MCP/judgment-search/com.judgment-search.cloud.plist`
+- `MCP/judgment-search/com.slp.blob-migrate.plist`
+- `MCP/judgment-search/com.slp.nas-mount-guard.plist`
 - `MCP/law-search/com.law-agent.cloud.plist`
 - `MCP/law-search/com.law-agent.ingest.plist`
 - `MCP/law-search/scripts/com.lawsearch.lmstudio-health.plist`
