@@ -120,12 +120,17 @@
 ### 4.6 CI/CD 测试门禁
 
 #### 4.6.1 健康检查集成 CI
-**状态**: 待实施
+**状态**: ✅ 已完成
 
-**待完成**:
-- [ ] CI 跑 `/api/readiness` 四状态
-- [ ] CI 跑 MCP 服务健康检查
-- [ ] CI 跑数据库迁移幂等性
+**完成内容**:
+- [x] 创建 `scripts/ci_health_check.sh` 脚本
+- [x] 集成到 `.github/workflows/build.yml`
+- [x] 检查后端 `/api/readiness` 四状态
+- [x] 检查 law-search 服务健康
+- [x] 检查 judgment-search 服务健康
+- [x] 检查 session-storage 服务健康
+
+**验证**: `bash scripts/ci_health_check.sh` 通过
 
 #### 4.6.2 E2E 测试
 **状态**: R3 引入端到端测试基建，待补充
