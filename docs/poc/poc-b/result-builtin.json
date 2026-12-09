@@ -1,8 +1,8 @@
 {
   "engine": "builtin",
   "samples": 5,
-  "coverage": 0.962,
-  "mean_cer": 0.287,
+  "coverage": 0.923,
+  "mean_cer": 0.487,
   "tables": [
     {
       "id": "table-basic",
@@ -50,11 +50,11 @@
       "id": "scan-noisy",
       "kind": "scan",
       "paragraphs": 1,
-      "paragraph_hits": 1,
-      "coverage": 1.0,
-      "cer": 0.0,
+      "paragraph_hits": 0,
+      "coverage": 0.0,
+      "cer": 1.0,
       "table_cell_hit": null,
-      "segments": 1
+      "segments": 0
     },
     {
       "id": "scan-low-quality",

@@ -1,10 +1,6 @@
 # PoC-B 评估结果：docling（合成样本）
 
 > 生成器：scripts/poc_b/make_samples.py；评估器：scripts/poc_b/evaluate.py --engine docling
->
-> **运行配置**：TableFormer（accurate）已启用；模型从本地 artifacts 加载
-> （`POCB_DOCLING_ARTIFACTS=/Users/simon/.cache/docling-artifacts`，含 layout-heron、
-> tableformer_accurate、RapidOCR 中文模型）。
 
 | 样本 | 类型 | 段落覆盖 | CER | 表格单元格命中 |
 |---|---|---|---|---|
