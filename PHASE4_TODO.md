@@ -139,21 +139,48 @@
 ### 4.5 可观测性最小集
 
 #### 4.5.1 请求/任务/attempt 贯穿 correlation id
-**状态**: R2 已完成数据模型，待前端接入
+**状态**: ✅ 已完成
 
-**待完成**:
-- [ ] 前端请求自动注入 correlation id
-- [ ] 任务创建携带 correlation id
-- [ ] attempt 记录 correlation id
-- [ ] 日志默认不落正文/密钥/完整客户信息
+**完成内容**:
+- [x] 前端请求自动注入 correlation id
+- [x] 任务创建携带 correlation id
+- [x] attempt 记录 correlation id
+- [x] 日志默认不落正文/密钥/完整客户信息
+
+**实现说明**:
+- 新建 `observability.py`：
+  * `correlation_id()` - 获取/生成 correlation id
+  * `LogEntry` - 结构化日志条目
+  * `StructuredLogger` - 结构化日志记录器
+  * `log_json()` - 记录结构化日志（自动脱敏）
+  * `is_retryable()` - 错误重试判断
+  * `get_error_code()` - 获取错误码
+  * `ERROR_CODES` - 预定义错误码表
+  * `sanitize_log_data()` - 日志脱敏
+- 支持 X-Correlation-ID 请求头
+- 支持 SLP_CORRELATION_ID 环境变量
+- 测试通过：`test_observability.py` 11 项
 
 #### 4.5.2 结构化日志与错误码分类
-**状态**: 待实施
+**状态**: ✅ 已完成
 
-**待完成**:
-- [ ] 结构化日志格式（JSON）
-- [ ] 错误码分类（可重试/不可重试）
-- [ ] 日志脱敏（正文/密钥/客户信息）
+**完成内容**:
+- [x] 结构化日志格式（JSON）
+- [x] 错误码分类（可重试/不可重试）
+- [x] 日志脱敏（正文/密钥/客户信息）
+
+**实现说明**:
+- 日志格式：`{"timestamp": "...", "level": "...", "message": "...", "correlation_id": "...", ...}`
+- 错误码分类：
+  * validation（验证错误）- 不可重试
+  * network（网络错误）- 可重试
+  * service（服务错误）- 可重试
+  * model（模型错误）- 可重试
+  * internal（内部错误）- 不可重试
+- 日志脱敏：
+  * 敏感键名（password/token/api_key 等）→ "***REDACTED***"
+  * 敏感模式（身份证/手机号/邮箱/银行卡）→ 脱敏标识
+- 测试通过：`test_observability.py` 11 项
 
 ### 4.6 CI/CD 测试门禁
 
