@@ -73,12 +73,16 @@ class DeliveryVersion(BaseModel):
 - `health.py`: 使用 `db_connect` 替代直接 `sqlite3.connect`
 - `app.py`: 使用 `db_connect` 替代直接 `sqlite3.connect`
 
+### 2.5 拆分 app.py（部分完成）
+**文件**: `apps/workbench/backend/routers/`
+
+**方案**: 
+- 创建 `routers/__init__.py`
+- 创建 `routers/api.py`（路由注册）
+- 创建 `routers/cases.py`（案件相关路由）
+- 后续继续拆分其他领域路由
+
 ## P1 问题修复
-
-### 2.5 拆分 app.py
-**文件**: `apps/workbench/backend/app.py`
-
-**方案**: 拆分为 `routers/{cases,tasks,materials,search,summaries,reviews,litigation,delivery}.py`
 
 ### 2.6 抽 slp_shared 共享包
 **文件**: `apps/workbench/backend/slp_shared/`
@@ -117,6 +121,8 @@ apps/capability_adapter/tests/ 37 passed
 ## 提交记录
 
 ```
+8a95493 refactor(phase-2.5): 创建 routers 目录结构
+bc0dd19 docs: 更新阶段 2 任务清单 - 2.4 完成
 256c370 fix(phase-2.4): 修正数据库外键 - 使用 db.connect 替代直接 sqlite3.connect
 569e340 docs: 更新阶段 2 任务清单 - 修复完成
 c47595a feat(phase-2.1-2.3): 修复 dashboard SQL + 诉讼导出枚举 + 新增 litigation 渲染器
