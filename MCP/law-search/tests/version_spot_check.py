@@ -3,9 +3,11 @@
 
 直接调用 core.pipeline，不经过 MCP 传输。
 """
-import sys
+
 import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("LLM_PROVIDER", "auto")
 
 from core.pipeline import LegalPipeline

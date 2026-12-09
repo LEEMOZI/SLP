@@ -13,7 +13,9 @@
     python build_judgment_db.py --year 2018     # 只建一年
     python build_judgment_db.py --year 2018 --rebuild  # 重建该年
 """
+
 import argparse
+import contextlib
 import csv
 import hashlib
 import io
@@ -29,19 +31,19 @@ import zstandard
 # ---------- 常量 ----------
 NAS_DIR = Path("/Volumes/sata11-138XXXX2122/Simon/裁判文书全量数据")
 DB_DIR = Path(__file__).parent / "data" / "judgments"
-FULLTEXT_CAP = 20000          # 全文截断（字符）
-FIELD_CAP = 5000              # 单字段截断（当事人/法律依据等）
-BATCH = 20000                 # 每事务行数
+FULLTEXT_CAP = 20000  # 全文截断（字符）
+FIELD_CAP = 5000  # 单字段截断（当事人/法律依据等）
+BATCH = 20000  # 每事务行数
 SQLITE_PRAGMAS = (
     "PRAGMA journal_mode=WAL",
     "PRAGMA synchronous=OFF",
-    "PRAGMA cache_size=-1048576",   # 1GB 页缓存
+    "PRAGMA cache_size=-1048576",  # 1GB 页缓存
     "PRAGMA temp_store=MEMORY",
 )
 
 csv.field_size_limit(10 * 1024 * 1024)  # 个别字段 >128KB
 NUL_RE = re.compile(r"\x00")
-_cctx = zstandard.ZstdCompressor(level=3)   # zstd-3：速度/压缩比平衡
+_cctx = zstandard.ZstdCompressor(level=3)  # zstd-3：速度/压缩比平衡
 
 # unicode61 会把连续中文串当成单个 token（「民间借贷纠纷」≠ 查询「民间借贷」），
 # 导致子串查询大面积漏召回。标准解法：入库前把 CJK 逐字空格化，
@@ -52,6 +54,7 @@ _CJK_RE = re.compile(r"([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+)")
 def seg(s: str) -> str:
     """把字符串中的 CJK 连续段逐字空格化；ASCII/数字保持不变。"""
     return _CJK_RE.sub(lambda m: " ".join(m.group(1)), s) if s else ""
+
 
 DDL = """
 CREATE TABLE IF NOT EXISTS docs (
@@ -116,10 +119,8 @@ def build_year(zip_path: Path, db_path: Path, rebuild: bool = False) -> dict:
 
     seen_fp = set()  # 全文指纹（md5 前 16 hex → int64），8800 万行约 2.5GB 内存
     # 续跑：加载已入库指纹（断点去重）
-    try:
+    with contextlib.suppress(sqlite3.DatabaseError):
         seen_fp = {int(r[0][:16], 16) for r in con.execute("SELECT md5 FROM docs")}
-    except sqlite3.DatabaseError:
-        pass
 
     total, dup, empty, t0 = 0, 0, 0, time.time()
     buf = []
@@ -131,11 +132,23 @@ def build_year(zip_path: Path, db_path: Path, rebuild: bool = False) -> dict:
             # 此处仅补写 FTS 倒排索引，禁止再插 docs（否则全文双倍膨胀）。
             # CJK 逐字空格化（seg）配合查询侧短语匹配，实现中文子串检索。
             con.executemany(
-                "INSERT INTO docs_fts(rowid,ah,fy,ssdq,ajlx,slcx,dsr,ay,fl,nr)"
-                " VALUES(?,?,?,?,?,?,?,?,?,?)",
-                [(r[0], seg(r[1]), seg(r[3]), seg(r[4]), seg(r[5]), seg(r[6]),
-                  seg(r[8]), seg(r[9]), seg(r[10]), seg(r[11]))
-                 for r in buf])
+                "INSERT INTO docs_fts(rowid,ah,fy,ssdq,ajlx,slcx,dsr,ay,fl,nr) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                [
+                    (
+                        r[0],
+                        seg(r[1]),
+                        seg(r[3]),
+                        seg(r[4]),
+                        seg(r[5]),
+                        seg(r[6]),
+                        seg(r[8]),
+                        seg(r[9]),
+                        seg(r[10]),
+                        seg(r[11]),
+                    )
+                    for r in buf
+                ],
+            )
             con.commit()
             buf = []
 
@@ -145,15 +158,30 @@ def build_year(zip_path: Path, db_path: Path, rebuild: bool = False) -> dict:
             with zf.open(csv_name) as f:
                 reader = csv.reader(io.TextIOWrapper(f, encoding="utf-8-sig", errors="replace"))
                 header = next(reader)
-                idx = {name: i for i, name in enumerate(
-                    h.lstrip("\ufeff").strip() for h in header)}
-                cols = {k: idx.get(k, -1) for k in
-                        ("案号", "案件名称", "法院", "所属地区", "案件类型",
-                         "审理程序", "裁判日期", "当事人", "案由", "法律依据", "全文")}
+                idx = {name: i for i, name in enumerate(h.lstrip("\ufeff").strip() for h in header)}
+                cols = {
+                    k: idx.get(k, -1)
+                    for k in (
+                        "案号",
+                        "案件名称",
+                        "法院",
+                        "所属地区",
+                        "案件类型",
+                        "审理程序",
+                        "裁判日期",
+                        "当事人",
+                        "案由",
+                        "法律依据",
+                        "全文",
+                    )
+                }
 
                 for row in reader:
                     total += 1
-                    get = lambda k: clean(row[cols[k]])[:FIELD_CAP] if 0 <= cols[k] < len(row) else ""
+
+                    def get(k):
+                        return clean(row[cols[k]])[:FIELD_CAP] if 0 <= cols[k] < len(row) else ""
+
                     nr = clean(row[cols["全文"]]) if 0 <= cols["全文"] < len(row) else ""
                     if not nr:
                         empty += 1  # 空全文：不计入入库数（2018 实测约 7% 行为空）
@@ -178,17 +206,52 @@ def build_year(zip_path: Path, db_path: Path, rebuild: bool = False) -> dict:
                     fl = get("法律依据")
                     nr_zst = _cctx.compress(nr.encode("utf-8"))
 
-                    cur = con.execute("INSERT INTO docs(ah,ajmc,fy,ssdq,ajlx,slcx,cprq,dsr,ay,fl,nr_zst,nr_len,md5)"
-                                      " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                                      (ah, ajmc, fy, ssdq, ajlx, slcx, cprq, dsr, ay, fl,
-                                       nr_zst, len(nr), md5_hex))
-                    buf.append((cur.lastrowid, ah, ajmc, fy, ssdq, ajlx, slcx, cprq,
-                                dsr, ay, fl, nr, nr_zst, len(nr), md5_hex))
+                    cur = con.execute(
+                        "INSERT INTO docs(ah,ajmc,fy,ssdq,ajlx,slcx,cprq,dsr,ay,fl,nr_zst,nr_len,md5)"
+                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (
+                            ah,
+                            ajmc,
+                            fy,
+                            ssdq,
+                            ajlx,
+                            slcx,
+                            cprq,
+                            dsr,
+                            ay,
+                            fl,
+                            nr_zst,
+                            len(nr),
+                            md5_hex,
+                        ),
+                    )
+                    buf.append(
+                        (
+                            cur.lastrowid,
+                            ah,
+                            ajmc,
+                            fy,
+                            ssdq,
+                            ajlx,
+                            slcx,
+                            cprq,
+                            dsr,
+                            ay,
+                            fl,
+                            nr,
+                            nr_zst,
+                            len(nr),
+                            md5_hex,
+                        )
+                    )
                     if len(buf) >= BATCH:
                         flush()
                         elapsed = time.time() - t0
-                        print(f"[{year}] {total} 行 | 入库 {total - dup - empty} | 重复 {dup} | "
-                              f"空全文 {empty} | {elapsed:.0f}s | {total / elapsed:.0f} 行/s", flush=True)
+                        print(
+                            f"[{year}] {total} 行 | 入库 {total - dup - empty} | 重复 {dup} | "
+                            f"空全文 {empty} | {elapsed:.0f}s | {total / elapsed:.0f} 行/s",
+                            flush=True,
+                        )
         flush()
 
     con.execute("INSERT OR REPLACE INTO progress VALUES('done', ?)", (str(total - dup - empty),))
@@ -198,9 +261,15 @@ def build_year(zip_path: Path, db_path: Path, rebuild: bool = False) -> dict:
     size_gb = db_path.stat().st_size / 1e9
     con.close()
     elapsed = time.time() - t0
-    stats = {"year": year, "status": "built", "docs": total - dup - empty, "dups": dup,
-             "empty": empty, "size_gb": round(size_gb, 2),
-             "elapsed_min": round(elapsed / 60, 1)}
+    stats = {
+        "year": year,
+        "status": "built",
+        "docs": total - dup - empty,
+        "dups": dup,
+        "empty": empty,
+        "size_gb": round(size_gb, 2),
+        "elapsed_min": round(elapsed / 60, 1),
+    }
     print(f"✅ [{year}] 完成: {stats}", flush=True)
     return stats
 

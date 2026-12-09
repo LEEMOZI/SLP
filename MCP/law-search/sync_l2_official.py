@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """sync_l2_official.py — L2 官方源同步定时任务（纯 CPU + Tavily，不加载模型）
 
 定位（三级检索架构）：
@@ -35,7 +34,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -65,7 +64,8 @@ _OFFICIAL_CURRENT_RE = re.compile(r"现行有效")
 # 配置加载（轻量：直接 yaml.safe_load，不 import pipeline）
 # --------------------------------------------------------------------------
 
-def load_watchlist() -> Dict[str, Any]:
+
+def load_watchlist() -> dict[str, Any]:
     import yaml
 
     with open(WATCHLIST_PATH, encoding="utf-8") as f:
@@ -75,7 +75,7 @@ def load_watchlist() -> Dict[str, Any]:
     return cfg
 
 
-def load_law_source_dirs() -> List[str]:
+def load_law_source_dirs() -> list[str]:
     """从 paths.yaml 取 law_library 的全部 source 路径（目录或文件）。"""
     import yaml
 
@@ -84,7 +84,7 @@ def load_law_source_dirs() -> List[str]:
     lib = (cfg.get("libraries") or {}).get("law_library") or {}
     if not lib.get("enabled", False):
         return []
-    dirs: List[str] = []
+    dirs: list[str] = []
     for src in lib.get("sources") or []:
         path = str(src.get("path") or "")
         if path and os.path.exists(path):
@@ -95,6 +95,7 @@ def load_law_source_dirs() -> List[str]:
 # --------------------------------------------------------------------------
 # 本地版本扫描（纯文件名，不碰 Chroma）
 # --------------------------------------------------------------------------
+
 
 def _filename_version_year(filename: str) -> int:
     """从文件名提取修订/版本年份（强信号，复用 doc_classifier 的模式集）。"""
@@ -117,10 +118,10 @@ def _filename_weak_year(filename: str) -> int:
     return max(years) if years else 0
 
 
-def scan_local_versions(law_names: List[str], source_dirs: List[str]) -> Dict[str, Dict[str, int]]:
+def scan_local_versions(law_names: list[str], source_dirs: list[str]) -> dict[str, dict[str, int]]:
     """扫描源目录文件名，返回每个法律名的 (强版本年份, 弱覆盖年份)。"""
-    strong: Dict[str, int] = {name: 0 for name in law_names}
-    weak: Dict[str, int] = {name: 0 for name in law_names}
+    strong: dict[str, int] = {name: 0 for name in law_names}
+    weak: dict[str, int] = {name: 0 for name in law_names}
     seen_files = 0
 
     def _feed(filename: str) -> None:
@@ -154,7 +155,8 @@ def scan_local_versions(law_names: List[str], source_dirs: List[str]) -> Dict[st
 # 官方状态检查（Tavily，best-effort 信号提取）
 # --------------------------------------------------------------------------
 
-def check_official_status(name: str, query: str, max_results: int) -> Dict[str, Any]:
+
+def check_official_status(name: str, query: str, max_results: int) -> dict[str, Any]:
     """Tavily 查询单部法律的官方最新状态。返回信号字典。
 
     废止信号判定（防误报）：
@@ -170,16 +172,11 @@ def check_official_status(name: str, query: str, max_results: int) -> Dict[str, 
         return {"error": str(meta.get("error")), "query": query}
 
     revisions = [int(y) for y in _OFFICIAL_REVISION_RE.findall(text)]
-    effectives = [
-        f"{y}-{int(m):02d}-{int(d):02d}"
-        for y, m, d in _OFFICIAL_EFFECTIVE_RE.findall(text)
-    ]
+    effectives = [f"{y}-{int(m):02d}-{int(d):02d}" for y, m, d in _OFFICIAL_EFFECTIVE_RE.findall(text)]
     # 法律名短形态（去"中华人民共和国"前缀），用于窗口匹配
     short = re.sub(r"^中华人民共和国", "", name)
     name_re = re.escape(short)
-    repeal_near = bool(
-        re.search(rf".{{0,40}}{name_re}.{{0,40}}(?:废止|失效)", text)
-    )
+    repeal_near = bool(re.search(rf".{{0,40}}{name_re}.{{0,40}}(?:废止|失效)", text))
     has_current_signal = bool(revisions or effectives)
     return {
         "query": query,
@@ -192,7 +189,7 @@ def check_official_status(name: str, query: str, max_results: int) -> Dict[str, 
     }
 
 
-def build_verdict(official: Dict[str, Any], local_strong: int, local_weak: int) -> str:
+def build_verdict(official: dict[str, Any], local_strong: int, local_weak: int) -> str:
     """根据官方信号与本地版本年份给出核对结论。
 
     local_strong：文件名明确标注的修订/版本年份（强信号）
@@ -209,10 +206,7 @@ def build_verdict(official: Dict[str, Any], local_strong: int, local_weak: int) 
     if off_year and local_strong and off_year <= local_strong:
         return f"✅ 版本一致（本地已覆盖 {local_strong} 年修订）" + superseded
     if off_year and local_weak >= off_year:
-        return (
-            f"✅ 本地已有 ≥{local_weak} 年资料覆盖（文件名弱信号，"
-            "建议抽查确认条文版本）" + superseded
-        )
+        return f"✅ 本地已有 ≥{local_weak} 年资料覆盖（文件名弱信号，建议抽查确认条文版本）" + superseded
     if off_year and local_weak:
         return f"⚠️ 本地库可能过期：官方最新 {off_year} 年修订，本地弱信号仅到 {local_weak} 年" + superseded
     if off_year:
@@ -271,14 +265,17 @@ def install_launchd() -> None:
     python = sys.executable
     PLIST_PATH.parent.mkdir(parents=True, exist_ok=True)
     PLIST_PATH.write_text(
-        PLIST_TEMPLATE.format(python=python, script=PROJECT_ROOT / "sync_l2_official.py",
-                              cwd=PROJECT_ROOT, log=LAUNCHD_LOG),
+        PLIST_TEMPLATE.format(
+            python=python,
+            script=PROJECT_ROOT / "sync_l2_official.py",
+            cwd=PROJECT_ROOT,
+            log=LAUNCHD_LOG,
+        ),
         encoding="utf-8",
     )
     label = PLIST_PATH.stem
     uid = os.getuid()
-    subprocess.run(["launchctl", "bootout", f"gui/{uid}/{label}"],
-                   capture_output=True)  # 已存在则先卸载，失败忽略
+    subprocess.run(["launchctl", "bootout", f"gui/{uid}/{label}"], capture_output=True)  # 已存在则先卸载，失败忽略
     subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(PLIST_PATH)], check=True)
     print(f"launchd 定时任务已安装：{PLIST_PATH}")
     print("计划：每周一 08:30 自动执行；日志：" + str(LAUNCHD_LOG))
@@ -289,11 +286,15 @@ def install_launchd() -> None:
 # 主流程
 # --------------------------------------------------------------------------
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="L2 官方源同步定时任务")
     parser.add_argument("--limit", type=int, default=0, help="只检查前 N 部法律（调试）")
-    parser.add_argument("--install", action="store_true",
-                        help="安装 launchd 周定时任务（每周一 08:30）后退出")
+    parser.add_argument(
+        "--install",
+        action="store_true",
+        help="安装 launchd 周定时任务（每周一 08:30）后退出",
+    )
     args = parser.parse_args()
 
     if args.install:
@@ -309,7 +310,7 @@ def main() -> None:
         raise SystemExit("watchlist.yaml 未配置 laws。")
 
     # 法律名 = name + aliases（用于本地文件名匹配）
-    names_and_aliases: List[str] = []
+    names_and_aliases: list[str] = []
     for law in laws:
         nm = str(law.get("name") or "").strip()
         if nm:
@@ -322,7 +323,7 @@ def main() -> None:
     logger.info("L2 同步开始：%d 部法律（本地匹配名 %d 个）", len(laws), len(names_and_aliases))
     local_versions = scan_local_versions(names_and_aliases, load_law_source_dirs())
 
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     for idx, law in enumerate(laws, 1):
         name = str(law.get("name") or "").strip()
         if not name:
@@ -332,17 +333,25 @@ def main() -> None:
         official = check_official_status(name, query, max_results)
         # 本地取主名 + 别名的最高年份
         match_names = [name] + [str(a) for a in (law.get("aliases") or [])]
-        local_strong = max((local_versions[n]["strong"] for n in match_names if n in local_versions), default=0)
-        local_weak = max((local_versions[n]["weak"] for n in match_names if n in local_versions), default=0)
+        local_strong = max(
+            (local_versions[n]["strong"] for n in match_names if n in local_versions),
+            default=0,
+        )
+        local_weak = max(
+            (local_versions[n]["weak"] for n in match_names if n in local_versions),
+            default=0,
+        )
 
         verdict = build_verdict(official, local_strong, local_weak)
-        rows.append({
-            "law": name,
-            "local_max_version": local_strong or local_weak or None,
-            "local_version_signal": "strong" if local_strong else ("weak" if local_weak else "none"),
-            **{k: v for k, v in official.items() if k != "answer_head"},
-            "verdict": verdict,
-        })
+        rows.append(
+            {
+                "law": name,
+                "local_max_version": local_strong or local_weak or None,
+                "local_version_signal": "strong" if local_strong else ("weak" if local_weak else "none"),
+                **{k: v for k, v in official.items() if k != "answer_head"},
+                "verdict": verdict,
+            }
+        )
         logger.info("[%d/%d] %s → %s", idx, len(laws), name, verdict)
         if idx < len(laws):
             time.sleep(_SEARCH_INTERVAL_S)
@@ -387,19 +396,17 @@ def main() -> None:
     logger.info("报告已写入 %s", REPORT_PATH)
 
     # ----- 写状态 -----
-    state: Dict[str, Any] = {}
+    state: dict[str, Any] = {}
     if STATE_PATH.exists():
         try:
             state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             state = {}
-    history: List[Dict[str, Any]] = state.get("history") or []
+    history: list[dict[str, Any]] = state.get("history") or []
     history.append({"checked_at": now, "outdated": outdated, "rows": rows})
     state["last_checked"] = now
     state["history"] = history[-12:]  # 保留最近 12 次
-    STATE_PATH.write_text(
-        json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
+    STATE_PATH.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
 
     print(f"\nL2 同步完成：{len(rows)} 部法律，{len(outdated)} 部需人工跟进。")
     print(f"报告：{REPORT_PATH}")

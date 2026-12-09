@@ -6,8 +6,8 @@ import pytest
 from docx import Document
 from fastapi.testclient import TestClient
 
-from apps.capability_adapter.app import create_app
 from apps.capability_adapter import parser as parser_module
+from apps.capability_adapter.app import create_app
 
 
 def _write(root, name, data):
@@ -57,7 +57,10 @@ def test_text_formats_preserve_line_and_character_locators(client, name):
     assert events[0]["type"] == "meta"
     assert events[0]["format"] == name.rsplit(".", 1)[1]
     segments = [event for event in events if event["type"] == "segment"]
-    assert [(item["line_start"], item["line_end"]) for item in segments] == [(1, 1), (3, 3)]
+    assert [(item["line_start"], item["line_end"]) for item in segments] == [
+        (1, 1),
+        (3, 3),
+    ]
     assert segments[0]["char_start"] == 0
     assert segments[0]["char_end"] == len("第一行")
     assert segments[1]["char_start"] == len("第一行\n\n")
@@ -139,7 +142,10 @@ def test_pdf_preserves_failed_page_and_continues(client, monkeypatch):
     http, root = client
     path = root / "failed-page.pdf"
     document = fitz.open()
-    for text in ("First page has enough native text", "Second page has enough native text"):
+    for text in (
+        "First page has enough native text",
+        "Second page has enough native text",
+    ):
         page = document.new_page()
         page.insert_text((72, 72), text)
     document.save(path)
@@ -188,9 +194,7 @@ def test_pdf_ocr_page_limit_is_explicit(client, monkeypatch):
     assert segments[1]["status"] == "uncovered"
     assert segments[1]["error"]["code"] == "ocr_page_limit"
     assert events[-1]["status"] == "partial"
-    assert events[-1]["coverage"]["ocr_uncovered"] == [
-        {"page": 2, "reason": "ocr_page_limit"}
-    ]
+    assert events[-1]["coverage"]["ocr_uncovered"] == [{"page": 2, "reason": "ocr_page_limit"}]
 
 
 def test_parse_rejects_path_escape_and_hash_mismatch(client, tmp_path):

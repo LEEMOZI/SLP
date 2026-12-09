@@ -69,7 +69,7 @@
     "law-search-cloud": {
       "_status": "Streamable HTTP + Bearer Token 鉴权已实现 ✅ — 启动方式：bash run_cloud.sh --transport http --host 0.0.0.0（默认 http + 自动生成 token）。支持参数：--transport sse/http、--host、--port、--auth-token（固定或 auto）、--auth-token-file。客户端请求须携带 Authorization: Bearer <token>。工具能力与 law-search（stdio）完全一致（11 个）。R1 安全项 9（2026-11-27）：ingest_rebuild（D 级）移出 MCP 暴露清单，仅经命令行/launchd 执行。远程客户端（DSH/Cherry Studio/WorkBuddy/Bionic）通过 http://<StudioIP>:8765/mcp 连接。",
       "transport": "streamable-http",
-      "url": "http://100.66.217.64:8765/mcp",
+      "url": "http://100.96.210.55:8765/mcp",
       "headers": {
         "Authorization": "Bearer ${ENV:SLP_MCP_TOKEN}"
       },
@@ -97,7 +97,7 @@
     "judgment-search": {
       "_status": "已建成 ✅ — 68,627,941 份裁判文书（1985–2021，37 年连续），SQLite FTS5 contentless + zstd 压缩全文，按年分库（B' 架构）。5 工具：search_judgment（全文+结构化过滤）/ get_judgment（单份全文）/ export_judgment / export_result / deliver_file（交付链路同 law-search）。HTTP :8766/mcp Bearer 鉴权（${ENV:SLP_MCP_TOKEN}），/files/ 下载需签名或 Bearer（R1 已收紧）。2026-10-12 修复 docs 双插膨胀 bug 与 unicode61 中文子串漏召回（CJK 逐字索引+短语查询）；高频词排序调优后盗窃罪 0.3s / 民间借贷 利息 0.7s。",
       "transport": "streamable-http",
-      "url": "http://100.66.217.64:8766/mcp",
+      "url": "http://100.96.210.55:8766/mcp",
       "headers": {
         "Authorization": "Bearer ${ENV:SLP_MCP_TOKEN}"
       },

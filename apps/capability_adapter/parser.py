@@ -4,9 +4,10 @@ import io
 import os
 import re
 import zipfile
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Generator, Optional, Tuple
+from typing import Any
 
 PARSER_VERSION = "1.0.0"
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
@@ -29,7 +30,7 @@ class ParserLimits:
             max_text_chars=_positive_env("SLP_CAPABILITY_MAX_TEXT_CHARS", 500000),
         )
 
-    def as_dict(self) -> Dict[str, int]:
+    def as_dict(self) -> dict[str, int]:
         return {
             "max_file_bytes": self.max_file_bytes,
             "max_files_per_case": self.max_files_per_case,
@@ -69,13 +70,7 @@ def _get_text_layer(page: Any) -> str:
 
 def _ocr_image_bytes(image: bytes) -> str:
     """Reuse the existing atomic OCR function without importing the MCP server."""
-    module_path = (
-        Path(__file__).resolve().parents[2]
-        / "MCP"
-        / "law-search"
-        / "core"
-        / "ocr_service.py"
-    )
+    module_path = Path(__file__).resolve().parents[2] / "MCP" / "law-search" / "core" / "ocr_service.py"
     spec = importlib.util.spec_from_file_location("_slp_capability_ocr_service", module_path)
     if spec is None or spec.loader is None:
         raise RuntimeError("OCR capability unavailable")
@@ -122,11 +117,7 @@ def _sniff_format(path: Path, extension: str) -> bytes:
     if extension == ".docx":
         _validate_docx(path)
     if extension in {".txt", ".md"}:
-        if (
-            b"\x00" in prefix
-            or prefix.startswith(b"%PDF-")
-            or prefix.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0"))
-        ):
+        if b"\x00" in prefix or prefix.startswith(b"%PDF-") or prefix.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
             raise ParseFailure("format_mismatch", "文本材料包含不支持的二进制内容")
         try:
             path.read_text(encoding="utf-8-sig")
@@ -135,7 +126,7 @@ def _sniff_format(path: Path, extension: str) -> bytes:
     return prefix
 
 
-def _base_event(event_type: str, material_id: str, parse_version_id: str) -> Dict[str, Any]:
+def _base_event(event_type: str, material_id: str, parse_version_id: str) -> dict[str, Any]:
     return {
         "type": event_type,
         "material_id": material_id,
@@ -148,11 +139,11 @@ def _segment(
     parse_version_id: str,
     index: int,
     text: str,
-    locator: Dict[str, int],
+    locator: dict[str, int],
     status: str = "ok",
-    extraction_method: Optional[str] = None,
-    error: Optional[Dict[str, str]] = None,
-) -> Dict[str, Any]:
+    extraction_method: str | None = None,
+    error: dict[str, str] | None = None,
+) -> dict[str, Any]:
     event = _base_event("segment", material_id, parse_version_id)
     event.update(
         {
@@ -169,10 +160,10 @@ def _segment(
     return event
 
 
-def _fit_text(text: str, remaining: int) -> Tuple[str, bool]:
+def _fit_text(text: str, remaining: int) -> tuple[str, bool]:
     if len(text) <= remaining:
         return text, False
-    return text[:max(0, remaining)], True
+    return text[: max(0, remaining)], True
 
 
 class MaterialParser:
@@ -181,8 +172,12 @@ class MaterialParser:
         self.limits = limits
 
     def parse(
-        self, material_id: str, parse_version_id: str, raw_path: str, expected_sha256: str
-    ) -> Generator[Dict[str, Any], None, None]:
+        self,
+        material_id: str,
+        parse_version_id: str,
+        raw_path: str,
+        expected_sha256: str,
+    ) -> Generator[dict[str, Any], None, None]:
         try:
             path, extension = self._validate_file(raw_path, expected_sha256)
         except ParseFailure as error:
@@ -241,7 +236,7 @@ class MaterialParser:
             )
             yield event
 
-    def _validate_file(self, raw_path: str, expected_sha256: str) -> Tuple[Path, str]:
+    def _validate_file(self, raw_path: str, expected_sha256: str) -> tuple[Path, str]:
         if not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256 or ""):
             raise ParseFailure("invalid_sha256", "SHA-256 格式无效")
         try:
@@ -272,9 +267,7 @@ class MaterialParser:
         _sniff_format(path, extension)
         return path, extension
 
-    def _parse_pdf(
-        self, material_id: str, parse_version_id: str, path: Path
-    ) -> Generator[Dict[str, Any], None, None]:
+    def _parse_pdf(self, material_id: str, parse_version_id: str, path: Path) -> Generator[dict[str, Any], None, None]:
         try:
             import pypdfium2 as pdfium
 
@@ -312,7 +305,10 @@ class MaterialParser:
                     native_text = _get_text_layer(document[page_index])
                 except Exception:
                     status = "failed"
-                    error = {"code": "page_extract_failed", "message": "PDF 页面文本提取失败"}
+                    error = {
+                        "code": "page_extract_failed",
+                        "message": "PDF 页面文本提取失败",
+                    }
                     coverage["failed_pages"].append(page_number)
                 else:
                     page = document[page_index]
@@ -323,19 +319,21 @@ class MaterialParser:
                     else:
                         if ocr_attempts >= self.limits.max_ocr_pages:
                             status = "uncovered"
-                            error = {"code": "ocr_page_limit", "message": "页面超出 OCR 页数上限"}
-                            coverage["ocr_uncovered"].append(
-                                {"page": page_number, "reason": "ocr_page_limit"}
-                            )
+                            error = {
+                                "code": "ocr_page_limit",
+                                "message": "页面超出 OCR 页数上限",
+                            }
+                            coverage["ocr_uncovered"].append({"page": page_number, "reason": "ocr_page_limit"})
                         else:
                             if ocr_usable is None:
                                 ocr_usable = _ocr_available()
                             if not ocr_usable:
                                 status = "uncovered"
-                                error = {"code": "ocr_unavailable", "message": "OCR 能力不可用"}
-                                coverage["ocr_uncovered"].append(
-                                    {"page": page_number, "reason": "ocr_unavailable"}
-                                )
+                                error = {
+                                    "code": "ocr_unavailable",
+                                    "message": "OCR 能力不可用",
+                                }
+                                coverage["ocr_uncovered"].append({"page": page_number, "reason": "ocr_unavailable"})
                             else:
                                 ocr_attempts += 1
                                 try:
@@ -353,20 +351,19 @@ class MaterialParser:
                                 except Exception:
                                     status = "failed"
                                     method = "ocr"
-                                    error = {"code": "ocr_failed", "message": "PDF 页面 OCR 失败"}
+                                    error = {
+                                        "code": "ocr_failed",
+                                        "message": "PDF 页面 OCR 失败",
+                                    }
                                     coverage["failed_pages"].append(page_number)
-                                    coverage["ocr_uncovered"].append(
-                                        {"page": page_number, "reason": "ocr_failed"}
-                                    )
+                                    coverage["ocr_uncovered"].append({"page": page_number, "reason": "ocr_failed"})
                 if text:
                     remaining = self.limits.max_text_chars - char_count
                     text, truncated = _fit_text(text, remaining)
                     if truncated:
                         status = "partial"
                         coverage["text_truncated"] = True
-                        coverage["ocr_uncovered"].append(
-                            {"page": page_number, "reason": "text_limit"}
-                        )
+                        coverage["ocr_uncovered"].append({"page": page_number, "reason": "text_limit"})
                     char_count += len(text)
                 if status in {"ok", "partial"} and text:
                     useful_pages += 1
@@ -385,9 +382,7 @@ class MaterialParser:
                     for remaining_page in range(page_number + 1, total_pages + 1):
                         segment_count += 1
                         coverage["processed_pages"] = remaining_page
-                        coverage["ocr_uncovered"].append(
-                            {"page": remaining_page, "reason": "text_limit"}
-                        )
+                        coverage["ocr_uncovered"].append({"page": remaining_page, "reason": "text_limit"})
                         yield _segment(
                             material_id,
                             parse_version_id,
@@ -395,17 +390,14 @@ class MaterialParser:
                             "",
                             {"page": remaining_page},
                             status="uncovered",
-                            error={"code": "text_limit", "message": "文本总量上限已到达"},
+                            error={
+                                "code": "text_limit",
+                                "message": "文本总量上限已到达",
+                            },
                         )
                     break
-            issues = bool(
-                coverage["failed_pages"] or coverage["ocr_uncovered"] or coverage["text_truncated"]
-            )
-            status = (
-                "partial" if issues and useful_pages
-                else "failed" if issues or not useful_pages
-                else "success"
-            )
+            issues = bool(coverage["failed_pages"] or coverage["ocr_uncovered"] or coverage["text_truncated"])
+            status = "partial" if issues and useful_pages else "failed" if issues or not useful_pages else "success"
             done = _base_event("done", material_id, parse_version_id)
             done.update(
                 {
@@ -417,14 +409,15 @@ class MaterialParser:
                 }
             )
             if not useful_pages:
-                done["error"] = {"code": "no_text_extracted", "message": "未提取到可用文本"}
+                done["error"] = {
+                    "code": "no_text_extracted",
+                    "message": "未提取到可用文本",
+                }
             yield done
         finally:
             document.close()
 
-    def _parse_docx(
-        self, material_id: str, parse_version_id: str, path: Path
-    ) -> Generator[Dict[str, Any], None, None]:
+    def _parse_docx(self, material_id: str, parse_version_id: str, path: Path) -> Generator[dict[str, Any], None, None]:
         try:
             from docx import Document
 
@@ -480,7 +473,7 @@ class MaterialParser:
 
     def _parse_text(
         self, material_id: str, parse_version_id: str, path: Path, extension: str
-    ) -> Generator[Dict[str, Any], None, None]:
+    ) -> Generator[dict[str, Any], None, None]:
         try:
             content = path.read_text(encoding="utf-8-sig")
         except (OSError, UnicodeDecodeError) as error:

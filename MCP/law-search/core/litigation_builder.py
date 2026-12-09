@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """core/litigation_builder.py — 法律文书起草支持模块（write_litigation 工具）
 
 职责：
@@ -17,7 +16,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 logger = logging.getLogger("law-search.litigation")
 
@@ -25,7 +24,7 @@ logger = logging.getLogger("law-search.litigation")
 # 文书类型
 # --------------------------------------------------------------------------
 
-DOC_TYPE_ALIASES: Dict[str, str] = {
+DOC_TYPE_ALIASES: dict[str, str] = {
     "complaint": "complaint",
     "起诉状": "complaint",
     "民事起诉状": "complaint",
@@ -40,7 +39,7 @@ DOC_TYPE_ALIASES: Dict[str, str] = {
 }
 
 # 每类文书：显示名 / 输入诉求段的标签 / 结构要求 / 类型专属写作要求
-DOC_TEMPLATES: Dict[str, Dict[str, str]] = {
+DOC_TEMPLATES: dict[str, dict[str, str]] = {
     "complaint": {
         "label": "民事起诉状",
         "claims_label": "诉讼请求",
@@ -88,7 +87,7 @@ DOC_TEMPLATES: Dict[str, Dict[str, str]] = {
 }
 
 
-def normalize_doc_type(raw: str) -> Optional[str]:
+def normalize_doc_type(raw: str) -> str | None:
     """doc_type 规范化：complaint/起诉状/民事起诉状… → 标准键；未知 → None。"""
     key = (raw or "").strip().lower()
     return DOC_TYPE_ALIASES.get(key) or DOC_TYPE_ALIASES.get((raw or "").strip())
@@ -105,7 +104,7 @@ _MAX_CLAIMS_CHARS = 600
 
 def build_retrieval_query(case_facts: str, claims: str = "") -> str:
     """案情 + 诉求 → 检索语句（截断，避免超长 query 拖垮 embedding 召回）。"""
-    parts: List[str] = []
+    parts: list[str] = []
     facts = (case_facts or "").strip()
     claims_txt = (claims or "").strip()
     if facts:
@@ -118,6 +117,7 @@ def build_retrieval_query(case_facts: str, claims: str = "") -> str:
 # --------------------------------------------------------------------------
 # Prompt 构建
 # --------------------------------------------------------------------------
+
 
 def build_litigation_prompt(
     doc_type: str,
@@ -132,11 +132,11 @@ def build_litigation_prompt(
     tpl = DOC_TEMPLATES[doc_type]
 
     parties_block = parties.strip() or "（未提供，请按文书结构以〔待补充〕标注）"
-    claims_block = claims.strip() or (
-        f"（未提供，请根据案情事实合理归纳{tpl['claims_label']}）"
-    )
+    claims_block = claims.strip() or (f"（未提供，请根据案情事实合理归纳{tpl['claims_label']}）")
     court_block = court.strip() or "〔待补充〕"
-    evidence_block = evidence_context.strip() or "（检索未找到可用法条，请基于专业知识起草并在文末注明：本次起草未经知识库法条校验）"
+    evidence_block = (
+        evidence_context.strip() or "（检索未找到可用法条，请基于专业知识起草并在文末注明：本次起草未经知识库法条校验）"
+    )
 
     lines = [
         f"你是一名资深中国执业律师。请根据以下材料，起草一份{tpl['label']}。",
@@ -176,12 +176,20 @@ _CITE_LAW_RE = re.compile(r"《([^《》]{2,40})》")
 _CITE_ART_RE = re.compile(r"第([0-9一二三四五六七八九十百千]+)条")
 
 _CN_DIGITS = {
-    "零": 0, "一": 1, "二": 2, "三": 3, "四": 4,
-    "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
+    "零": 0,
+    "一": 1,
+    "二": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
 }
 
 
-def _cn_to_int(num_str: str) -> Optional[int]:
+def _cn_to_int(num_str: str) -> int | None:
     """中文数字 → int（支持 1-999，如 二十三 → 23）；纯阿拉伯数字直接转。"""
     s = (num_str or "").strip()
     if not s:
@@ -210,19 +218,19 @@ def _cn_to_int(num_str: str) -> Optional[int]:
         return None
 
 
-def _norm_article(article: str) -> Optional[int]:
-    """"第十条"/"10条"/"10" → 10。"""
+def _norm_article(article: str) -> int | None:
+    """ "第十条"/"10条"/"10" → 10。"""
     s = (article or "").strip().removeprefix("第").removesuffix("条").strip()
     return _cn_to_int(s)
 
 
-def extract_cited_articles(text: str) -> List[Tuple[str, int]]:
+def extract_cited_articles(text: str) -> list[tuple[str, int]]:
     """从文书提取（《法名》, 条号 int）列表，按出现顺序去重。
 
     处理中文文书惯例：同一部法律连续引用只写一次书名号，
     如「《民法典》第十条、第一百四十三条」→ 两个条号都提取。
     """
-    out: List[Tuple[str, int]] = []
+    out: list[tuple[str, int]] = []
     seen: set = set()
     src = text or ""
     laws = list(_CITE_LAW_RE.finditer(src))
@@ -250,9 +258,7 @@ def _law_matches(cite_law: str, known_law: str) -> bool:
     return a == b or a in b or b in a
 
 
-def check_citations(
-    document: str, evidence_pack: List[Dict[str, Any]]
-) -> List[str]:
+def check_citations(document: str, evidence_pack: list[dict[str, Any]]) -> list[str]:
     """引用一致性校验：文书引用的法条 vs 检索证据。
 
     返回 warning 列表（不阻断）：
@@ -270,18 +276,10 @@ def check_citations(
             known.add((law, num))  # num 可能 None：法律级命中
     known_laws = list({law for law, _ in known})
 
-    warnings: List[str] = []
+    warnings: list[str] = []
     for law, num in extract_cited_articles(document):
         if not any(_law_matches(law, k) for k in known_laws):
-            warnings.append(
-                f"引用了检索结果之外的法律：《{law}》第{num}条 — 请人工核实该条文是否真实存在及现行有效"
-            )
-        elif not any(
-            _law_matches(law, l) and n == num
-            for l, n in known
-            if n is not None
-        ):
-            warnings.append(
-                f"《{law}》第{num}条未在本次检索证据中出现 — 请核实条号及内容是否与案情匹配"
-            )
+            warnings.append(f"引用了检索结果之外的法律：《{law}》第{num}条 — 请人工核实该条文是否真实存在及现行有效")
+        elif not any(_law_matches(law, l) and n == num for l, n in known if n is not None):
+            warnings.append(f"《{law}》第{num}条未在本次检索证据中出现 — 请核实条号及内容是否与案情匹配")
     return warnings

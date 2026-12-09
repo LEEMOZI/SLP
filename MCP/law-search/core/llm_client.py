@@ -48,9 +48,8 @@ from __future__ import annotations
 import concurrent.futures
 import logging
 import time
-from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
-
-from openai import OpenAI
+from collections.abc import Callable, Generator
+from typing import Any
 
 from config import (
     AUTO_ROUTE,
@@ -58,8 +57,8 @@ from config import (
     LLM_FALLBACK_CHAIN,
     LLM_MAX_TOKENS,
     LLM_PROVIDER,
-    LLM_PROVIDERS,
     LLM_PROVIDER_SOFT_TIMEOUT_SEC,
+    LLM_PROVIDERS,
     LLM_TEMPERATURE,
     LLM_TOTAL_TIMEOUT_SEC,
     LOCAL_SOFT_TIMEOUT_TIERS,
@@ -67,6 +66,8 @@ from config import (
     PROMPT_CHUNK_THRESHOLD_TOKENS,
     TOKEN_ESTIMATE_SAFETY_FACTOR,
 )
+from openai import OpenAI
+
 from core.map_reduce import run_map_reduce
 
 logger = logging.getLogger("law-search.llm")
@@ -75,6 +76,7 @@ logger = logging.getLogger("law-search.llm")
 # ============================================================================
 # Provider Base Class
 # ============================================================================
+
 
 class BaseLLMProvider:
     """
@@ -89,9 +91,9 @@ class BaseLLMProvider:
     # 子类可覆盖。
     # LM Studio 使用 chat_template_kwargs。
     # DeepSeek 使用 thinking。
-    enable_thinking: Optional[bool] = None
+    enable_thinking: bool | None = None
 
-    def __init__(self, config: Dict[str, Any]):
+    def __init__(self, config: dict[str, Any]):
         self.config = config
 
         self.provider_id = getattr(
@@ -105,8 +107,8 @@ class BaseLLMProvider:
             self.display_name,
         )
 
-        self._client: Optional[OpenAI] = None
-        self._last_model_used: Optional[str] = None
+        self._client: OpenAI | None = None
+        self._last_model_used: str | None = None
 
     # ------------------------------------------------------------------
     # Lazy OpenAI Client
@@ -124,10 +126,7 @@ class BaseLLMProvider:
         """
 
         if self._client is None:
-            api_key = (
-                self.config.get("api_key")
-                or "placeholder"
-            )
+            api_key = self.config.get("api_key") or "placeholder"
 
             base_url = self.config["base_url"]
 
@@ -143,8 +142,7 @@ class BaseLLMProvider:
             )
 
             logger.info(
-                "Initialized OpenAI client | "
-                "provider=%s | base_url=%s | api_key_env=%s",
+                "Initialized OpenAI client | provider=%s | base_url=%s | api_key_env=%s",
                 self.provider_id,
                 base_url,
                 self.config.get("api_key_env"),
@@ -180,11 +178,7 @@ class BaseLLMProvider:
         if not prompt:
             return 0
 
-        cjk = sum(
-            1
-            for ch in prompt
-            if "\u4e00" <= ch <= "\u9fff"
-        )
+        cjk = sum(1 for ch in prompt if "\u4e00" <= ch <= "\u9fff")
         non_cjk = len(prompt) - cjk
 
         raw = cjk / 2 + non_cjk / 4
@@ -197,8 +191,8 @@ class BaseLLMProvider:
     def choose_model(
         self,
         prompt_len: int,
-        task_type_hint: Optional[str] = None,
-        force_model: Optional[str] = None,
+        task_type_hint: str | None = None,
+        force_model: str | None = None,
     ) -> str:
         """
         Provider 内部模型选择。
@@ -224,15 +218,9 @@ class BaseLLMProvider:
             [],
         )
 
-        long_model = cfg.get(
-            "long_context_model"
-        )
+        long_model = cfg.get("long_context_model")
 
-        if (
-            task_type_hint
-            and task_type_hint in long_tasks
-            and long_model
-        ):
+        if task_type_hint and task_type_hint in long_tasks and long_model:
             self._last_model_used = long_model
             return long_model
 
@@ -251,10 +239,7 @@ class BaseLLMProvider:
         # 粗略估算：中文法律文本约 1 token ≈ 2 字符
         estimated_tokens = prompt_len // 2
 
-        if (
-            estimated_tokens > max_context * 0.70
-            and long_model
-        ):
+        if estimated_tokens > max_context * 0.70 and long_model:
             self._last_model_used = long_model
             return long_model
 
@@ -272,7 +257,7 @@ class BaseLLMProvider:
     def build_extra_body(
         self,
         model: str,
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """
         默认没有 extra_body。
 
@@ -306,7 +291,7 @@ class BaseLLMProvider:
     def build_reasoning_kwargs(
         self,
         model: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         默认没有 reasoning 参数。
         """
@@ -332,12 +317,12 @@ class BaseLLMProvider:
         self,
         prompt: str,
         *,
-        temperature: Optional[float],
-        max_tokens: Optional[int],
-        task_type_hint: Optional[str],
-        force_model: Optional[str],
+        temperature: float | None,
+        max_tokens: int | None,
+        task_type_hint: str | None,
+        force_model: str | None,
         quality: bool = False,
-    ) -> Tuple[str, Dict[str, Any]]:
+    ) -> tuple[str, dict[str, Any]]:
         """构建 (model, kwargs)。chat_completion 与 chat_completion_stream 共用。
 
         quality=True：本地 Provider 优先使用质量模型（config.long_context_model），
@@ -347,9 +332,7 @@ class BaseLLMProvider:
         # quality 只在本地 Provider 有意义；其它 Provider 没有 long_context_model，
         # 配置里取不到值即退化为原行为。
         if quality and not force_model:
-            force_model = self.config.get(
-                "long_context_model"
-            )
+            force_model = self.config.get("long_context_model")
 
         prompt_len_chars = len(prompt or "")
 
@@ -361,7 +344,7 @@ class BaseLLMProvider:
 
         self.ensure_model_ready(model)
 
-        kwargs: Dict[str, Any] = {
+        kwargs: dict[str, Any] = {
             "model": model,
             "messages": [
                 {
@@ -373,11 +356,7 @@ class BaseLLMProvider:
                     "content": self.prepare_user_content(prompt),
                 },
             ],
-            "max_tokens": (
-                max_tokens
-                if max_tokens is not None
-                else LLM_MAX_TOKENS
-            ),
+            "max_tokens": (max_tokens if max_tokens is not None else LLM_MAX_TOKENS),
         }
 
         # --------------------------------------------------------------
@@ -387,16 +366,10 @@ class BaseLLMProvider:
 
         reasoning_kwargs_later = self.build_reasoning_kwargs(model)
         thinking_like_active = bool(reasoning_kwargs_later)
-        send_temp = bool(self.should_send_temperature(model)) and (
-            not thinking_like_active
-        )
+        send_temp = bool(self.should_send_temperature(model)) and (not thinking_like_active)
 
         if send_temp:
-            kwargs["temperature"] = (
-                temperature
-                if temperature is not None
-                else LLM_TEMPERATURE
-            )
+            kwargs["temperature"] = temperature if temperature is not None else LLM_TEMPERATURE
 
         # --------------------------------------------------------------
         # Provider-specific extra_body
@@ -424,10 +397,10 @@ class BaseLLMProvider:
         self,
         prompt: str,
         *,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-        task_type_hint: Optional[str] = None,
-        force_model: Optional[str] = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        task_type_hint: str | None = None,
+        force_model: str | None = None,
         quality: bool = False,
     ) -> str:
 
@@ -446,42 +419,19 @@ class BaseLLMProvider:
         )
 
         try:
+            response = self.client.chat.completions.create(**kwargs)
 
-            response = (
-                self.client
-                .chat
-                .completions
-                .create(**kwargs)
-            )
-
-            if (
-                not response.choices
-                or not response.choices[0].message
-            ):
-                raise RuntimeError(
-                    f"Provider {self.provider_id} "
-                    "returned an empty response."
-                )
+            if not response.choices or not response.choices[0].message:
+                raise RuntimeError(f"Provider {self.provider_id} returned an empty response.")
 
             message = response.choices[0].message
 
-            content = (
-                message.content
-                or ""
-            )
+            content = message.content or ""
 
-            elapsed_ms = (
-                time.perf_counter()
-                - started
-            ) * 1000
+            elapsed_ms = (time.perf_counter() - started) * 1000
 
             logger.info(
-                "LLM success | "
-                "provider=%s | "
-                "model=%s | "
-                "prompt_chars=%s | "
-                "output_chars=%s | "
-                "%.0fms",
+                "LLM success | provider=%s | model=%s | prompt_chars=%s | output_chars=%s | %.0fms",
                 self.provider_id,
                 model,
                 prompt_len_chars,
@@ -501,19 +451,10 @@ class BaseLLMProvider:
             return content
 
         except Exception as exc:
-
-            elapsed_ms = (
-                time.perf_counter()
-                - started
-            ) * 1000
+            elapsed_ms = (time.perf_counter() - started) * 1000
 
             logger.warning(
-                "LLM failed | "
-                "provider=%s | "
-                "model=%s | "
-                "prompt_chars=%s | "
-                "err=%s | "
-                "%.0fms",
+                "LLM failed | provider=%s | model=%s | prompt_chars=%s | err=%s | %.0fms",
                 self.provider_id,
                 model,
                 prompt_len_chars,
@@ -573,9 +514,9 @@ class BaseLLMProvider:
         output_chars: int,
         total_ms: float,
         status: str,
-        ttft_ms: Optional[float] = None,
-        task_type: Optional[str] = None,
-        error: Optional[str] = None,
+        ttft_ms: float | None = None,
+        task_type: str | None = None,
+        error: str | None = None,
     ) -> None:
         """写入 P1 观测库；失败不能影响主流程。"""
         try:
@@ -604,10 +545,10 @@ class BaseLLMProvider:
         self,
         prompt: str,
         *,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-        task_type_hint: Optional[str] = None,
-        force_model: Optional[str] = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        task_type_hint: str | None = None,
+        force_model: str | None = None,
         quality: bool = False,
     ) -> Generator[str, None, None]:
         """流式补全：逐段 yield 文本增量（仅 content，跳过 reasoning 段）。
@@ -630,30 +571,19 @@ class BaseLLMProvider:
         kwargs["timeout"] = self._stream_read_timeout_sec(prompt_tokens)
 
         started = time.perf_counter()
-        first_at: Optional[float] = None
+        first_at: float | None = None
         total_chars = 0
 
         try:
-
-            stream = (
-                self.client
-                .chat
-                .completions
-                .create(**kwargs)
-            )
+            stream = self.client.chat.completions.create(**kwargs)
 
             for chunk in stream:
-
                 if not getattr(chunk, "choices", None):
                     continue
 
                 delta = chunk.choices[0].delta
 
-                piece = (
-                    (getattr(delta, "content", None) or "")
-                    if delta is not None
-                    else ""
-                )
+                piece = (getattr(delta, "content", None) or "") if delta is not None else ""
 
                 if not piece:
                     continue
@@ -662,22 +592,17 @@ class BaseLLMProvider:
                     first_at = time.perf_counter() - started
                     logger.info(
                         "LLM stream TTFT | provider=%s | model=%s | %.2fs",
-                        self.provider_id, model, first_at,
+                        self.provider_id,
+                        model,
+                        first_at,
                     )
 
                 total_chars += len(piece)
                 yield piece
 
         except Exception as exc:
-
             logger.warning(
-                "LLM stream failed | "
-                "provider=%s | "
-                "model=%s | "
-                "ttft=%s | "
-                "got_chars=%s | "
-                "err=%s | "
-                "%.1fs",
+                "LLM stream failed | provider=%s | model=%s | ttft=%s | got_chars=%s | err=%s | %.1fs",
                 self.provider_id,
                 model,
                 f"{first_at:.2f}s" if first_at is not None else "N/A",
@@ -701,12 +626,7 @@ class BaseLLMProvider:
             raise
 
         logger.info(
-            "LLM stream success | "
-            "provider=%s | "
-            "model=%s | "
-            "ttft=%s | "
-            "output_chars=%s | "
-            "%.1fs",
+            "LLM stream success | provider=%s | model=%s | ttft=%s | output_chars=%s | %.1fs",
             self.provider_id,
             model,
             f"{first_at:.2f}s" if first_at is not None else "N/A",
@@ -729,9 +649,8 @@ class BaseLLMProvider:
 # Provider #1 — LM Studio Local
 # ============================================================================
 
-class LMStudioLocalProvider(
-    BaseLLMProvider
-):
+
+class LMStudioLocalProvider(BaseLLMProvider):
     """
     本地 LM Studio。
 
@@ -752,7 +671,7 @@ class LMStudioLocalProvider(
     def build_extra_body(
         self,
         model: str,
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
 
         flag = self.config.get(
             "enable_thinking",
@@ -785,11 +704,7 @@ class LMStudioLocalProvider(
         if not self.config.get("auto_swap", True):
             return
 
-        ctx = int(
-            self.config.get("capabilities", {}).get(
-                "max_context_tokens", 131072
-            )
-        )
+        ctx = int(self.config.get("capabilities", {}).get("max_context_tokens", 131072))
 
         try:
             from core.lmstudio_control import ensure_model_loaded
@@ -814,9 +729,8 @@ class LMStudioLocalProvider(
 # Provider #2 — DeepSeek API
 # ============================================================================
 
-class DeepSeekAPIProvider(
-    BaseLLMProvider
-):
+
+class DeepSeekAPIProvider(BaseLLMProvider):
     """
     DeepSeek V4 API。
 
@@ -841,7 +755,7 @@ class DeepSeekAPIProvider(
     def build_extra_body(
         self,
         model: str,
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
 
         # DeepSeek V4 当前支持：
         #
@@ -865,15 +779,7 @@ class DeepSeekAPIProvider(
             ),
         )
 
-        return {
-            "thinking": {
-                "type": (
-                    "enabled"
-                    if bool(enabled)
-                    else "disabled"
-                )
-            }
-        }
+        return {"thinking": {"type": ("enabled" if bool(enabled) else "disabled")}}
 
     def should_send_temperature(
         self,
@@ -900,7 +806,7 @@ class DeepSeekAPIProvider(
     def build_reasoning_kwargs(
         self,
         model: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
 
         thinking_by_model = self.config.get(
             "thinking_by_model",
@@ -923,25 +829,20 @@ class DeepSeekAPIProvider(
             {},
         )
 
-        effort = effort_by_model.get(
-            model
-        )
+        effort = effort_by_model.get(model)
 
         if not effort:
             return {}
 
-        return {
-            "reasoning_effort": effort
-        }
+        return {"reasoning_effort": effort}
 
 
 # ============================================================================
 # Provider #3 — Bionic Secure Cloud
 # ============================================================================
 
-class BionicSecureCloudProvider(
-    BaseLLMProvider
-):
+
+class BionicSecureCloudProvider(BaseLLMProvider):
     """
     Bionic Secure Cloud 预留接口。
 
@@ -950,9 +851,7 @@ class BionicSecureCloudProvider(
 
     provider_id = "bionic_secure_cloud"
 
-    display_name = (
-        "LM Studio Bionic Secure Cloud"
-    )
+    display_name = "LM Studio Bionic Secure Cloud"
 
     enable_thinking = None
 
@@ -961,9 +860,8 @@ class BionicSecureCloudProvider(
 # Provider #4 — LM Link
 # ============================================================================
 
-class LMLinkProvider(
-    BaseLLMProvider
-):
+
+class LMLinkProvider(BaseLLMProvider):
     """
     LM Link 远程设备预留接口。
 
@@ -972,9 +870,7 @@ class LMLinkProvider(
 
     provider_id = "lm_link"
 
-    display_name = (
-        "LM Studio LM Link 远程推理"
-    )
+    display_name = "LM Studio LM Link 远程推理"
 
     enable_thinking = None
 
@@ -983,27 +879,21 @@ class LMLinkProvider(
 # Provider Registry
 # ============================================================================
 
-PROVIDER_CLASSES: Dict[
+PROVIDER_CLASSES: dict[
     str,
     type,
 ] = {
-    "lm_studio_local":
-        LMStudioLocalProvider,
-
-    "deepseek_api":
-        DeepSeekAPIProvider,
-
-    "bionic_secure_cloud":
-        BionicSecureCloudProvider,
-
-    "lm_link":
-        LMLinkProvider,
+    "lm_studio_local": LMStudioLocalProvider,
+    "deepseek_api": DeepSeekAPIProvider,
+    "bionic_secure_cloud": BionicSecureCloudProvider,
+    "lm_link": LMLinkProvider,
 }
 
 
 # ============================================================================
 # Router
 # ============================================================================
+
 
 class LLMProviderRouter:
     """
@@ -1022,52 +912,33 @@ class LLMProviderRouter:
 
     def __init__(
         self,
-        providers_registry: Dict[
+        providers_registry: dict[
             str,
-            Dict[str, Any],
+            dict[str, Any],
         ],
         *,
         default_provider: str = "auto",
-        auto_route: Optional[
-            Dict[str, Any]
-        ] = None,
-        fallback_chain: Optional[
-            List[str]
-        ] = None,
-        total_timeout_sec: int = (
-            LLM_TOTAL_TIMEOUT_SEC
-        ),
+        auto_route: dict[str, Any] | None = None,
+        fallback_chain: list[str] | None = None,
+        total_timeout_sec: int = (LLM_TOTAL_TIMEOUT_SEC),
     ):
 
-        self._provider_configs = (
-            providers_registry or {}
-        )
+        self._provider_configs = providers_registry or {}
 
-        self._instances: Dict[
+        self._instances: dict[
             str,
             BaseLLMProvider,
         ] = {}
 
-        self.default_provider = (
-            default_provider
-            or "auto"
-        )
+        self.default_provider = default_provider or "auto"
 
-        self.auto_route = (
-            auto_route or {}
-        )
+        self.auto_route = auto_route or {}
 
-        self.fallback_chain = list(
-            fallback_chain or []
-        )
+        self.fallback_chain = list(fallback_chain or [])
 
-        self.total_timeout_sec = (
-            total_timeout_sec
-        )
+        self.total_timeout_sec = total_timeout_sec
 
-        self._soft_timeout_sec_map: Dict[str, int] = (
-            dict(LLM_PROVIDER_SOFT_TIMEOUT_SEC or {})
-        )
+        self._soft_timeout_sec_map: dict[str, int] = dict(LLM_PROVIDER_SOFT_TIMEOUT_SEC or {})
 
     # ------------------------------------------------------------------
     # Helpers
@@ -1077,7 +948,7 @@ class LLMProviderRouter:
         self,
         provider_id: str,
         prompt_tokens: int = 0,
-    ) -> Optional[int]:
+    ) -> int | None:
         """读取单 Provider 软超时（0/None/False → 关闭）。
 
         本地 128K 按 prompt 规模分级；其他 Provider 用配置值。
@@ -1100,8 +971,8 @@ class LLMProviderRouter:
     @staticmethod
     def _local_only_model(
         provider_id: str,
-        force_model: Optional[str],
-    ) -> Optional[str]:
+        force_model: str | None,
+    ) -> str | None:
         """force_model 只对本地 Provider 有意义：云端没有同名模型 id。"""
         if force_model and provider_id != "lm_studio_local":
             return None
@@ -1109,9 +980,9 @@ class LLMProviderRouter:
 
     def _resolve_quality_model(
         self,
-        force_model: Optional[str],
+        force_model: str | None,
         quality: bool,
-    ) -> Optional[str]:
+    ) -> str | None:
         """quality=True 且未显式指定模型时，使用本地质量模型（27B）。
 
         非本地 Provider 的 force_model 会在 _call_with_soft_timeout 中被丢弃，
@@ -1120,11 +991,7 @@ class LLMProviderRouter:
         if not quality or force_model:
             return force_model
 
-        return (
-            self._provider_configs.get(
-                "lm_studio_local", {}
-            ).get("long_context_model")
-        )
+        return self._provider_configs.get("lm_studio_local", {}).get("long_context_model")
 
     def _call_with_soft_timeout(
         self,
@@ -1132,10 +999,10 @@ class LLMProviderRouter:
         instance: BaseLLMProvider,
         *,
         prompt: str,
-        temperature: Optional[float],
-        max_tokens: Optional[int],
-        task_type_hint: Optional[str],
-        force_model: Optional[str],
+        temperature: float | None,
+        max_tokens: int | None,
+        task_type_hint: str | None,
+        force_model: str | None,
     ) -> str:
         """单 Provider 调用（支持软超时）。
 
@@ -1148,13 +1015,9 @@ class LLMProviderRouter:
           - 软超时设为 None / 0 → 退化为直接同步调用（完全和原行为一致）。
         """
         # force_model 只对本地 Provider 有意义：云端 Provider 没有该模型 id。
-        force_model = self._local_only_model(
-            provider_id, force_model
-        )
+        force_model = self._local_only_model(provider_id, force_model)
 
-        prompt_tokens = BaseLLMProvider.estimate_prompt_tokens(
-            prompt
-        )
+        prompt_tokens = BaseLLMProvider.estimate_prompt_tokens(prompt)
         soft_sec = self._provider_soft_timeout_sec(
             provider_id,
             prompt_tokens,
@@ -1188,11 +1051,10 @@ class LLMProviderRouter:
             except concurrent.futures.TimeoutError as exc:
                 logger.warning(
                     "Provider soft timeout | provider=%s | wall_clock>=%ss -> 切换 fallback",
-                    provider_id, soft_sec,
+                    provider_id,
+                    soft_sec,
                 )
-                raise TimeoutError(
-                    f"{provider_id} 软超时 {soft_sec}s"
-                ) from exc
+                raise TimeoutError(f"{provider_id} 软超时 {soft_sec}s") from exc
         finally:
             # 不 wait 已超时的 worker（它会在后台自然结束），
             # 但释放 executor 对象避免泄漏。
@@ -1207,9 +1069,7 @@ class LLMProviderRouter:
         provider_id: str,
     ) -> bool:
 
-        cfg = self._provider_configs.get(
-            provider_id
-        )
+        cfg = self._provider_configs.get(provider_id)
 
         if not cfg:
             return False
@@ -1231,33 +1091,19 @@ class LLMProviderRouter:
     ) -> BaseLLMProvider:
 
         if provider_id not in self._provider_configs:
+            raise KeyError(f"Unknown LLM provider_id={provider_id!r}. Valid: {sorted(self._provider_configs.keys())}")
 
-            raise KeyError(
-                f"Unknown LLM provider_id="
-                f"{provider_id!r}. "
-                f"Valid: "
-                f"{sorted(self._provider_configs.keys())}"
-            )
-
-        cfg = self._provider_configs[
-            provider_id
-        ]
+        cfg = self._provider_configs[provider_id]
 
         if not cfg.get(
             "enabled",
             True,
         ):
-
             raise RuntimeError(
-                f"LLM provider "
-                f"{provider_id!r} "
-                f"is NOT enabled "
-                f"(missing env var "
-                f"{cfg.get('api_key_env')!r}?)"
+                f"LLM provider {provider_id!r} is NOT enabled (missing env var {cfg.get('api_key_env')!r}?)"
             )
 
         if provider_id not in PROVIDER_CLASSES:
-
             raise KeyError(
                 f"No implementation class "
                 f"registered for provider_id="
@@ -1267,18 +1113,11 @@ class LLMProviderRouter:
             )
 
         if provider_id not in self._instances:
+            cls = PROVIDER_CLASSES[provider_id]
 
-            cls = PROVIDER_CLASSES[
-                provider_id
-            ]
+            self._instances[provider_id] = cls(cfg)
 
-            self._instances[
-                provider_id
-            ] = cls(cfg)
-
-        return self._instances[
-            provider_id
-        ]
+        return self._instances[provider_id]
 
     # ------------------------------------------------------------------
     # Auto Select
@@ -1287,7 +1126,7 @@ class LLMProviderRouter:
     def _auto_select(
         self,
         prompt: str,
-        task_type_hint: Optional[str],
+        task_type_hint: str | None,
     ) -> str:
 
         long_types = self.auto_route.get(
@@ -1333,22 +1172,18 @@ class LLMProviderRouter:
             )
         )
 
-        prompt_tokens = BaseLLMProvider.estimate_prompt_tokens(
-            prompt
-        )
+        prompt_tokens = BaseLLMProvider.estimate_prompt_tokens(prompt)
 
         if prompt_tokens > MAX_SINGLE_PROMPT_TOKENS:
             logger.error(
-                "Prompt tokens %s exceed single-request hard limit %s; "
-                "please chunk the task.",
+                "Prompt tokens %s exceed single-request hard limit %s; please chunk the task.",
                 prompt_tokens,
                 MAX_SINGLE_PROMPT_TOKENS,
             )
 
         elif prompt_tokens > chunk_limit:
             logger.warning(
-                "Prompt tokens %s exceed chunk threshold %s; "
-                "long-context cloud will be used, consider map-reduce.",
+                "Prompt tokens %s exceed chunk threshold %s; long-context cloud will be used, consider map-reduce.",
                 prompt_tokens,
                 chunk_limit,
             )
@@ -1359,20 +1194,9 @@ class LLMProviderRouter:
 
         if (
             task_type_hint
-            and (
-                task_type_hint in long_types
-                or task_type_hint in cloud_required
-            )
+            and (task_type_hint in long_types or task_type_hint in cloud_required)
+            or prompt_tokens > hard_limit
         ):
-
-            candidate = long_id
-
-        # --------------------------------------------------------------
-        # 2. Prompt tokens: hard limit -> cloud
-        # --------------------------------------------------------------
-
-        elif prompt_tokens > hard_limit:
-
             candidate = long_id
 
         # --------------------------------------------------------------
@@ -1380,7 +1204,6 @@ class LLMProviderRouter:
         # --------------------------------------------------------------
 
         elif prompt_tokens <= short_limit:
-
             candidate = short_id
 
         # --------------------------------------------------------------
@@ -1388,7 +1211,6 @@ class LLMProviderRouter:
         # --------------------------------------------------------------
 
         else:
-
             local_cfg = self._provider_configs.get(
                 short_id,
                 {},
@@ -1402,18 +1224,13 @@ class LLMProviderRouter:
                     0,
                 )
             )
-            candidate = (
-                short_id
-                if local_ctx >= 131_072
-                else long_id
-            )
+            candidate = short_id if local_ctx >= 131_072 else long_id
 
         # --------------------------------------------------------------
         # Candidate enabled?
         # --------------------------------------------------------------
 
         if self._is_enabled(candidate):
-
             return candidate
 
         # --------------------------------------------------------------
@@ -1423,19 +1240,14 @@ class LLMProviderRouter:
         # --------------------------------------------------------------
 
         logger.warning(
-            "Auto-route candidate "
-            "%s is disabled; searching "
-            "enabled fallback providers.",
+            "Auto-route candidate %s is disabled; searching enabled fallback providers.",
             candidate,
         )
 
         for pid in self.fallback_chain:
-
             if self._is_enabled(pid):
-
                 logger.info(
-                    "Auto-route switched "
-                    "from %s to %s",
+                    "Auto-route switched from %s to %s",
                     candidate,
                     pid,
                 )
@@ -1444,21 +1256,16 @@ class LLMProviderRouter:
 
         # 最后尝试所有已配置 Provider。
         for pid in self._provider_configs:
-
             if self._is_enabled(pid):
-
                 logger.info(
-                    "Auto-route switched "
-                    "from %s to %s",
+                    "Auto-route switched from %s to %s",
                     candidate,
                     pid,
                 )
 
                 return pid
 
-        raise RuntimeError(
-            "没有任何启用的 LLM Provider。"
-        )
+        raise RuntimeError("没有任何启用的 LLM Provider。")
 
     # ------------------------------------------------------------------
     # Select Provider
@@ -1468,9 +1275,9 @@ class LLMProviderRouter:
         self,
         prompt: str,
         *,
-        task_type_hint: Optional[str] = None,
-        provider_hint: Optional[str] = None,
-    ) -> Tuple[
+        task_type_hint: str | None = None,
+        provider_hint: str | None = None,
+    ) -> tuple[
         str,
         BaseLLMProvider,
     ]:
@@ -1480,28 +1287,19 @@ class LLMProviderRouter:
         # --------------------------------------------------------------
 
         if provider_hint and provider_hint != "auto":
-
             return (
                 provider_hint,
-                self._get_or_create(
-                    provider_hint
-                ),
+                self._get_or_create(provider_hint),
             )
 
         # --------------------------------------------------------------
         # 2. 全局强制 Provider
         # --------------------------------------------------------------
 
-        if (
-            self.default_provider
-            and self.default_provider != "auto"
-        ):
-
+        if self.default_provider and self.default_provider != "auto":
             return (
                 self.default_provider,
-                self._get_or_create(
-                    self.default_provider
-                ),
+                self._get_or_create(self.default_provider),
             )
 
         # --------------------------------------------------------------
@@ -1515,9 +1313,7 @@ class LLMProviderRouter:
 
         return (
             chosen_id,
-            self._get_or_create(
-                chosen_id
-            ),
+            self._get_or_create(chosen_id),
         )
 
     # ------------------------------------------------------------------
@@ -1527,9 +1323,9 @@ class LLMProviderRouter:
     def _build_attempt_order(
         self,
         main_id: str,
-    ) -> List[str]:
+    ) -> list[str]:
 
-        order: List[str] = []
+        order: list[str] = []
 
         seen = set()
 
@@ -1540,7 +1336,6 @@ class LLMProviderRouter:
 
         # fallback
         for pid in self.fallback_chain:
-
             if pid in seen:
                 continue
 
@@ -1562,11 +1357,11 @@ class LLMProviderRouter:
         prompt: str,
         *,
         prompt_tokens: int,
-        temperature: Optional[float],
-        max_tokens: Optional[int],
-        task_type_hint: Optional[str],
-        provider_hint: Optional[str],
-        force_model: Optional[str],
+        temperature: float | None,
+        max_tokens: int | None,
+        task_type_hint: str | None,
+        provider_hint: str | None,
+        force_model: str | None,
     ) -> str:
         """prompt 超过 chunk 阈值时自动分段：map 抽取要点 → reduce 出答案。"""
         long_id = self.auto_route.get("long_provider", "deepseek_api")
@@ -1615,9 +1410,7 @@ class LLMProviderRouter:
                 kind="map_reduce",
                 provider=map_provider,
                 prompt_tokens=prompt_tokens,
-                output_tokens=BaseLLMProvider.estimate_prompt_tokens(
-                    result.text
-                ),
+                output_tokens=BaseLLMProvider.estimate_prompt_tokens(result.text),
                 total_ms=result.elapsed_s * 1000,
                 status="degraded" if result.degraded else "ok",
                 task_type=task_type_hint,
@@ -1640,26 +1433,20 @@ class LLMProviderRouter:
         self,
         prompt: str,
         *,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-        task_type_hint: Optional[str] = None,
-        provider_hint: Optional[str] = None,
-        force_model: Optional[str] = None,
-        enable_map_reduce: Optional[bool] = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        task_type_hint: str | None = None,
+        provider_hint: str | None = None,
+        force_model: str | None = None,
+        enable_map_reduce: bool | None = None,
         quality: bool = False,
     ) -> str:
 
-        force_model = self._resolve_quality_model(
-            force_model, quality
-        )
+        force_model = self._resolve_quality_model(force_model, quality)
 
-        overall_started = (
-            time.perf_counter()
-        )
+        overall_started = time.perf_counter()
 
-        plain_tokens = BaseLLMProvider.estimate_prompt_tokens(
-            prompt
-        )
+        plain_tokens = BaseLLMProvider.estimate_prompt_tokens(prompt)
 
         chunk_limit = int(
             self.auto_route.get(
@@ -1668,11 +1455,7 @@ class LLMProviderRouter:
             )
         )
 
-        if (
-            enable_map_reduce is not False
-            and plain_tokens > chunk_limit
-        ):
-
+        if enable_map_reduce is not False and plain_tokens > chunk_limit:
             return self._map_reduce(
                 prompt,
                 prompt_tokens=plain_tokens,
@@ -1683,52 +1466,31 @@ class LLMProviderRouter:
                 force_model=force_model,
             )
 
-        main_id, _ = (
-            self.select_provider(
-                prompt,
-                task_type_hint=task_type_hint,
-                provider_hint=provider_hint,
-            )
+        main_id, _ = self.select_provider(
+            prompt,
+            task_type_hint=task_type_hint,
+            provider_hint=provider_hint,
         )
 
-        order = (
-            self._build_attempt_order(
-                main_id
-            )
-        )
+        order = self._build_attempt_order(main_id)
 
         if not order:
+            raise RuntimeError("没有可用的 LLM Provider。")
 
-            raise RuntimeError(
-                "没有可用的 LLM Provider。"
-            )
+        attempts: list[str] = []
 
-        attempts: List[str] = []
-
-        last_exc: Optional[
-            BaseException
-        ] = None
+        last_exc: BaseException | None = None
 
         # --------------------------------------------------------------
         # Attempt providers
         # --------------------------------------------------------------
 
         for pid in order:
+            elapsed = time.perf_counter() - overall_started
 
-            elapsed = (
-                time.perf_counter()
-                - overall_started
-            )
-
-            if (
-                elapsed
-                >= self.total_timeout_sec
-            ):
-
+            if elapsed >= self.total_timeout_sec:
                 logger.error(
-                    "LLM total timeout "
-                    "after %.1fs; "
-                    "remaining providers aborted.",
+                    "LLM total timeout after %.1fs; remaining providers aborted.",
                     elapsed,
                 )
 
@@ -1737,10 +1499,7 @@ class LLMProviderRouter:
             attempts.append(pid)
 
             try:
-
-                instance = (
-                    self._get_or_create(pid)
-                )
+                instance = self._get_or_create(pid)
 
                 result = self._call_with_soft_timeout(
                     pid,
@@ -1748,9 +1507,7 @@ class LLMProviderRouter:
                     prompt=prompt,
                     temperature=temperature,
                     max_tokens=max_tokens,
-                    task_type_hint=(
-                        task_type_hint
-                    ),
+                    task_type_hint=(task_type_hint),
                     force_model=force_model,
                 )
 
@@ -1759,11 +1516,8 @@ class LLMProviderRouter:
                 # ------------------------------------------------------
 
                 if len(attempts) > 1:
-
                     logger.info(
-                        "LLM fallback SUCCESS | "
-                        "attempts=%s | chain=%s | "
-                        "final_provider=%s",
+                        "LLM fallback SUCCESS | attempts=%s | chain=%s | final_provider=%s",
                         len(attempts),
                         " -> ".join(attempts),
                         pid,
@@ -1772,14 +1526,10 @@ class LLMProviderRouter:
                 return result
 
             except Exception as exc:
-
                 last_exc = exc
 
                 logger.warning(
-                    "Provider attempt failed | "
-                    "provider=%s | "
-                    "attempt=%s/%s | "
-                    "error=%s",
+                    "Provider attempt failed | provider=%s | attempt=%s/%s | error=%s",
                     pid,
                     len(attempts),
                     len(order),
@@ -1792,31 +1542,17 @@ class LLMProviderRouter:
         # All failed
         # ------------------------------------------------------------------
 
-        total_ms = (
-            time.perf_counter()
-            - overall_started
-        ) * 1000
+        total_ms = (time.perf_counter() - overall_started) * 1000
 
         logger.error(
-            "All LLM providers failed | "
-            "attempts=%s | "
-            "total=%.0fms | "
-            "last_err=%s",
+            "All LLM providers failed | attempts=%s | total=%.0fms | last_err=%s",
             " -> ".join(attempts),
             total_ms,
-            (
-                type(last_exc).__name__
-                if last_exc
-                else "N/A"
-            ),
+            (type(last_exc).__name__ if last_exc else "N/A"),
             exc_info=last_exc,
         )
 
-        attempted_text = (
-            " -> ".join(attempts)
-            if attempts
-            else "none"
-        )
+        attempted_text = " -> ".join(attempts) if attempts else "none"
 
         raise RuntimeError(
             "所有 LLM Provider 均调用失败。"
@@ -1834,13 +1570,13 @@ class LLMProviderRouter:
         self,
         prompt: str,
         *,
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
-        task_type_hint: Optional[str] = None,
-        provider_hint: Optional[str] = None,
-        force_model: Optional[str] = None,
-        on_delta: Optional[Callable[[str], None]] = None,
-        enable_map_reduce: Optional[bool] = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        task_type_hint: str | None = None,
+        provider_hint: str | None = None,
+        force_model: str | None = None,
+        on_delta: Callable[[str], None] | None = None,
+        enable_map_reduce: bool | None = None,
         quality: bool = False,
     ) -> str:
         """流式补全：复用 fallback 链，返回完整文本；on_delta 逐段回调（预览用途）。
@@ -1853,16 +1589,10 @@ class LLMProviderRouter:
         - 超长 prompt 走 map-reduce 时无法逐 token 流式，最终结果一次性
           通过 on_delta 回调（预览语义降级为“完成后推送全文”）。
         """
-        force_model = self._resolve_quality_model(
-            force_model, quality
-        )
-        overall_started = (
-            time.perf_counter()
-        )
+        force_model = self._resolve_quality_model(force_model, quality)
+        overall_started = time.perf_counter()
 
-        plain_tokens = BaseLLMProvider.estimate_prompt_tokens(
-            prompt
-        )
+        plain_tokens = BaseLLMProvider.estimate_prompt_tokens(prompt)
 
         chunk_limit = int(
             self.auto_route.get(
@@ -1871,11 +1601,7 @@ class LLMProviderRouter:
             )
         )
 
-        if (
-            enable_map_reduce is not False
-            and plain_tokens > chunk_limit
-        ):
-
+        if enable_map_reduce is not False and plain_tokens > chunk_limit:
             text = self._map_reduce(
                 prompt,
                 prompt_tokens=plain_tokens,
@@ -1892,48 +1618,27 @@ class LLMProviderRouter:
                     logger.debug("on_delta callback failed", exc_info=True)
             return text
 
-        main_id, _ = (
-            self.select_provider(
-                prompt,
-                task_type_hint=task_type_hint,
-                provider_hint=provider_hint,
-            )
+        main_id, _ = self.select_provider(
+            prompt,
+            task_type_hint=task_type_hint,
+            provider_hint=provider_hint,
         )
 
-        order = (
-            self._build_attempt_order(
-                main_id
-            )
-        )
+        order = self._build_attempt_order(main_id)
 
         if not order:
+            raise RuntimeError("没有可用的 LLM Provider。")
 
-            raise RuntimeError(
-                "没有可用的 LLM Provider。"
-            )
+        attempts: list[str] = []
 
-        attempts: List[str] = []
-
-        last_exc: Optional[
-            BaseException
-        ] = None
+        last_exc: BaseException | None = None
 
         for pid in order:
+            elapsed = time.perf_counter() - overall_started
 
-            elapsed = (
-                time.perf_counter()
-                - overall_started
-            )
-
-            if (
-                elapsed
-                >= self.total_timeout_sec
-            ):
-
+            if elapsed >= self.total_timeout_sec:
                 logger.error(
-                    "LLM stream total timeout "
-                    "after %.1fs; "
-                    "remaining providers aborted.",
+                    "LLM stream total timeout after %.1fs; remaining providers aborted.",
                     elapsed,
                 )
 
@@ -1941,51 +1646,35 @@ class LLMProviderRouter:
 
             attempts.append(pid)
 
-            pieces: List[str] = []
+            pieces: list[str] = []
 
             try:
-
-                instance = (
-                    self._get_or_create(pid)
-                )
+                instance = self._get_or_create(pid)
 
                 for piece in instance.chat_completion_stream(
                     prompt,
                     temperature=temperature,
                     max_tokens=max_tokens,
-                    task_type_hint=(
-                        task_type_hint
-                    ),
+                    task_type_hint=(task_type_hint),
                     # force_model 只对本地 Provider 有意义
-                    force_model=self._local_only_model(
-                        pid, force_model
-                    ),
+                    force_model=self._local_only_model(pid, force_model),
                 ):
                     pieces.append(piece)
 
                     if on_delta is not None:
-
                         try:
                             on_delta(piece)
                         except Exception:
-                            logger.exception(
-                                "on_delta callback failed (ignored)"
-                            )
+                            logger.exception("on_delta callback failed (ignored)")
 
                 text = "".join(pieces)
 
                 if not text.strip():
-
-                    raise RuntimeError(
-                        f"Provider {pid} 流式返回为空。"
-                    )
+                    raise RuntimeError(f"Provider {pid} 流式返回为空。")
 
                 if len(attempts) > 1:
-
                     logger.info(
-                        "LLM stream fallback SUCCESS | "
-                        "attempts=%s | "
-                        "final_provider=%s",
+                        "LLM stream fallback SUCCESS | attempts=%s | final_provider=%s",
                         len(attempts),
                         pid,
                     )
@@ -1993,19 +1682,12 @@ class LLMProviderRouter:
                 return text
 
             except Exception as exc:
-
                 last_exc = exc
 
-                got = sum(
-                    len(p) for p in pieces
-                )
+                got = sum(len(p) for p in pieces)
 
                 logger.warning(
-                    "Provider stream attempt failed | "
-                    "provider=%s | "
-                    "attempt=%s/%s | "
-                    "got_chars=%s | "
-                    "error=%s",
+                    "Provider stream attempt failed | provider=%s | attempt=%s/%s | got_chars=%s | error=%s",
                     pid,
                     len(attempts),
                     len(order),
@@ -2015,31 +1697,17 @@ class LLMProviderRouter:
 
                 continue
 
-        total_ms = (
-            time.perf_counter()
-            - overall_started
-        ) * 1000
+        total_ms = (time.perf_counter() - overall_started) * 1000
 
         logger.error(
-            "All LLM providers failed (stream) | "
-            "attempts=%s | "
-            "total=%.0fms | "
-            "last_err=%s",
+            "All LLM providers failed (stream) | attempts=%s | total=%.0fms | last_err=%s",
             " -> ".join(attempts),
             total_ms,
-            (
-                type(last_exc).__name__
-                if last_exc
-                else "N/A"
-            ),
+            (type(last_exc).__name__ if last_exc else "N/A"),
             exc_info=last_exc,
         )
 
-        attempted_text = (
-            " -> ".join(attempts)
-            if attempts
-            else "none"
-        )
+        attempted_text = " -> ".join(attempts) if attempts else "none"
 
         raise RuntimeError(
             "所有 LLM Provider 均调用失败。"
@@ -2054,6 +1722,7 @@ class LLMProviderRouter:
 # Default Router
 # ============================================================================
 
+
 def _build_default_router() -> LLMProviderRouter:
 
     return LLMProviderRouter(
@@ -2061,25 +1730,22 @@ def _build_default_router() -> LLMProviderRouter:
         default_provider=LLM_PROVIDER,
         auto_route=AUTO_ROUTE,
         fallback_chain=LLM_FALLBACK_CHAIN,
-        total_timeout_sec=(
-            LLM_TOTAL_TIMEOUT_SEC
-        ),
+        total_timeout_sec=(LLM_TOTAL_TIMEOUT_SEC),
     )
 
 
-DEFAULT_ROUTER: LLMProviderRouter = (
-    _build_default_router()
-)
+DEFAULT_ROUTER: LLMProviderRouter = _build_default_router()
 
 
 # ============================================================================
 # Backward Compatible Top-Level Function
 # ============================================================================
 
+
 def chat_completion(
     prompt,
-    temperature: Optional[float] = 0.2,
-    max_tokens: Optional[int] = 1200,
+    temperature: float | None = 0.2,
+    max_tokens: int | None = 1200,
     quality: bool = False,
 ):
     """
@@ -2110,9 +1776,9 @@ def chat_completion(
 
 def chat_completion_stream(
     prompt,
-    on_delta: Optional[Callable[[str], None]] = None,
-    temperature: Optional[float] = 0.2,
-    max_tokens: Optional[int] = 1200,
+    on_delta: Callable[[str], None] | None = None,
+    temperature: float | None = 0.2,
+    max_tokens: int | None = 1200,
     quality: bool = False,
 ):
     """

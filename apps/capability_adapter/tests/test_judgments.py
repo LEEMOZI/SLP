@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from apps.capability_adapter.app import create_app
 from apps.capability_adapter.judgments import JudgmentEngine
 
-
 CJK_RE = re.compile(r"([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+)")
 
 
@@ -32,7 +31,7 @@ INSERT INTO progress VALUES ('done', '1');
 
 
 def make_db(root, year, rows):
-    path = root / "judgments_{}.db".format(year)
+    path = root / f"judgments_{year}.db"
     connection = sqlite3.connect(path)
     connection.executescript(DDL)
     compressor = zstandard.ZstdCompressor()
@@ -46,7 +45,7 @@ def make_db(root, year, rows):
             row.get("region", "北京市"),
             row.get("case_type", "民事案件"),
             row.get("procedure", "一审"),
-            row.get("date", "{}-01-01".format(year)),
+            row.get("date", f"{year}-01-01"),
             row.get("parties", "甲、乙"),
             row.get("cause", "民间借贷纠纷"),
             row.get("laws", "民法典"),
@@ -54,9 +53,7 @@ def make_db(root, year, rows):
             len(text),
             "md5-{}".format(row["id"]),
         )
-        connection.execute(
-            "INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", values
-        )
+        connection.execute("INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", values)
         fts_values = (
             row["id"],
             seg(values[1]),
@@ -70,8 +67,7 @@ def make_db(root, year, rows):
             seg(text),
         )
         connection.execute(
-            "INSERT INTO docs_fts(rowid,ah,fy,ssdq,ajlx,slcx,dsr,ay,fl,nr) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO docs_fts(rowid,ah,fy,ssdq,ajlx,slcx,dsr,ay,fl,nr) VALUES (?,?,?,?,?,?,?,?,?,?)",
             fts_values,
         )
     connection.commit()
@@ -222,7 +218,5 @@ def test_source_rejects_nonexistent_and_non_strict_references(judgment_client):
     for year in ("../../2020", "2020", 20201):
         response = client.post("/v1/judgments/source", json={"year": year, "rowid": 1})
         assert response.status_code == 422
-    assert client.post(
-        "/v1/judgments/source", json={"year": 2020, "rowid": "1 OR 1=1"}
-    ).status_code == 422
+    assert client.post("/v1/judgments/source", json={"year": 2020, "rowid": "1 OR 1=1"}).status_code == 422
     assert client.post("/v1/judgments/source", json={"year": 2020, "rowid": 0}).status_code == 422

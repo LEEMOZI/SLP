@@ -17,8 +17,8 @@ import concurrent.futures
 import logging
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, List, Optional
 
 from config import (
     MAP_REDUCE_CHUNK_TOKENS,
@@ -30,9 +30,7 @@ from config import (
 logger = logging.getLogger("law-search.map_reduce")
 
 # 单段目标 token 数。48K 让本地 128K 也能吃下单段，云端 prefill 也保持在秒级。
-CHUNK_TOKENS = int(
-    os.environ.get("LAW_SEARCH_MAP_CHUNK_TOKENS", str(MAP_REDUCE_CHUNK_TOKENS))
-)
+CHUNK_TOKENS = int(os.environ.get("LAW_SEARCH_MAP_CHUNK_TOKENS", str(MAP_REDUCE_CHUNK_TOKENS)))
 
 # reduce 输入上限：合并后的要点超过它就再切一轮（递归 map）。
 REDUCE_INPUT_TOKENS = int(
@@ -80,10 +78,7 @@ REDUCE_TEMPLATE = """【原任务】
 2. 若要点缺少完成任务所需的关键事实，明确写「材料未提及」，不要猜测；
 3. 输出结构完整、可直接交付的最终结果。"""
 
-DEGRADED_FOOTER = (
-    "\n\n> ⚠️ 提示：本次为超长材料分段处理，部分分段抽取失败，"
-    "结论可能不完整，建议核对原文。"
-)
+DEGRADED_FOOTER = "\n\n> ⚠️ 提示：本次为超长材料分段处理，部分分段抽取失败，结论可能不完整，建议核对原文。"
 
 
 @dataclass
@@ -117,9 +112,9 @@ def _weight_tokens(text: str) -> float:
     return raw * TOKEN_ESTIMATE_SAFETY_FACTOR
 
 
-def _hard_split(text: str, max_tokens: int) -> List[str]:
+def _hard_split(text: str, max_tokens: int) -> list[str]:
     """单行/单段本身超限时，按字符权重硬切，优先在标点处断开。"""
-    pieces: List[str] = []
+    pieces: list[str] = []
     start = 0
     i = 0
     tokens = 0.0
@@ -153,15 +148,15 @@ def _hard_split(text: str, max_tokens: int) -> List[str]:
     return pieces
 
 
-def split_text(text: str, max_tokens: int) -> List[str]:
+def split_text(text: str, max_tokens: int) -> list[str]:
     """按行聚合切分；单行超限时硬切。返回按原顺序排列的非空分段。"""
     if not text:
         return []
     if max_tokens <= 0 or estimate_tokens(text) <= max_tokens:
         return [text]
 
-    chunks: List[str] = []
-    buffer: List[str] = []
+    chunks: list[str] = []
+    buffer: list[str] = []
     buffer_tokens = 0
 
     def _flush() -> None:
@@ -192,7 +187,7 @@ def split_text(text: str, max_tokens: int) -> List[str]:
 
 def _call_with_retry(call: Callable[..., str], prompt: str, **kwargs) -> str:
     """map 阶段单段失败重试一次，减少长任务整体失败概率。"""
-    last_exc: Optional[BaseException] = None
+    last_exc: BaseException | None = None
     for attempt in (1, 2):
         try:
             return call(prompt, **kwargs)
@@ -209,13 +204,13 @@ def _call_with_retry(call: Callable[..., str], prompt: str, **kwargs) -> str:
 
 
 def _map_chunks(
-    chunks: List[str],
+    chunks: list[str],
     *,
     header: str,
     call: Callable[..., str],
     call_kwargs: dict,
     level: int,
-) -> tuple[List[str], bool]:
+) -> tuple[list[str], bool]:
     """并发执行 map，返回（要点列表, 是否降级）。顺序与 chunks 一致。"""
     total = len(chunks)
     degraded = False
@@ -231,30 +226,23 @@ def _map_chunks(
         try:
             return _call_with_retry(call, prompt, **call_kwargs)
         except Exception as exc:  # noqa: BLE001 — 单段失败降级为原文截断
-            logger.error(
+            logger.exception(
                 "Map chunk failed permanently | level=%s | chunk=%s/%s | error=%s",
                 level,
                 index + 1,
                 total,
                 type(exc).__name__,
             )
-            return (
-                f"【第 {index + 1}/{total} 段抽取失败，以下为原文截断】\n"
-                f"{chunk[:2000]}"
-            )
+            return f"【第 {index + 1}/{total} 段抽取失败，以下为原文截断】\n{chunk[:2000]}"
 
     workers = min(MAX_WORKERS, total)
     if workers <= 1:
         notes = [_one(i) for i in range(total)]
     else:
-        with concurrent.futures.ThreadPoolExecutor(
-            max_workers=workers, thread_name_prefix="map-reduce"
-        ) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers, thread_name_prefix="map-reduce") as pool:
             notes = list(pool.map(_one, range(total)))
 
-    degraded = any(
-        note.startswith("【第 ") and "段抽取失败" in note[:40] for note in notes
-    )
+    degraded = any(note.startswith("【第 ") and "段抽取失败" in note[:40] for note in notes)
     return notes, degraded
 
 
@@ -262,11 +250,11 @@ def run_map_reduce(
     prompt: str,
     call: Callable[..., str],
     *,
-    task_type_hint: Optional[str] = None,
-    provider_hint: Optional[str] = None,
-    temperature: Optional[float] = None,
-    max_tokens: Optional[int] = None,
-    force_model: Optional[str] = None,
+    task_type_hint: str | None = None,
+    provider_hint: str | None = None,
+    temperature: float | None = None,
+    max_tokens: int | None = None,
+    force_model: str | None = None,
 ) -> MapReduceResult:
     """对超长 prompt 执行 map-reduce。
 
@@ -298,9 +286,7 @@ def run_map_reduce(
         )
 
     levels = 1
-    notes, degraded = _map_chunks(
-        chunks, header=header, call=call, call_kwargs=call_kwargs, level=levels
-    )
+    notes, degraded = _map_chunks(chunks, header=header, call=call, call_kwargs=call_kwargs, level=levels)
     notes_text = "\n\n".join(notes)
 
     # 要点仍超 reduce 上限：把要点再当材料切一轮（递归 map）。
@@ -337,8 +323,7 @@ def run_map_reduce(
 
     elapsed = time.perf_counter() - started
     logger.info(
-        "Map-reduce done | prompt_tokens=%s | chunks=%s | levels=%s | "
-        "degraded=%s | elapsed=%.1fs",
+        "Map-reduce done | prompt_tokens=%s | chunks=%s | levels=%s | degraded=%s | elapsed=%.1fs",
         prompt_tokens,
         len(chunks),
         levels,

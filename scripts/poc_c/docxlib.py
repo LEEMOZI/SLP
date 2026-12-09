@@ -2,6 +2,7 @@
 
 只使用标准库 + lxml，不依赖候选修订引擎，避免"用被测引擎验证被测引擎"。
 """
+
 from __future__ import annotations
 
 import hashlib

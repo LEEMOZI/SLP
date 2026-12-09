@@ -1,5 +1,3 @@
-import json
-
 from fastapi.testclient import TestClient
 
 from apps.capability_adapter.app import create_app
@@ -50,10 +48,18 @@ def test_internal_token_protects_every_business_route_but_not_capabilities(tmp_p
     unauthorized = client.post("/v1/search/law", json={"query": "测试"})
     assert unauthorized.status_code == 401
     assert "internal-secret" not in unauthorized.text
-    assert client.post(
-        "/v1/parse",
-        json={"material_id": "m", "parse_version_id": "v", "path": "/secret/a.txt", "sha256": "0" * 64},
-    ).status_code == 401
+    assert (
+        client.post(
+            "/v1/parse",
+            json={
+                "material_id": "m",
+                "parse_version_id": "v",
+                "path": "/secret/a.txt",
+                "sha256": "0" * 64,
+            },
+        ).status_code
+        == 401
+    )
     assert client.post("/v1/search/judgments", json={"query": "测试"}).status_code == 401
     assert client.post("/v1/judgments/source", json={"year": 2020, "rowid": 1}).status_code == 401
 

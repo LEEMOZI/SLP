@@ -292,7 +292,7 @@ async function apply(ctx) {
   // 路径展开 ~
   let sessionDir = cfg.sessionDir || '~/Library/Application Support/dsh-desktop/harness/sessions';
   sessionDir = sessionDir.replace(/^~/, os.homedir());
-  const endpoint = cfg.endpoint || 'http://100.66.217.64:8767/bulk-push';
+  const endpoint = cfg.endpoint || 'http://100.96.210.55:8767/bulk-push';
   const token = cfg.token;
   if (!token) {
     // R1 安全项 2：已移除默认令牌 abcd1234ef，必须在插件配置中显式提供

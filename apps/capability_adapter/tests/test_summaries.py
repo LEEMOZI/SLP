@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 from apps.capability_adapter.app import create_app
 from apps.capability_adapter.summarizer import SummaryGenerator, SummarySettings
 
-
 PAYLOAD = {
     "question": "合同是否有效",
     "provider": "builtin-extractive",
@@ -115,9 +114,7 @@ def test_openai_configuration_failure_does_not_fall_back_to_extractive():
     )
     client = TestClient(create_app(summary_generator=generator))
 
-    response = client.post(
-        "/v1/summaries", json={**PAYLOAD, "provider": "openai-compatible"}
-    )
+    response = client.post("/v1/summaries", json={**PAYLOAD, "provider": "openai-compatible"})
 
     assert response.status_code == 503
     detail = response.json()["detail"]
@@ -135,26 +132,23 @@ def test_model_service_failure_and_unknown_citations_are_structured_errors():
             openai_api_key="secret-key",
             fallback_to_extractive=False,
         ),
-        transport=httpx.MockTransport(
-            lambda _request: httpx.Response(500, text="secret-key internal failure")
-        ),
+        transport=httpx.MockTransport(lambda _request: httpx.Response(500, text="secret-key internal failure")),
     )
     client = TestClient(create_app(summary_generator=failing))
-    response = client.post(
-        "/v1/summaries", json={**PAYLOAD, "provider": "openai-compatible"}
-    )
+    response = client.post("/v1/summaries", json={**PAYLOAD, "provider": "openai-compatible"})
     assert response.status_code == 502
     assert response.json()["detail"]["code"] == "summary_generation_failed"
     assert "secret-key" not in response.text
     assert "规则摘录草稿" not in response.text
 
     def unknown_citation(_request):
-        content = json.dumps(
-            {"body": "伪造引用 [[S99]]", "used_handles": ["S99"], "warnings": []}
-        )
+        content = json.dumps({"body": "伪造引用 [[S99]]", "used_handles": ["S99"], "warnings": []})
         return httpx.Response(
             200,
-            json={"model": "actual-model", "choices": [{"message": {"content": content}}]},
+            json={
+                "model": "actual-model",
+                "choices": [{"message": {"content": content}}],
+            },
         )
 
     invalid = SummaryGenerator(
@@ -167,15 +161,14 @@ def test_model_service_failure_and_unknown_citations_are_structured_errors():
         transport=httpx.MockTransport(unknown_citation),
     )
     invalid_client = TestClient(create_app(summary_generator=invalid))
-    rejected = invalid_client.post(
-        "/v1/summaries", json={**PAYLOAD, "provider": "openai-compatible"}
-    )
+    rejected = invalid_client.post("/v1/summaries", json={**PAYLOAD, "provider": "openai-compatible"})
     assert rejected.status_code == 502
     assert rejected.json()["detail"]["code"] == "summary_generation_failed"
 
 
 def test_connection_failure_falls_back_to_extractive():
     """模型不可达时自动降级为规则摘录，响应带 degraded 标记。"""
+
     def connect_error(_request):
         raise httpx.ConnectError("connection refused")
 
@@ -202,6 +195,7 @@ def test_connection_failure_falls_back_to_extractive():
 
 def test_connection_failure_no_fallback_returns_503():
     """fallback_to_extractive=False 时连接失败返回 503。"""
+
     def connect_error(_request):
         raise httpx.ConnectError("connection refused")
 
@@ -223,6 +217,7 @@ def test_connection_failure_no_fallback_returns_503():
 
 def test_5xx_falls_back_to_extractive():
     """模型返回 5xx 时降级为规则摘录。"""
+
     def server_error(_request):
         return httpx.Response(503, text="model overloaded")
 
@@ -246,6 +241,7 @@ def test_5xx_falls_back_to_extractive():
 
 def test_4xx_does_not_fallback():
     """模型返回 4xx 时不降级，返回 502。"""
+
     def client_error(_request):
         return httpx.Response(401, text="unauthorized")
 

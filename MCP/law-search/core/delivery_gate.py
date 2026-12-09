@@ -12,26 +12,19 @@ import logging
 import re
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 logger = logging.getLogger("law-search.delivery")
 
 # 覆盖：（2025）京0105民初90109号、（2026）京03民终13295号、
 # （2025）最高法民申123号 等；括号后允许中文/字母/数字混合。
-_CASE_RE = re.compile(
-    r"[（(]\s*\d{4}\s*[）)]\s*[^\s，。；、,;]{1,60}?号"
-)
+_CASE_RE = re.compile(r"[（(]\s*\d{4}\s*[）)]\s*[^\s，。；、,;]{1,60}?号")
 _DATE_RE = re.compile(r"\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日")
 _AMOUNT_RE = re.compile(r"\d+(?:\.\d+)?\s*万元")
 
 
 def _norm_case(value: str) -> str:
-    return (
-        value.replace("（", "(")
-        .replace("）", ")")
-        .replace(" ", "")
-        .replace("\u3000", "")
-    )
+    return value.replace("（", "(").replace("）", ")").replace(" ", "").replace("\u3000", "")
 
 
 def _norm_date(value: str) -> str:
@@ -67,26 +60,26 @@ def _read_text(path: Path) -> str:
     return text or ""
 
 
-def extract_case_numbers(text: str) -> List[str]:
+def extract_case_numbers(text: str) -> list[str]:
     # PDF 提取常在案号中夹空格/换行，例如「（2026）京 03 民终 13295 号」。
     compact = re.sub(r"\s+", "", text or "")
     return sorted({_norm_case(m.group(0)) for m in _CASE_RE.finditer(compact)})
 
 
-def extract_dates(text: str) -> List[str]:
+def extract_dates(text: str) -> list[str]:
     return sorted({_norm_date(m.group(0)) for m in _DATE_RE.finditer(text or "")})
 
 
-def extract_amounts(text: str) -> List[str]:
+def extract_amounts(text: str) -> list[str]:
     return sorted({_norm_amount(m.group(0)) for m in _AMOUNT_RE.finditer(text or "")})
 
 
 def verify_delivery(
     deliverable_path: Path,
     source_docs: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """校验交付物与源文件的关键事实。"""
-    result: Dict[str, Any] = {
+    result: dict[str, Any] = {
         "status": "unverified",
         "mismatches": [],
         "warnings": [],
@@ -99,11 +92,7 @@ def verify_delivery(
     }
 
     if isinstance(source_docs, str):
-        sources = [
-            x.strip()
-            for x in source_docs.replace("\n", ",").split(",")
-            if x.strip()
-        ]
+        sources = [x.strip() for x in source_docs.replace("\n", ",").split(",") if x.strip()]
     else:
         sources = [str(x).strip() for x in (source_docs or []) if str(x).strip()]
 
@@ -113,7 +102,7 @@ def verify_delivery(
         result["warnings"].append("未提供 source_docs，交付物标记为 unverified")
         return result
 
-    source_texts: List[str] = []
+    source_texts: list[str] = []
     for raw in sources:
         path = Path(raw).expanduser()
         info = {"path": str(path), "exists": path.exists()}
@@ -145,9 +134,7 @@ def verify_delivery(
         deliverable_text = _read_text(deliverable_path)
     except Exception as exc:
         result["status"] = "blocked"
-        result["mismatches"].append(
-            f"交付物无法提取文本: {deliverable_path} ({type(exc).__name__})"
-        )
+        result["mismatches"].append(f"交付物无法提取文本: {deliverable_path} ({type(exc).__name__})")
         return result
 
     source_all = "\n".join(source_texts)
@@ -167,9 +154,7 @@ def verify_delivery(
 
     missing_cases = sorted(dst_cases - src_cases)
     if missing_cases:
-        result["mismatches"].append(
-            "交付物中的案号未在源文件中出现: " + "、".join(missing_cases)
-        )
+        result["mismatches"].append("交付物中的案号未在源文件中出现: " + "、".join(missing_cases))
     if src_cases and not dst_cases:
         result["mismatches"].append("交付物未识别到任何案号，但源文件包含案号")
     if dst_cases and not src_cases:
@@ -177,15 +162,11 @@ def verify_delivery(
 
     missing_dates = sorted(dst_dates - src_dates)
     if missing_dates:
-        result["warnings"].append(
-            "交付物日期未在源文件中出现: " + "、".join(missing_dates)
-        )
+        result["warnings"].append("交付物日期未在源文件中出现: " + "、".join(missing_dates))
 
     missing_amounts = sorted(dst_amounts - src_amounts)
     if missing_amounts:
-        result["warnings"].append(
-            "交付物金额未在源文件中出现: " + "、".join(missing_amounts)
-        )
+        result["warnings"].append("交付物金额未在源文件中出现: " + "、".join(missing_amounts))
 
     if result["mismatches"]:
         result["status"] = "blocked"
@@ -198,7 +179,7 @@ def verify_delivery(
     return result
 
 
-def case_dir_for(delivery_dir: Path, case_id: str) -> Tuple[Path, str]:
+def case_dir_for(delivery_dir: Path, case_id: str) -> tuple[Path, str]:
     """返回案件目录与安全 case_id；空 case_id 生成 draft_ 目录。"""
     safe = sanitize_case_id(case_id)
     if not safe:
@@ -221,13 +202,13 @@ def write_manifest(
     case_id: str,
     deliverable: Path,
     source_docs: Any,
-    verification: Dict[str, Any],
+    verification: dict[str, Any],
     tool: str,
     status: str,
 ) -> Path:
     """把一次交付写入案件级 manifest.json。"""
     manifest_path = case_dir / "manifest.json"
-    data: Dict[str, Any] = {
+    data: dict[str, Any] = {
         "case_id": case_id,
         "updated_at": time.time(),
         "entries": [],

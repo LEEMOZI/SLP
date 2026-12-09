@@ -2,11 +2,10 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
-
 
 SUMMARY_PROVIDERS = ("builtin-extractive", "openai-compatible")
 
@@ -15,7 +14,7 @@ class SummarySourceInput(BaseModel):
     handle: str = Field(pattern=r"^S[1-9][0-9]*$")
     title: str = Field(default="", max_length=500)
     text: str = Field(min_length=1, max_length=100000)
-    locator: Dict[str, Any] = Field(default_factory=dict)
+    locator: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("text")
     @classmethod
@@ -27,7 +26,7 @@ class SummarySourceInput(BaseModel):
 
 class SummaryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
-    sources: List[SummarySourceInput] = Field(min_length=1, max_length=100)
+    sources: list[SummarySourceInput] = Field(min_length=1, max_length=100)
     provider: Literal["builtin-extractive", "openai-compatible"] = "builtin-extractive"
 
     @field_validator("question")
@@ -95,14 +94,14 @@ class SummaryGenerator:
     def __init__(
         self,
         settings: SummarySettings,
-        transport: Optional[httpx.AsyncBaseTransport] = None,
+        transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         if settings.provider not in SUMMARY_PROVIDERS:
             raise ValueError("SLP_SUMMARY_PROVIDER 配置无效")
         self.settings = settings
         self.transport = transport
 
-    def capability(self) -> Dict[str, Any]:
+    def capability(self) -> dict[str, Any]:
         return {
             "default_provider": self.settings.provider,
             "providers": [
@@ -114,7 +113,7 @@ class SummaryGenerator:
             ],
         }
 
-    async def generate(self, payload: SummaryRequest) -> Dict[str, Any]:
+    async def generate(self, payload: SummaryRequest) -> dict[str, Any]:
         if payload.provider != self.settings.provider:
             raise SummaryGenerationError(
                 "summary_provider_mismatch",
@@ -126,7 +125,7 @@ class SummaryGenerator:
         return await self._openai_compatible(payload)
 
     @staticmethod
-    def _extractive(payload: SummaryRequest) -> Dict[str, Any]:
+    def _extractive(payload: SummaryRequest) -> dict[str, Any]:
         sections = [
             "规则摘录草稿（未使用模型，不构成法律结论）",
             f"研究问题：{payload.question}",
@@ -149,7 +148,7 @@ class SummaryGenerator:
             "warnings": ["本稿仅摘录真实来源，未进行模型归纳或外部事实补充"],
         }
 
-    async def _openai_compatible(self, payload: SummaryRequest) -> Dict[str, Any]:
+    async def _openai_compatible(self, payload: SummaryRequest) -> dict[str, Any]:
         if not self.settings.openai_configured:
             raise SummaryGenerationError(
                 "summary_configuration_error",
@@ -211,13 +210,9 @@ class SummaryGenerator:
             warnings = generated.get("warnings") or []
             if not isinstance(body, str) or not body.strip():
                 raise ValueError("empty model body")
-            if not isinstance(used_handles, list) or not all(
-                isinstance(handle, str) for handle in used_handles
-            ):
+            if not isinstance(used_handles, list) or not all(isinstance(handle, str) for handle in used_handles):
                 raise ValueError("invalid model handles")
-            if not isinstance(warnings, list) or not all(
-                isinstance(warning, str) for warning in warnings
-            ):
+            if not isinstance(warnings, list) or not all(isinstance(warning, str) for warning in warnings):
                 raise ValueError("invalid model warnings")
             allowed = {source.handle for source in payload.sources}
             cited = set(re.findall(r"\[\[([^\[\]\s]{1,32})\]\]", body))
@@ -238,9 +233,7 @@ class SummaryGenerator:
             if self.settings.fallback_to_extractive:
                 result = self._extractive(payload)
                 result["degraded"] = True
-                result["warnings"].append(
-                    f"模型服务不可达（{type(error).__name__}），已降级为规则摘录"
-                )
+                result["warnings"].append(f"模型服务不可达（{type(error).__name__}），已降级为规则摘录")
                 return result
             raise SummaryGenerationError(
                 "summary_model_unavailable",
@@ -251,16 +244,21 @@ class SummaryGenerator:
             if error.response.status_code >= 500 and self.settings.fallback_to_extractive:
                 result = self._extractive(payload)
                 result["degraded"] = True
-                result["warnings"].append(
-                    f"模型服务返回 {error.response.status_code}，已降级为规则摘录"
-                )
+                result["warnings"].append(f"模型服务返回 {error.response.status_code}，已降级为规则摘录")
                 return result
             raise SummaryGenerationError(
                 "summary_generation_failed",
                 f"模型服务返回异常状态码 {error.response.status_code}",
                 status_code=502,
             ) from error
-        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as error:
+        except (
+            httpx.HTTPError,
+            KeyError,
+            IndexError,
+            TypeError,
+            ValueError,
+            json.JSONDecodeError,
+        ) as error:
             # 校验级故障：响应格式错误、引用越界等，不降级
             raise SummaryGenerationError(
                 "summary_generation_failed",

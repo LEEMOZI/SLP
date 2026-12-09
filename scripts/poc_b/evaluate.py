@@ -58,18 +58,14 @@ def builtin_texts(path: Path):
     parser = MaterialParser(SAMPLES, ParserLimits())
     sha = hashlib.sha256(path.read_bytes()).hexdigest()
     events = list(parser.parse("poc-b", "v1", str(path), sha))
-    return [
-        event.get("text", "")
-        for event in events
-        if event.get("type") == "segment" and event.get("text")
-    ]
+    return [event.get("text", "") for event in events if event.get("type") == "segment" and event.get("text")]
 
 
 def docling_texts(path: Path):
     try:
-        from docling.document_converter import DocumentConverter, PdfFormatOption
         from docling.datamodel.base_models import InputFormat
         from docling.datamodel.pipeline_options import PdfPipelineOptions
+        from docling.document_converter import DocumentConverter, PdfFormatOption
     except ImportError:
         print(
             "Docling 未安装。安装示例：\n"
@@ -87,9 +83,7 @@ def docling_texts(path: Path):
     if os.getenv("POCB_DOCLING_TABLE", "1") == "0":
         # 表格结构模型下载受阻时的降级配置；表格文本仍计入命中，结构还原待补齐后复测
         options.do_table_structure = False
-    converter = DocumentConverter(
-        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)}
-    )
+    converter = DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
     result = converter.convert(str(path))
     markdown = result.document.export_to_markdown()
     return [line for line in markdown.splitlines() if line.strip()]
@@ -162,18 +156,14 @@ def main() -> None:
     ]
     for item in results:
         table = "—" if item["table_cell_hit"] is None else f"{item['table_cell_hit']:.3f}"
-        lines.append(
-            f"| {item['id']} | {item['kind']} | {item['coverage']:.3f} | {item['cer']:.3f} | {table} |"
-        )
+        lines.append(f"| {item['id']} | {item['kind']} | {item['coverage']:.3f} | {item['cer']:.3f} | {table} |")
     lines.append("")
     lines.append(
         f"**总体**：段落覆盖率 {summary['coverage']:.3f}，平均 CER {summary['mean_cer']:.3f}，"
         f"样本 {summary['samples']} 个。"
     )
     lines.append("")
-    lines.append(
-        "> 说明：合成样本只用于验证评估链路与相对差异；最终 PoC-B 判定须用脱敏真实扫描件/表格样本复核。"
-    )
+    lines.append("> 说明：合成样本只用于验证评估链路与相对差异；最终 PoC-B 判定须用脱敏真实扫描件/表格样本复核。")
     (result_dir / f"result-{args.engine}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("written:", result_dir / f"result-{args.engine}.md")
 

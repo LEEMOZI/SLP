@@ -5,6 +5,7 @@ NOT a product candidate. It exists only to prove the checker works:
 it produces native w:ins/w:del revisions with author/date, refuses
 protected documents, and reports unmatched/ambiguous targets as errors.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -13,9 +14,8 @@ import json
 import zipfile
 from pathlib import Path
 
-from lxml import etree
-
 import docxlib as dl
+from lxml import etree
 
 ENGINE = "mock-engine"
 AUTHOR = "SLP PoC Engine"
@@ -179,9 +179,7 @@ def main() -> None:
             failed = None
             try:
                 for edit in case["edits"]:
-                    rev_id, status = apply_edit(
-                        root, edit["find"], edit["replace"], AUTHOR, FIXED_DATE, rev_id
-                    )
+                    rev_id, status = apply_edit(root, edit["find"], edit["replace"], AUTHOR, FIXED_DATE, rev_id)
                     if status != "ok":
                         failed = reasons[status]
                         break
@@ -203,9 +201,7 @@ def main() -> None:
 
     report = {"engine": ENGINE, "author": AUTHOR, "cases": report_cases}
     report_path = Path(args.report) if args.report else outdir / "engine-report.json"
-    report_path.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("report:", report_path)
 
 

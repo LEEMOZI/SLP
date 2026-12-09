@@ -31,19 +31,12 @@ Evidence Fusion V6.3
 # ============================================================
 
 CATEGORY_WEIGHT = {
-
     "法律规定": 100,
-
     "司法解释": 90,
-
     "最高院观点": 70,
-
     "学理观点": 40,
-
     "专业参考": 30,
-
     "其他观点": 20,
-
 }
 
 
@@ -54,24 +47,38 @@ CATEGORY_WEIGHT = {
 # ============================================================
 
 from core.common import (
-    safe_float as _safe_float,
-    safe_string as _safe_string,
     first_non_empty as _first_non_empty,
-    get_metadata as _get_metadata,
+)
+from core.common import (
     get_identity as _get_identity,
+)
+from core.common import (
+    get_metadata as _get_metadata,
+)
+from core.common import (
     normalize_identity as _normalize_identity,
+)
+from core.common import (
     ROLE_TOKEN_MAP as _ROLE_TOKEN_MAP,
 )
-from core.evidence_schema import citation_type_from_role as _citation_type_from_role
+from core.common import (
+    safe_float as _safe_float,
+)
+from core.common import (
+    safe_string as _safe_string,
+)
 from core.doc_classifier import (
-    STATUS_MULTIPLIER as _STATUS_MULTIPLIER,
     enrich_evidence_item as _enrich_evidence_item,
 )
-
+from core.doc_classifier import (
+    STATUS_MULTIPLIER as _STATUS_MULTIPLIER,
+)
+from core.evidence_schema import citation_type_from_role as _citation_type_from_role
 
 # ============================================================
 # Normalize Role
 # ============================================================
+
 
 def normalize_role(
     item,
@@ -93,21 +100,15 @@ def normalize_role(
     ):
         return ""
 
-    metadata = _get_metadata(
-        item
-    )
+    metadata = _get_metadata(item)
 
     # ========================================================
     # 1. 首先读取明确法律身份
     # ========================================================
 
-    identity = _get_identity(
-        item
-    )
+    identity = _get_identity(item)
 
-    normalized_identity = _normalize_identity(
-        identity
-    )
+    normalized_identity = _normalize_identity(identity)
 
     # ========================================================
     # 2. 明确身份具有最高优先级
@@ -124,23 +125,10 @@ def normalize_role(
     # ========================================================
 
     existing_role = _first_non_empty(
-
-        item.get(
-            "evidence_role"
-        ),
-
-        metadata.get(
-            "evidence_role"
-        ),
-
-        item.get(
-            "role"
-        ),
-
-        metadata.get(
-            "role"
-        ),
-
+        item.get("evidence_role"),
+        metadata.get("evidence_role"),
+        item.get("role"),
+        metadata.get("role"),
     )
 
     # ------------------------------------------------------
@@ -163,20 +151,11 @@ def normalize_role(
     # ========================================================
 
     citation_type = _first_non_empty(
-
-        item.get(
-            "citation_type"
-        ),
-
-        metadata.get(
-            "citation_type"
-        ),
-
+        item.get("citation_type"),
+        metadata.get("citation_type"),
     )
 
-    citation_type = _safe_string(
-        citation_type
-    ).lower()
+    citation_type = _safe_string(citation_type).lower()
 
     if citation_type in {
         "judicial",
@@ -216,6 +195,7 @@ def normalize_role(
 # Normalize Category
 # ============================================================
 
+
 def normalize_category(item):
 
     role = normalize_role(item)
@@ -240,9 +220,11 @@ def normalize_category(item):
 
     return "其他观点"
 
+
 # ============================================================
 # Calculate Score
 # ============================================================
+
 
 def calculate_score(
     item,
@@ -269,17 +251,9 @@ def calculate_score(
     # ========================================================
 
     rerank = _first_non_empty(
-
-        item.get(
-            "rerank_score"
-        ),
-
-        item.get(
-            "score"
-        ),
-
+        item.get("rerank_score"),
+        item.get("score"),
         0,
-
     )
 
     rerank = _safe_float(
@@ -338,27 +312,24 @@ def calculate_score(
     authority_norm = min(max(authority, 0.0), 100.0) / 100.0
 
     # category：CATEGORY_WEIGHT 20-100 → 0-1
-    category_norm = min(
-        max(
-            _safe_float(
-                CATEGORY_WEIGHT.get(
-                    category,
-                    0,
+    category_norm = (
+        min(
+            max(
+                _safe_float(
+                    CATEGORY_WEIGHT.get(
+                        category,
+                        0,
+                    ),
+                    0.0,
                 ),
                 0.0,
             ),
-            0.0,
-        ),
-        100.0,
-    ) / 100.0
-
-    final_score = (
-        rerank_norm * 5.0
-        +
-        authority_norm * status_multiplier * 3.0
-        +
-        category_norm * 2.0
+            100.0,
+        )
+        / 100.0
     )
+
+    final_score = rerank_norm * 5.0 + authority_norm * status_multiplier * 3.0 + category_norm * 2.0
 
     return round(
         final_score,
@@ -369,6 +340,7 @@ def calculate_score(
 # ============================================================
 # Remove Duplicate
 # ============================================================
+
 
 def remove_duplicate(
     items,
@@ -388,97 +360,46 @@ def remove_duplicate(
     result = []
 
     for item in items:
-
         if not isinstance(
             item,
             dict,
         ):
             continue
 
-        metadata = _get_metadata(
-            item
-        )
+        metadata = _get_metadata(item)
 
         source_document = _first_non_empty(
-
-            item.get(
-                "source_document"
-            ),
-
-            metadata.get(
-                "source_document"
-            ),
-
-            metadata.get(
-                "document_title"
-            ),
-
-            metadata.get(
-                "filename"
-            ),
-
+            item.get("source_document"),
+            metadata.get("source_document"),
+            metadata.get("document_title"),
+            metadata.get("filename"),
         )
 
         article = _first_non_empty(
-
-            item.get(
-                "article"
-            ),
-
-            item.get(
-                "citation_article"
-            ),
-
-            metadata.get(
-                "citation_article"
-            ),
-
-            metadata.get(
-                "article_list"
-            ),
-
+            item.get("article"),
+            item.get("citation_article"),
+            metadata.get("citation_article"),
+            metadata.get("article_list"),
         )
 
         document = _first_non_empty(
-
-            item.get(
-                "document"
-            ),
-
-            item.get(
-                "content"
-            ),
-
+            item.get("document"),
+            item.get("content"),
             "",
-
         )
 
         key = (
-
-            _safe_string(
-                source_document
-            ),
-
-            _safe_string(
-                article
-            ),
-
-            _safe_string(
-                document
-            )[:80],
-
+            _safe_string(source_document),
+            _safe_string(article),
+            _safe_string(document)[:80],
         )
 
         if key in seen:
             continue
 
-        seen.add(
-            key
-        )
+        seen.add(key)
 
-        result.append(
-            item
-        )
+        result.append(item)
 
     return result
 
@@ -486,6 +407,7 @@ def remove_duplicate(
 # ============================================================
 # Build Evidence Pack
 # ============================================================
+
 
 def build_evidence_pack(
     items,
@@ -505,9 +427,7 @@ def build_evidence_pack(
     # 1. 去重
     # ========================================================
 
-    items = remove_duplicate(
-        items
-    )
+    items = remove_duplicate(items)
 
     # ========================================================
     # 2. Evidence Schema Normalize（幂等兜底）
@@ -522,18 +442,13 @@ def build_evidence_pack(
     normalized_items = []
 
     for item in items:
-
         if not isinstance(
             item,
             dict,
         ):
             continue
 
-        normalized_items.append(
-            normalize_evidence(
-                item
-            )
-        )
+        normalized_items.append(normalize_evidence(item))
 
     # ========================================================
     # 3. Identity / Category / Score
@@ -545,24 +460,19 @@ def build_evidence_pack(
         normalized_items,
         start=1,
     ):
-
         item = item.copy()
 
         # ----------------------------------------------------
         # Role
         # ----------------------------------------------------
 
-        role = normalize_role(
-            item
-        )
+        role = normalize_role(item)
 
         # ----------------------------------------------------
         # Category
         # ----------------------------------------------------
 
-        category = normalize_category(
-            item
-        )
+        category = normalize_category(item)
 
         # ----------------------------------------------------
         # Doc 画像增强（新库读 chunk 元数据；
@@ -587,43 +497,23 @@ def build_evidence_pack(
         # Metadata
         # ----------------------------------------------------
 
-        metadata = _get_metadata(
-            item
-        )
+        metadata = _get_metadata(item)
 
         # ----------------------------------------------------
         # Evidence ID
         # ----------------------------------------------------
 
-        evidence_id = (
-            item.get(
-                "evidence_id"
-            )
-            or f"E{index}"
-        )
+        evidence_id = item.get("evidence_id") or f"E{index}"
 
         # ----------------------------------------------------
         # Title
         # ----------------------------------------------------
 
         title = _first_non_empty(
-
-            item.get(
-                "title"
-            ),
-
-            metadata.get(
-                "document_title"
-            ),
-
-            metadata.get(
-                "source_document"
-            ),
-
-            metadata.get(
-                "filename"
-            ),
-
+            item.get("title"),
+            metadata.get("document_title"),
+            metadata.get("source_document"),
+            metadata.get("filename"),
         )
 
         # ----------------------------------------------------
@@ -631,15 +521,8 @@ def build_evidence_pack(
         # ----------------------------------------------------
 
         content = _first_non_empty(
-
-            item.get(
-                "content"
-            ),
-
-            item.get(
-                "document"
-            ),
-
+            item.get("content"),
+            item.get("document"),
         )
 
         # ----------------------------------------------------
@@ -647,23 +530,10 @@ def build_evidence_pack(
         # ----------------------------------------------------
 
         article = _first_non_empty(
-
-            item.get(
-                "article"
-            ),
-
-            item.get(
-                "citation_article"
-            ),
-
-            metadata.get(
-                "citation_article"
-            ),
-
-            metadata.get(
-                "article_list"
-            ),
-
+            item.get("article"),
+            item.get("citation_article"),
+            metadata.get("citation_article"),
+            metadata.get("article_list"),
         )
 
         # ----------------------------------------------------
@@ -671,19 +541,9 @@ def build_evidence_pack(
         # ----------------------------------------------------
 
         page = _first_non_empty(
-
-            item.get(
-                "page"
-            ),
-
-            item.get(
-                "page_number"
-            ),
-
-            metadata.get(
-                "page_number"
-            ),
-
+            item.get("page"),
+            item.get("page_number"),
+            metadata.get("page_number"),
         )
 
         # ----------------------------------------------------
@@ -691,15 +551,8 @@ def build_evidence_pack(
         # ----------------------------------------------------
 
         law_name = _first_non_empty(
-
-            item.get(
-                "law_name"
-            ),
-
-            metadata.get(
-                "law_name"
-            ),
-
+            item.get("law_name"),
+            metadata.get("law_name"),
         )
 
         # ----------------------------------------------------
@@ -707,23 +560,10 @@ def build_evidence_pack(
         # ----------------------------------------------------
 
         source_document = _first_non_empty(
-
-            item.get(
-                "source_document"
-            ),
-
-            metadata.get(
-                "source_document"
-            ),
-
-            metadata.get(
-                "document_title"
-            ),
-
-            metadata.get(
-                "filename"
-            ),
-
+            item.get("source_document"),
+            metadata.get("source_document"),
+            metadata.get("document_title"),
+            metadata.get("filename"),
         )
 
         # ----------------------------------------------------
@@ -731,15 +571,8 @@ def build_evidence_pack(
         # ----------------------------------------------------
 
         citation_name = _first_non_empty(
-
-            item.get(
-                "citation_name"
-            ),
-
-            metadata.get(
-                "citation_name"
-            ),
-
+            item.get("citation_name"),
+            metadata.get("citation_name"),
         )
 
         # ----------------------------------------------------
@@ -756,11 +589,9 @@ def build_evidence_pack(
         mapped_type = _citation_type_from_role(role)
 
         if mapped_type:
-
             citation_type = mapped_type
 
         else:
-
             # ------------------------------------------------
             # 没有 Role 的 Evidence
             #
@@ -773,12 +604,7 @@ def build_evidence_pack(
             # 不能因为 role 为空而降级成 unknown。
             # ------------------------------------------------
 
-            raw_citation_type = _safe_string(
-                item.get(
-                    "citation_type",
-                    ""
-                )
-            ).lower()
+            raw_citation_type = _safe_string(item.get("citation_type", "")).lower()
 
             if raw_citation_type in {
                 "court_case",
@@ -786,43 +612,25 @@ def build_evidence_pack(
                 "judicial_case",
                 "司法案例",
             }:
-
                 citation_type = "court_case"
 
             else:
-
                 citation_type = "unknown"
 
-
         item["citation_type"] = citation_type
-
 
         # ----------------------------------------------------
         # Authority
         # ----------------------------------------------------
 
         authority = _safe_float(
-
             _first_non_empty(
-
-                item.get(
-                    "authority"
-                ),
-
-                metadata.get(
-                    "authority"
-                ),
-
-                metadata.get(
-                    "source_priority"
-                ),
-
+                item.get("authority"),
+                metadata.get("authority"),
+                metadata.get("source_priority"),
                 0,
-
             ),
-
             0.0,
-
         )
 
         # 权威度回填（旧库 chunk 无 authority 元数据时按 doc_type 推断）
@@ -837,110 +645,56 @@ def build_evidence_pack(
         # ----------------------------------------------------
 
         rerank_score = _safe_float(
-
             _first_non_empty(
-
-                item.get(
-                    "rerank_score"
-                ),
-
-                item.get(
-                    "score"
-                ),
-
+                item.get("rerank_score"),
+                item.get("score"),
                 0,
-
             ),
-
             0.0,
-
         )
 
         # ====================================================
         # Final Evidence Item
         # ====================================================
 
-        pack.append({
-
-            "evidence_id":
-                evidence_id,
-
-            "title":
-                title,
-
-            "role":
-                role,
-
-            "category":
-                category,
-
-            "source_type":
-                item.get(
+        pack.append(
+            {
+                "evidence_id": evidence_id,
+                "title": title,
+                "role": role,
+                "category": category,
+                "source_type": item.get(
                     "source_type",
                     "",
                 ),
-
-            "score":
-                score,
-
-            "content":
-                content,
-
-            "authority":
-                authority,
-
-            "rerank_score":
-                rerank_score,
-
-            "article":
-                article,
-
-            "page":
-                page,
-
-            "law_name":
-                law_name,
-
-            "source_document":
-                source_document,
-
-            "citation_name":
-                citation_name,
-
-            "citation_type":
-                citation_type,
-
-            "doc_type":
-                doc_meta.get("doc_type", ""),
-
-            "doc_status":
-                doc_meta.get("doc_status", ""),
-
-            "doc_version":
-                doc_meta.get("doc_version", ""),
-
-            "domain":
-                doc_meta.get("domain", ""),
-
-            "metadata":
-                metadata,
-
-        })
+                "score": score,
+                "content": content,
+                "authority": authority,
+                "rerank_score": rerank_score,
+                "article": article,
+                "page": page,
+                "law_name": law_name,
+                "source_document": source_document,
+                "citation_name": citation_name,
+                "citation_type": citation_type,
+                "doc_type": doc_meta.get("doc_type", ""),
+                "doc_status": doc_meta.get("doc_status", ""),
+                "doc_version": doc_meta.get("doc_version", ""),
+                "domain": doc_meta.get("domain", ""),
+                "metadata": metadata,
+            }
+        )
 
     # ========================================================
     # 4. Score 排序
     # ========================================================
 
     pack.sort(
-
-        key=lambda x:
-            x.get(
-                "score",
-                0.0,
-            ),
-
+        key=lambda x: x.get(
+            "score",
+            0.0,
+        ),
         reverse=True,
-
     )
 
     return pack

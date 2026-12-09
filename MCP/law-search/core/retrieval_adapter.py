@@ -22,10 +22,7 @@ Chroma → Evidence Items 的 **纯浅层映射适配器**。
 from core.common import safe_float as _safe_float
 
 
-def chroma_to_evidence_items(
-    results,
-    rerank_scores=None
-):
+def chroma_to_evidence_items(results, rerank_scores=None):
     """
     Args:
         results: Chroma 返回的原生 dict：
@@ -56,11 +53,13 @@ def chroma_to_evidence_items(
         if i < len(distances):
             distance = _safe_float(distances[i])
 
-        items.append({
-            "document": doc,
-            "metadata": meta,
-            "rerank_score": rerank_score,
-            "distance": distance,
-        })
+        items.append(
+            {
+                "document": doc,
+                "metadata": meta,
+                "rerank_score": rerank_score,
+                "distance": distance,
+            }
+        )
 
     return items

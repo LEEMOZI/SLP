@@ -34,9 +34,7 @@ def _sample_text(paragraphs: int = 2400) -> str:
         "款项支付凭证、当事人陈述以及（2026）京03民终13295号案件的既有认定综合判断。"
         "涉案金额为人民币128万元，付款日期为2024年3月15日。"
     ) * 5
-    return "\n".join(
-        f"第{i + 1}段：{body}" for i in range(paragraphs)
-    )
+    return "\n".join(f"第{i + 1}段：{body}" for i in range(paragraphs))
 
 
 class SplitTextTest(unittest.TestCase):
@@ -92,6 +90,7 @@ class RunMapReduceTest(unittest.TestCase):
         old_limit = mr.REDUCE_INPUT_TOKENS
         mr.REDUCE_INPUT_TOKENS = 50_000
         try:
+
             def fake_call(prompt, **kwargs):
                 if "【材料分段要点" in prompt:
                     return "FINAL_ANSWER"

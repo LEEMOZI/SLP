@@ -15,7 +15,7 @@
 
 import os
 import subprocess
-from typing import Any, Dict, Tuple
+from typing import Any
 
 logger_o = None
 
@@ -38,7 +38,8 @@ _MAX_SHAPES = 5_000
 # .doc（旧版 Word）→ macOS textutil
 # --------------------------------------------------------------------------
 
-def _read_doc(path: str) -> Tuple[str, Dict[str, Any]]:
+
+def _read_doc(path: str) -> tuple[str, dict[str, Any]]:
     """textutil 是 macOS 自带工具，支持 doc/docx/rtf 等互转，stdout 直出。"""
     proc = subprocess.run(
         ["textutil", "-convert", "txt", "-stdout", path],
@@ -55,7 +56,8 @@ def _read_doc(path: str) -> Tuple[str, Dict[str, Any]]:
 # .docx
 # --------------------------------------------------------------------------
 
-def _read_docx(path: str) -> Tuple[str, Dict[str, Any]]:
+
+def _read_docx(path: str) -> tuple[str, dict[str, Any]]:
     from docx import Document
 
     doc = Document(path)
@@ -77,7 +79,8 @@ def _read_docx(path: str) -> Tuple[str, Dict[str, Any]]:
 # .pptx
 # --------------------------------------------------------------------------
 
-def _read_pptx(path: str) -> Tuple[str, Dict[str, Any]]:
+
+def _read_pptx(path: str) -> tuple[str, dict[str, Any]]:
     from pptx import Presentation
 
     prs = Presentation(path)
@@ -116,7 +119,8 @@ def _read_pptx(path: str) -> Tuple[str, Dict[str, Any]]:
 # .xlsx / .xls
 # --------------------------------------------------------------------------
 
-def _grid_to_text(rows_iter, sheet_label: str, counter: Dict[str, int]) -> str:
+
+def _grid_to_text(rows_iter, sheet_label: str, counter: dict[str, int]) -> str:
     """把二维单元格序列转成 ' | ' 连接的行文本。"""
     lines = [f"--- 工作表 {sheet_label} ---"]
     n = 0
@@ -137,8 +141,9 @@ def _grid_to_text(rows_iter, sheet_label: str, counter: Dict[str, int]) -> str:
     return "\n".join(lines)
 
 
-def _read_xlsx(path: str, _allow_fallback: bool = True) -> Tuple[str, Dict[str, Any]]:
+def _read_xlsx(path: str, _allow_fallback: bool = True) -> tuple[str, dict[str, Any]]:
     import io
+
     from openpyxl import load_workbook
 
     wb = None
@@ -189,11 +194,9 @@ def _read_xlsx(path: str, _allow_fallback: bool = True) -> Tuple[str, Dict[str, 
                     # xlsx 结构存在但 workbook.xml 解析失败（损坏/异常命名空间）
                     _log("xlsx workbook parse failed; using raw string extraction")
                     return _read_xlsx_raw(path)
-                raise ValueError(
-                    "文件是 zip 容器但内容不是 xlsx/docx/pptx（可能是压缩包或未知格式）"
-                ) from exc
+                raise ValueError("文件是 zip 容器但内容不是 xlsx/docx/pptx（可能是压缩包或未知格式）") from exc
             raise ValueError(f"xlsx 解析失败: {msg}") from exc
-    counter: Dict[str, int] = {}
+    counter: dict[str, int] = {}
     parts = []
     for ws in wb.worksheets:
         parts.append(_grid_to_text(ws.iter_rows(values_only=True), ws.title, counter))
@@ -204,7 +207,7 @@ def _read_xlsx(path: str, _allow_fallback: bool = True) -> Tuple[str, Dict[str, 
     )
 
 
-def _read_xlsx_raw(path: str) -> Tuple[str, Dict[str, Any]]:
+def _read_xlsx_raw(path: str) -> tuple[str, dict[str, Any]]:
     """openpyxl 打不开但 xlsx 结构完整的兜底：直接抽 sharedStrings + sheet 内联文本。
 
     输出为文本池（顺序保留、可能含重复），对检索场景足够；不做结构化行列还原。
@@ -227,12 +230,13 @@ def _read_xlsx_raw(path: str) -> Tuple[str, Dict[str, Any]]:
     # openpyxl 等写入方会把非 ASCII 转成 &#NNNN; 数字实体，必须解码还原
     texts = [html.unescape(t).strip() for t in texts if t and t.strip()]
     return "\n".join(texts), {
-        "format": "xlsx(raw-strings)", "strings": len(texts),
+        "format": "xlsx(raw-strings)",
+        "strings": len(texts),
         "total_chars": sum(len(t) for t in texts),
     }
 
 
-def _read_xls(path: str, _allow_fallback: bool = True) -> Tuple[str, Dict[str, Any]]:
+def _read_xls(path: str, _allow_fallback: bool = True) -> tuple[str, dict[str, Any]]:
     import xlrd
 
     try:
@@ -244,7 +248,7 @@ def _read_xls(path: str, _allow_fallback: bool = True) -> Tuple[str, Dict[str, A
             _log("xlrd detected xlsx content; retrying as xlsx")
             return _read_xlsx(path, _allow_fallback=False)
         raise ValueError(f"xls 解析失败: {msg}") from exc
-    counter: Dict[str, int] = {}
+    counter: dict[str, int] = {}
     parts = []
     for si in range(book.nsheets):
         sheet = book.sheet_by_index(si)
@@ -262,9 +266,10 @@ def _read_xls(path: str, _allow_fallback: bool = True) -> Tuple[str, Dict[str, A
 # .html / .htm → 纯文本提取（内置 html.parser，无需外部依赖）
 # --------------------------------------------------------------------------
 
-def _read_html(path: str) -> Tuple[str, Dict[str, Any]]:
-    from html.parser import HTMLParser
+
+def _read_html(path: str) -> tuple[str, dict[str, Any]]:
     import re
+    from html.parser import HTMLParser
 
     class _TextExtractor(HTMLParser):
         """提取 HTML 纯文本，忽略 script/style 标签。"""
@@ -306,7 +311,8 @@ def _read_html(path: str) -> Tuple[str, Dict[str, Any]]:
 # .ppt → 尝试 textutil 提取（macOS 可能部分支持）
 # --------------------------------------------------------------------------
 
-def _read_ppt(path: str) -> Tuple[str, Dict[str, Any]]:
+
+def _read_ppt(path: str) -> tuple[str, dict[str, Any]]:
     """旧版 .ppt 二进制格式。先试 textutil，失败则提示转换。"""
     try:
         proc = subprocess.run(
@@ -321,17 +327,15 @@ def _read_ppt(path: str) -> Tuple[str, Dict[str, Any]]:
     except Exception:
         pass
 
-    raise ValueError(
-        "旧版 .ppt 为二进制格式，textutil 无法解析。"
-        "请用 PowerPoint/WPS 另存为 .pptx 后重试。"
-    )
+    raise ValueError("旧版 .ppt 为二进制格式，textutil 无法解析。请用 PowerPoint/WPS 另存为 .pptx 后重试。")
 
 
 # --------------------------------------------------------------------------
 # 统一入口
 # --------------------------------------------------------------------------
 
-def extract_office_text(path: str) -> Tuple[str, Dict[str, Any]]:
+
+def extract_office_text(path: str) -> tuple[str, dict[str, Any]]:
     """按扩展名分发读取 Office/HTML 文件。返回 (text, meta)。
 
     支持：.doc/.docx/.pptx/.ppt/.xls/.xlsx/.html/.htm

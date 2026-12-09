@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 core/office_reader.py 单元测试。
 
@@ -21,6 +20,7 @@ core/office_reader.py 单元测试。
 用法：
     python tests/test_office_reader.py   # 退出码 0=全过 1=有失败
 """
+
 from __future__ import annotations
 
 import os
@@ -48,11 +48,13 @@ except ImportError:
 # 夹具生成
 # ============================================================
 
+
 def make_fixtures(tmp: str) -> dict:
     fx = {}
 
     # docx：段落 + 表格
     from docx import Document as Docx
+
     p = os.path.join(tmp, "t.docx")
     d = Docx()
     d.add_paragraph("测试合同")
@@ -66,16 +68,19 @@ def make_fixtures(tmp: str) -> dict:
     # doc：textutil 从 docx 转（仅 darwin）
     if IS_DARWIN and shutil.which("textutil"):
         import subprocess
+
         p_doc = os.path.join(tmp, "t.doc")
         subprocess.run(
             ["textutil", "-convert", "doc", p, "-output", p_doc],
-            check=True, capture_output=True,
+            check=True,
+            capture_output=True,
         )
         fx["doc"] = p_doc
 
     # pptx：文本框 + 备注
     from pptx import Presentation
     from pptx.util import Inches
+
     p = os.path.join(tmp, "t.pptx")
     prs = Presentation()
     slide = prs.slides.add_slide(prs.slide_layouts[5])
@@ -92,6 +97,7 @@ def make_fixtures(tmp: str) -> dict:
 
     # xlsx：两个工作表
     from openpyxl import Workbook
+
     p = os.path.join(tmp, "t.xlsx")
     wb = Workbook()
     ws1 = wb.active
@@ -148,6 +154,7 @@ def make_fixtures(tmp: str) -> dict:
 # ============================================================
 # 测试
 # ============================================================
+
 
 def main() -> int:
     failures: list = []
@@ -211,7 +218,11 @@ def main() -> int:
         print("== [8] 损坏 zip → raw-strings 兜底 + 实体解码 ==")
         text, meta = extract_office_text(fx["broken_xls"])
         check("format=xlsx(raw-strings)", meta["format"] == "xlsx(raw-strings)", str(meta))
-        check("数字实体已解码", "编号" in text and "购销合同" in text and "付款凭证" in text, text[:60])
+        check(
+            "数字实体已解码",
+            "编号" in text and "购销合同" in text and "付款凭证" in text,
+            text[:60],
+        )
         check("无残留实体", "&#32534;" not in text and "&#" not in text)
 
         print("== [9] .ppt 明确报错引导 ==")
@@ -238,11 +249,20 @@ def main() -> int:
 
         print("== [11] 集成：contract_review.extract_text Office 分支 ==")
         from core.contract_review import extract_text
+
         text, meta = extract_text(fx["docx"])
-        check("docx meta.office", meta.get("office", {}).get("format") == "docx", str(meta))
+        check(
+            "docx meta.office",
+            meta.get("office", {}).get("format") == "docx",
+            str(meta),
+        )
         check("docx 文本透传", "甲方应于交付验收合格后" in text)
         text, meta = extract_text(fx["xlsx"])
-        check("xlsx meta.office", meta.get("office", {}).get("format") == "xlsx", str(meta))
+        check(
+            "xlsx meta.office",
+            meta.get("office", {}).get("format") == "xlsx",
+            str(meta),
+        )
         check("xlsx 文本透传", "医疗费" in text)
 
         print("== [12] 大文件截断防护（monkeypatch 上限）==")
@@ -262,6 +282,7 @@ def main() -> int:
         # （layout[6]=Blank 无占位符；layout[5] 会克隆标题占位符干扰计数）
         from pptx import Presentation as _Prs
         from pptx.util import Inches as _In
+
         p_many = os.path.join(tmp, "many.pptx")
         prs = _Prs()
         for s in (1, 2):
@@ -298,7 +319,13 @@ def main() -> int:
         ws.append(("赔偿项目", "金额", "说明"))
         ws.append(("医疗费", 50000, "凭票据结算"))
         ws.append(("目录", "页码", "本行应被关键词清洗移除"))
-        ws.append(("误工费", 12000, "按实际减少的收入计算，需提交单位出具的误工证明及工资流水"))
+        ws.append(
+            (
+                "误工费",
+                12000,
+                "按实际减少的收入计算，需提交单位出具的误工证明及工资流水",
+            )
+        )
         wb.save(p_ix)
 
         # 短文本 xlsx（<50 字 → 清洗后为空 → []）
@@ -311,6 +338,7 @@ def main() -> int:
 
         # 长文本 docx / txt
         from docx import Document as Docx
+
         p_id = os.path.join(ing_dir, "ing.docx")
         d = Docx()
         d.add_paragraph("测试合同（入库版）")
@@ -319,8 +347,10 @@ def main() -> int:
 
         p_it = os.path.join(ing_dir, "ing.txt")
         with open(p_it, "w", encoding="utf-8") as f:
-            f.write("纯文本合同内容，用于验证 read_text 分支的清洗与长度过滤逻辑均正常工作。"
-                    "甲方应于交付验收合格后三个工作日内支付合同总价款的百分之三十。")
+            f.write(
+                "纯文本合同内容，用于验证 read_text 分支的清洗与长度过滤逻辑均正常工作。"
+                "甲方应于交付验收合格后三个工作日内支付合同总价款的百分之三十。"
+            )
 
         # 损坏 .ppt 占位（read_office 吞异常 → []）
         p_bp = os.path.join(ing_dir, "broken.ppt")
@@ -330,14 +360,22 @@ def main() -> int:
         # scan_source 目录：混合扩展名 + 子目录（只查过滤，不需真实内容）
         src = os.path.join(ing_dir, "src")
         os.makedirs(os.path.join(src, "sub"))
-        for name in ("keep.docx", "keep2.xlsx", "keep3.xls", "keep4.pptx",
-                     "keep5.pdf", "UPPER.TXT", "skip.rtf", "skip.exe"):
+        for name in (
+            "keep.docx",
+            "keep2.xlsx",
+            "keep3.xls",
+            "keep4.pptx",
+            "keep5.pdf",
+            "UPPER.TXT",
+            "skip.rtf",
+            "skip.exe",
+        ):
             with open(os.path.join(src, name), "wb") as f:
                 f.write(b"x")
         with open(os.path.join(src, "sub", "nested.docx"), "wb") as f:
             f.write(b"x")
 
-        code = f'''
+        code = f"""
 import os, sys
 sys.path.insert(0, {str(PROJECT_ROOT)!r})
 import ingest  # 模块级 argparse/config 副作用隔离在本子进程
@@ -365,13 +403,13 @@ expect = sorted(["keep.docx", "keep2.xlsx", "keep3.xls", "keep4.pptx",
                  "keep5.pdf", "UPPER.TXT", "nested.docx"])
 assert files == expect, files
 print("INGEST-CHAIN-OK")
-'''
+"""
         proc = subprocess.run(
             [sys.executable, "-c", code],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
-        check("子进程退出码=0", proc.returncode == 0,
-              (proc.stderr or proc.stdout)[-400:])
+        check("子进程退出码=0", proc.returncode == 0, (proc.stderr or proc.stdout)[-400:])
         check("链路断言标记", "INGEST-CHAIN-OK" in proc.stdout)
 
     print()

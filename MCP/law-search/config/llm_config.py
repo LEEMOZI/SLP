@@ -37,10 +37,10 @@ from __future__ import annotations
 
 import os
 
-
 # ============================================================================
 # Helpers
 # ============================================================================
+
 
 def _env(
     name: str,
@@ -64,12 +64,13 @@ def _env(
         os.path.expanduser(f"~/.dsh/secrets/{name.lower()}"),
         os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            ".secrets", name.lower(),
+            ".secrets",
+            name.lower(),
         ),
     ]
     for secret_file in candidates:
         try:
-            with open(secret_file, "r", encoding="utf-8") as f:
+            with open(secret_file, encoding="utf-8") as f:
                 stripped = f.read().strip()
                 if stripped:
                     return stripped
@@ -85,9 +86,7 @@ def _has_env(
     判断环境变量是否存在且非空。
     """
 
-    return bool(
-        _env(name)
-    )
+    return bool(_env(name))
 
 
 # ============================================================================
@@ -120,8 +119,7 @@ _LLM_PROVIDER_ENV = os.environ.get("LLM_PROVIDER", "").strip().lower()
 
 LLM_PROVIDER = (
     _LLM_PROVIDER_ENV
-    if _LLM_PROVIDER_ENV in ("auto", "lm_studio_local", "deepseek_api",
-                             "bionic_secure_cloud", "lm_link")
+    if _LLM_PROVIDER_ENV in ("auto", "lm_studio_local", "deepseek_api", "bionic_secure_cloud", "lm_link")
     else "auto"
 )
 
@@ -131,7 +129,6 @@ LLM_PROVIDER = (
 # ============================================================================
 
 AUTO_ROUTE = {
-
     # ------------------------------------------------------------------------
     # Prompt token 阈值
     #
@@ -146,29 +143,19 @@ AUTO_ROUTE = {
     #
     # 说明：这里使用保守 token 估算，不再用字符数硬编码。
     # ------------------------------------------------------------------------
-
     "short_prompt_tokens": 48_000,
-
     "hard_prompt_tokens": 100_000,
-
     "chunk_prompt_tokens": 400_000,
-
-    "short_provider":
-        "lm_studio_local",
-
-    "long_provider":
-        "deepseek_api",
-
+    "short_provider": "lm_studio_local",
+    "long_provider": "deepseek_api",
     # 这些任务即使 token 不大，也优先走云端长上下文模型。
     "cloud_required_task_types": [
         "research_report",
         "complex_legal_analysis",
     ],
-
     # ------------------------------------------------------------------------
     # 明确属于复杂法律任务的类型
     # ------------------------------------------------------------------------
-
     "long_task_types": [
         "contract_review_long",
         "litigation_writing",
@@ -243,9 +230,9 @@ LLM_TOTAL_TIMEOUT_SEC = 900
 # 0 / False / None → 关闭软超时（仅用 Provider 级 timeout_sec 做硬取消）。
 LLM_PROVIDER_SOFT_TIMEOUT_SEC = {
     "lm_studio_local": 300,
-    "deepseek_api":      300,
+    "deepseek_api": 300,
     "bionic_secure_cloud": 120,
-    "lm_link":            120,
+    "lm_link": 120,
 }
 
 # ============================================================================
@@ -263,25 +250,15 @@ LLM_MAX_TOKENS = 8192
 # ============================================================================
 
 LM_STUDIO_LOCAL = {
-
     "enabled": True,
-
-    "display_name":
-        "LM Studio 本地推理",
-
+    "display_name": "LM Studio 本地推理",
     # LM Studio OpenAI-compatible API
     # 本地运行时: http://localhost:1234/v1
     # 远程 Mac Studio: http://<StudioIP>:1234/v1 (设 LM_STUDIO_BASE_URL 环境变量)
-    "base_url":
-        os.environ.get("LM_STUDIO_BASE_URL", "http://localhost:1234/v1"),
-
+    "base_url": os.environ.get("LM_STUDIO_BASE_URL", "http://localhost:1234/v1"),
     # LM Studio 本地服务通常不验证 API key。
-    "api_key":
-        "lm-studio",
-
-    "api_key_env":
-        None,
-
+    "api_key": "lm-studio",
+    "api_key_env": None,
     # ------------------------------------------------------------------------
     # 当前本地模型配置（MAC Studio 2026-10-26 同步）
     #   主力: qwen/qwen3.6-35b-a3b（MoE 35B-A3B，Agent 循环最快）
@@ -292,45 +269,28 @@ LM_STUDIO_LOCAL = {
     # 避免日常工具循环在 A3B / 27B 之间反复换模。
     # 注意：64GB 统一内存下两个 Qwen 不能同时以 128K 常驻。
     # ------------------------------------------------------------------------
-
-    "default_model":
-        "qwen/qwen3.6-35b-a3b",
-
+    "default_model": "qwen/qwen3.6-35b-a3b",
     # 复杂法律任务的本地质量备用。SLP 内部生成默认不传 task_type_hint，
     # 因此日常检索/审查仍走 A3B；只有显式复杂任务或云端失败回落到本地时
     # 才使用 27B。
-    "long_context_model":
-        "qwen/qwen3.8-27b",
-
+    "long_context_model": "qwen/qwen3.8-27b",
     # 请求质量模型（27B）前是否自动卸载当前驻留的另一个 Qwen 再加载。
     # LM Studio 的内存护栏不会自动换出模型，而是直接拒绝加载（HTTP 400），
     # 所以 64GB 机器上不主动卸载就无法真正用上 27B。默认开启。
-    "auto_swap":
-        True,
-
+    "auto_swap": True,
     "compatible_models": [
         "qwen/qwen3.6-35b-a3b",
         "qwen/qwen3.8-27b",
         "google/gemma-4-31b-qat",
     ],
-
     # ------------------------------------------------------------------------
     # 本地模型能力（27B+ 大模型，128K 上下文）
     # ------------------------------------------------------------------------
-
     "capabilities": {
-
-        "max_context_tokens":
-            131072,
-
-        "tool_calls":
-            True,
-
-        "streaming":
-            True,
-
+        "max_context_tokens": 131072,
+        "tool_calls": True,
+        "streaming": True,
     },
-
     # ------------------------------------------------------------------------
     # LM Studio 特有配置
     #
@@ -346,13 +306,8 @@ LM_STUDIO_LOCAL = {
     #
     # 因此不让本地小模型额外输出思维链。
     # ------------------------------------------------------------------------
-
-    "enable_thinking":
-        False,
-
-    "timeout_sec":
-        900,
-
+    "enable_thinking": False,
+    "timeout_sec": 900,
     "use_for": [
         "code_refactor",
         "short_legal_search",
@@ -368,34 +323,20 @@ LM_STUDIO_LOCAL = {
 # DeepSeek API
 # ============================================================================
 
-DEEPSEEK_API_KEY = _env(
-    "DEEPSEEK_API_KEY"
-)
+DEEPSEEK_API_KEY = _env("DEEPSEEK_API_KEY")
 
 
 DEEPSEEK_API = {
-
     # 没有 API Key 就不进入自动路由。
-    "enabled":
-        bool(DEEPSEEK_API_KEY),
-
-    "display_name":
-        "DeepSeek V4 API 云端推理",
-
+    "enabled": bool(DEEPSEEK_API_KEY),
+    "display_name": "DeepSeek V4 API 云端推理",
     # DeepSeek 官方 OpenAI-compatible endpoint
-    "base_url":
-        "https://api.deepseek.com",
-
+    "base_url": "https://api.deepseek.com",
     # API Key 只来自环境变量。
     #
     # 不在源码中写真实 sk-xxxx。
-    "api_key":
-        DEEPSEEK_API_KEY
-        or "__MISSING_DEEPSEEK_API_KEY__",
-
-    "api_key_env":
-        "DEEPSEEK_API_KEY",
-
+    "api_key": DEEPSEEK_API_KEY or "__MISSING_DEEPSEEK_API_KEY__",
+    "api_key_env": "DEEPSEEK_API_KEY",
     # ------------------------------------------------------------------------
     # 默认模型
     #
@@ -404,10 +345,7 @@ DEEPSEEK_API = {
     #   成本低
     #   适合一般云端任务
     # ------------------------------------------------------------------------
-
-    "default_model":
-        "deepseek-v4-flash",
-
+    "default_model": "deepseek-v4-flash",
     # ------------------------------------------------------------------------
     # 长任务模型
     #
@@ -417,44 +355,23 @@ DEEPSEEK_API = {
     #   证据评价
     #   复杂诉讼问题
     # ------------------------------------------------------------------------
-
-    "long_context_model":
-        "deepseek-v4-pro",
-
-    "reasoning_model":
-        "deepseek-v4-pro",
-
+    "long_context_model": "deepseek-v4-pro",
+    "reasoning_model": "deepseek-v4-pro",
     "compatible_models": [
         "deepseek-v4-flash",
         "deepseek-v4-pro",
     ],
-
     # ------------------------------------------------------------------------
     # V4 能力
     # ------------------------------------------------------------------------
-
     "capabilities": {
-
-        "max_context_tokens":
-            1_000_000,
-
-        "max_output_tokens":
-            384_000,
-
-        "tool_calls":
-            True,
-
-        "streaming":
-            True,
-
-        "structured_output":
-            True,
-
-        "thinking":
-            True,
-
+        "max_context_tokens": 1_000_000,
+        "max_output_tokens": 384_000,
+        "tool_calls": True,
+        "streaming": True,
+        "structured_output": True,
+        "thinking": True,
     },
-
     # ------------------------------------------------------------------------
     # Thinking
     #
@@ -475,20 +392,11 @@ DEEPSEEK_API = {
     # 这也是为什么 llm_client.py 对 DeepSeek 和 LM Studio
     # 使用了不同的 extra_body 格式。
     # ------------------------------------------------------------------------
-
-    "enable_thinking":
-        False,
-
+    "enable_thinking": False,
     "thinking_by_model": {
-
-        "deepseek-v4-flash":
-            False,
-
-        "deepseek-v4-pro":
-            True,
-
+        "deepseek-v4-flash": False,
+        "deepseek-v4-pro": True,
     },
-
     # ------------------------------------------------------------------------
     # Reasoning Effort
     #
@@ -504,40 +412,21 @@ DEEPSEEK_API = {
     #
     # 作为默认的性能/成本平衡。
     # ------------------------------------------------------------------------
-
     "reasoning_effort_by_model": {
-
-        "deepseek-v4-flash":
-            "low",
-
-        "deepseek-v4-pro":
-            "high",
-
+        "deepseek-v4-flash": "low",
+        "deepseek-v4-pro": "high",
     },
-
-    "timeout_sec":
-        600,
-
+    "timeout_sec": 600,
     "use_for": [
-
         "contract_review_long",
-
         "litigation_writing",
-
         "evidence_evaluation",
-
         "research_report",
-
         "legal_opinion",
-
         "case_analysis",
-
         "complex_legal_analysis",
-
         "long_document_review",
-
         "bionic_work_project_long",
-
     ],
 }
 
@@ -547,61 +436,29 @@ DEEPSEEK_API = {
 # Bionic Secure Cloud
 # ============================================================================
 
-BIONIC_SC_API_KEY = _env(
-    "BIONIC_SC_API_KEY"
-)
+BIONIC_SC_API_KEY = _env("BIONIC_SC_API_KEY")
 
-BIONIC_SC_BASE_URL = _env(
-    "BIONIC_SC_BASE_URL"
-)
+BIONIC_SC_BASE_URL = _env("BIONIC_SC_BASE_URL")
 
 
 BIONIC_SECURE_CLOUD = {
-
     # 没有 API Key 默认关闭。
-    "enabled":
-        bool(BIONIC_SC_API_KEY),
-
-    "display_name":
-        "LM Studio Bionic Secure Cloud",
-
-    "base_url":
-        BIONIC_SC_BASE_URL
-        or "https://api.lmstudio.ai/secure-cloud/v1",
-
-    "api_key":
-        BIONIC_SC_API_KEY
-        or "__MISSING_BIONIC_SC_API_KEY__",
-
-    "api_key_env":
-        "BIONIC_SC_API_KEY",
-
-    "default_model":
-        "frontier-model-auto",
-
+    "enabled": bool(BIONIC_SC_API_KEY),
+    "display_name": "LM Studio Bionic Secure Cloud",
+    "base_url": BIONIC_SC_BASE_URL or "https://api.lmstudio.ai/secure-cloud/v1",
+    "api_key": BIONIC_SC_API_KEY or "__MISSING_BIONIC_SC_API_KEY__",
+    "api_key_env": "BIONIC_SC_API_KEY",
+    "default_model": "frontier-model-auto",
     "compatible_models": [
         "frontier-model-auto",
     ],
-
     "capabilities": {
-
-        "max_context_tokens":
-            131072,
-
-        "tool_calls":
-            True,
-
-        "streaming":
-            True,
-
+        "max_context_tokens": 131072,
+        "tool_calls": True,
+        "streaming": True,
     },
-
-    "enable_thinking":
-        None,
-
-    "timeout_sec":
-        600,
-
+    "enable_thinking": None,
+    "timeout_sec": 600,
     "use_for": [
         "bionic_work_project_premium",
         "sensitive_data_on_prem",
@@ -614,67 +471,31 @@ BIONIC_SECURE_CLOUD = {
 # LM Link
 # ============================================================================
 
-LM_LINK_API_KEY = _env(
-    "LM_LINK_API_KEY"
-)
+LM_LINK_API_KEY = _env("LM_LINK_API_KEY")
 
-LM_LINK_BASE_URL = _env(
-    "LM_LINK_BASE_URL"
-)
+LM_LINK_BASE_URL = _env("LM_LINK_BASE_URL")
 
-LM_LINK_DEVICE_ID = _env(
-    "LM_LINK_DEVICE_ID"
-)
+LM_LINK_DEVICE_ID = _env("LM_LINK_DEVICE_ID")
 
 
 LM_LINK = {
-
-    "enabled":
-        bool(LM_LINK_API_KEY),
-
-    "display_name":
-        "LM Studio LM Link 远程推理设备",
-
-    "base_url":
-        LM_LINK_BASE_URL
-        or "https://link.lmstudio.ai/v1",
-
-    "api_key":
-        LM_LINK_API_KEY
-        or "__MISSING_LM_LINK_API_KEY__",
-
-    "api_key_env":
-        "LM_LINK_API_KEY",
-
-    "device_id":
-        LM_LINK_DEVICE_ID or None,
-
-    "default_model":
-        "remote-device-default",
-
+    "enabled": bool(LM_LINK_API_KEY),
+    "display_name": "LM Studio LM Link 远程推理设备",
+    "base_url": LM_LINK_BASE_URL or "https://link.lmstudio.ai/v1",
+    "api_key": LM_LINK_API_KEY or "__MISSING_LM_LINK_API_KEY__",
+    "api_key_env": "LM_LINK_API_KEY",
+    "device_id": LM_LINK_DEVICE_ID or None,
+    "default_model": "remote-device-default",
     "compatible_models": [
         "remote-device-default",
     ],
-
     "capabilities": {
-
-        "max_context_tokens":
-            131072,
-
-        "tool_calls":
-            True,
-
-        "streaming":
-            True,
-
+        "max_context_tokens": 131072,
+        "tool_calls": True,
+        "streaming": True,
     },
-
-    "enable_thinking":
-        None,
-
-    "timeout_sec":
-        600,
-
+    "enable_thinking": None,
+    "timeout_sec": 600,
     "use_for": [
         "remote_gpu_inference",
         "cross_device_sharing",
@@ -687,18 +508,10 @@ LM_LINK = {
 # ============================================================================
 
 LLM_PROVIDERS = {
-
-    "lm_studio_local":
-        LM_STUDIO_LOCAL,
-
-    "deepseek_api":
-        DEEPSEEK_API,
-
-    "bionic_secure_cloud":
-        BIONIC_SECURE_CLOUD,
-
-    "lm_link":
-        LM_LINK,
+    "lm_studio_local": LM_STUDIO_LOCAL,
+    "deepseek_api": DEEPSEEK_API,
+    "bionic_secure_cloud": BIONIC_SECURE_CLOUD,
+    "lm_link": LM_LINK,
 }
 
 
@@ -712,9 +525,7 @@ LLM_PROVIDERS = {
 #
 # 继续有效。
 
-LM_STUDIO_BASE_URL = (
-    LM_STUDIO_LOCAL["base_url"]
-)
+LM_STUDIO_BASE_URL = LM_STUDIO_LOCAL["base_url"]
 
 
 # 原来的代码如果存在：
@@ -723,6 +534,4 @@ LM_STUDIO_BASE_URL = (
 #
 # 继续有效。
 
-LLM_MODEL = (
-    LM_STUDIO_LOCAL["default_model"]
-)
+LLM_MODEL = LM_STUDIO_LOCAL["default_model"]

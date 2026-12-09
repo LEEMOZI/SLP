@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """core/contract_review.py — 合同审查支持模块（review_contract 工具）
 
 职责：
@@ -17,7 +16,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 logger = logging.getLogger("law-search.contract")
 
@@ -27,21 +26,42 @@ logger = logging.getLogger("law-search.contract")
 
 # 授权目录从 config.path_config 统一导入（避免多处硬编码）
 from config.path_config import (
-    DSH_WORKSPACE_ROOT,
-    DSH_UPLOADS_ROOT,
     ALLOWED_ROOTS,
+    DSH_UPLOADS_ROOT,
+    DSH_WORKSPACE_ROOT,
 )
 
 # 向后兼容：重新导出供外部使用
 __all__ = ["DSH_WORKSPACE_ROOT", "DSH_UPLOADS_ROOT", "ALLOWED_ROOTS"]
 
-ALLOWED_EXTENSIONS: Tuple[str, ...] = (
-    ".pdf", ".docx", ".doc", ".txt", ".md",
-    ".ppt", ".pptx", ".xls", ".xlsx",
-    ".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif", ".webp",
+ALLOWED_EXTENSIONS: tuple[str, ...] = (
+    ".pdf",
+    ".docx",
+    ".doc",
+    ".txt",
+    ".md",
+    ".ppt",
+    ".pptx",
+    ".xls",
+    ".xlsx",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".bmp",
+    ".tiff",
+    ".tif",
+    ".webp",
 )
 
-_IMAGE_EXTS: Tuple[str, ...] = (".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif", ".webp")
+_IMAGE_EXTS: tuple[str, ...] = (
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".bmp",
+    ".tiff",
+    ".tif",
+    ".webp",
+)
 
 MAX_FILE_MB = 20
 
@@ -49,7 +69,7 @@ MAX_FILE_MB = 20
 _MAX_CONTRACT_CHARS = 80_000
 
 
-def validate_path(file_path: str) -> Tuple[bool, str]:
+def validate_path(file_path: str) -> tuple[bool, str]:
     """路径校验：白名单目录 + 存在性 + 扩展名 + 大小。返回 (ok, 错误信息)。"""
     raw = (file_path or "").strip()
     if not raw:
@@ -57,16 +77,12 @@ def validate_path(file_path: str) -> Tuple[bool, str]:
     path = os.path.realpath(os.path.expanduser(raw))
 
     if not any(path.startswith(root + os.sep) or path == root for root in ALLOWED_ROOTS):
-        return False, (
-            f"路径不在允许范围内。允许的目录：{', '.join(ALLOWED_ROOTS)}"
-        )
+        return False, (f"路径不在允许范围内。允许的目录：{', '.join(ALLOWED_ROOTS)}")
     if not os.path.isfile(path):
         return False, f"文件不存在：{path}"
     ext = os.path.splitext(path)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
-        return False, (
-            f"不支持的文件类型 {ext}。支持：{', '.join(ALLOWED_EXTENSIONS)}"
-        )
+        return False, (f"不支持的文件类型 {ext}。支持：{', '.join(ALLOWED_EXTENSIONS)}")
     size_mb = os.path.getsize(path) / (1024 * 1024)
     if size_mb > MAX_FILE_MB:
         return False, f"文件过大（{size_mb:.1f}MB），上限 {MAX_FILE_MB}MB。"
@@ -86,9 +102,9 @@ def _strip_hash_prefix(name: str) -> str:
     return m.group("name") if m else name
 
 
-def _iter_upload_files() -> List[str]:
+def _iter_upload_files() -> list[str]:
     """遍历 DSH 上传区所有会话目录下的文件（跳过隐藏文件）。"""
-    found: List[str] = []
+    found: list[str] = []
     if not os.path.isdir(DSH_UPLOADS_ROOT):
         return found
     for entry in os.listdir(DSH_UPLOADS_ROOT):
@@ -148,7 +164,8 @@ def resolve_path(file_path: str) -> str:
 # 文本提取
 # --------------------------------------------------------------------------
 
-def extract_text(file_path: str) -> Tuple[str, Dict[str, Any]]:
+
+def extract_text(file_path: str) -> tuple[str, dict[str, Any]]:
     """提取合同文本。返回 (text, meta)；meta 含 pages/截断标记等。
 
     Raises:
@@ -156,7 +173,7 @@ def extract_text(file_path: str) -> Tuple[str, Dict[str, Any]]:
     """
     path = os.path.realpath(os.path.expanduser(file_path))
     ext = os.path.splitext(path)[1].lower()
-    meta: Dict[str, Any] = {"file": path, "ext": ext, "truncated": False}
+    meta: dict[str, Any] = {"file": path, "ext": ext, "truncated": False}
 
     if ext == ".pdf":
         from pypdf import PdfReader
@@ -204,9 +221,7 @@ def extract_text(file_path: str) -> Tuple[str, Dict[str, Any]]:
             text = f.read()
 
     if not text.strip():
-        raise ValueError(
-            "未提取到任何文本内容（文件可能是空白扫描件、纯图片或加密文档）。"
-        )
+        raise ValueError("未提取到任何文本内容（文件可能是空白扫描件、纯图片或加密文档）。")
 
     if len(text) > _MAX_CONTRACT_CHARS:
         meta["truncated"] = True
@@ -229,10 +244,8 @@ _QUERY_HEAD_CHARS = 400
 _ARTICLE_NO_RE = re.compile(r"第[0-9一二三四五六七八九十百千]+条")
 
 
-def build_review_query(
-    contract_text: str, contract_type: str = "", focus_points: str = ""
-) -> str:
-    parts: List[str] = []
+def build_review_query(contract_text: str, contract_type: str = "", focus_points: str = "") -> str:
+    parts: list[str] = []
     if (contract_type or "").strip():
         parts.append(f"{contract_type.strip()}合同 相关法律规定")
     fp = (focus_points or "").strip()
@@ -254,45 +267,41 @@ def build_review_prompt(
     """构建合同审查 prompt（风险清单结构）。"""
     type_line = contract_type.strip() or "（未指定，请根据文本判断）"
     focus_line = focus_points.strip() or "（未指定，请全面审查）"
-    trunc_note = (
-        "\n注意：合同原文过长已被截断，仅审查前部分内容，报告中须说明此限制。"
-        if truncated else ""
-    )
-    evidence_block = (
-        evidence_context.strip()
-        or "（检索未找到可用法条，请在报告中注明：本次审查未经知识库法条校验）"
-    )
+    trunc_note = "\n注意：合同原文过长已被截断，仅审查前部分内容，报告中须说明此限制。" if truncated else ""
+    evidence_block = evidence_context.strip() or "（检索未找到可用法条，请在报告中注明：本次审查未经知识库法条校验）"
 
-    return "\n".join([
-        "你是一名资深中国执业律师，专长合同审查。请对以下合同进行全面审查，输出风险清单报告。",
-        "",
-        "【合同类型】",
-        type_line,
-        "",
-        "【重点关注】",
-        focus_line,
-        "",
-        "【合同全文】",
-        contract_text,
-        f"{trunc_note}",
-        "",
-        "【可用法律依据】（来自本地法律知识库检索，只可引用其中确实支持的条文）",
-        evidence_block,
-        "",
-        "【报告结构要求】",
-        "一、合同概况：合同类型、当事人、核心交易内容（3 行以内）",
-        "二、风险清单：按 高危 / 中等 / 提示 三级分级。每条风险包含：",
-        "    1. 风险条款（引用原文位置或原文摘要）",
-        "    2. 风险说明（对我方的具体不利后果）",
-        "    3. 修改建议（给出可直接使用的替代条款文本）",
-        "    4. 法律依据（《法名》第X条，仅限【可用法律依据】中的条文）",
-        "三、缺失条款提示：常见必要条款缺失清单（如违约责任、争议解决、解除条件等）",
-        "四、总体结论：是否建议签署（可签 / 修改后可签 / 建议不签）及核心理由（3 行以内）",
-        "",
-        "【写作要求】",
-        "1. 严格使用简体中文；法条引用必须采用《法名》第X条格式，且仅限【可用法律依据】中出现的条文，不得虚构。",
-        "2. 风险判断须基于合同原文，不得臆测未出现的条款内容。",
-        "3. 若【可用法律依据】中没有能支持某项风险判断的条文，该条的“法律依据”写“（本次检索证据未覆盖，建议人工核对相关法律规定）”，不得编造。",
-        "4. 必须完整输出四个部分，尤其是“四、总体结论”不得省略。",
-        "5. 直接输出报告正文，不要输出任何解释、前言或后记。",
-    ])
+    return "\n".join(
+        [
+            "你是一名资深中国执业律师，专长合同审查。请对以下合同进行全面审查，输出风险清单报告。",
+            "",
+            "【合同类型】",
+            type_line,
+            "",
+            "【重点关注】",
+            focus_line,
+            "",
+            "【合同全文】",
+            contract_text,
+            f"{trunc_note}",
+            "",
+            "【可用法律依据】（来自本地法律知识库检索，只可引用其中确实支持的条文）",
+            evidence_block,
+            "",
+            "【报告结构要求】",
+            "一、合同概况：合同类型、当事人、核心交易内容（3 行以内）",
+            "二、风险清单：按 高危 / 中等 / 提示 三级分级。每条风险包含：",
+            "    1. 风险条款（引用原文位置或原文摘要）",
+            "    2. 风险说明（对我方的具体不利后果）",
+            "    3. 修改建议（给出可直接使用的替代条款文本）",
+            "    4. 法律依据（《法名》第X条，仅限【可用法律依据】中的条文）",
+            "三、缺失条款提示：常见必要条款缺失清单（如违约责任、争议解决、解除条件等）",
+            "四、总体结论：是否建议签署（可签 / 修改后可签 / 建议不签）及核心理由（3 行以内）",
+            "",
+            "【写作要求】",
+            "1. 严格使用简体中文；法条引用必须采用《法名》第X条格式，且仅限【可用法律依据】中出现的条文，不得虚构。",
+            "2. 风险判断须基于合同原文，不得臆测未出现的条款内容。",
+            "3. 若【可用法律依据】中没有能支持某项风险判断的条文，该条的“法律依据”写“（本次检索证据未覆盖，建议人工核对相关法律规定）”，不得编造。",
+            "4. 必须完整输出四个部分，尤其是“四、总体结论”不得省略。",
+            "5. 直接输出报告正文，不要输出任何解释、前言或后记。",
+        ]
+    )

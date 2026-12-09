@@ -12,10 +12,7 @@ LLM 可理解的法律证据上下文。
 """
 
 
-def build_evidence_context(
-    evidence_pack,
-    max_items=5
-):
+def build_evidence_context(evidence_pack, max_items=5):
     """
     构建法律分析上下文
 
@@ -33,56 +30,26 @@ def build_evidence_context(
     if not evidence_pack:
         return ""
 
-
     contexts = []
 
-
     for evidence in evidence_pack[:max_items]:
+        evidence_id = evidence.get("evidence_id", "")
 
-        evidence_id = evidence.get(
-            "evidence_id",
-            ""
-        )
+        title = evidence.get("title", "")
 
-        title = evidence.get(
-            "title",
-            ""
-        )
+        authority = evidence.get("authority", "")
 
-        authority = evidence.get(
-            "authority",
-            ""
-        )
+        article = evidence.get("article", "")
 
-        article = evidence.get(
-            "article",
-            ""
-        )
+        page = evidence.get("page", "")
 
-        page = evidence.get(
-            "page",
-            ""
-        )
+        source_type = evidence.get("source_type", "")
 
-        source_type = evidence.get(
-            "source_type",
-            ""
-        )        
+        role = evidence.get("role", "")
 
-        role = evidence.get(
-            "role",
-            ""
-        )
+        category = evidence.get("category", "")
 
-        category = evidence.get(
-            "category",
-            ""
-        )
-
-        content = evidence.get(
-            "content",
-            ""
-        )
+        content = evidence.get("content", "")
 
         block = f"""
 【证据{evidence_id}】
@@ -114,12 +81,6 @@ def build_evidence_context(
 --------------------
 """
 
+        contexts.append(block.strip())
 
-        contexts.append(
-            block.strip()
-        )
-
-
-    return "\n\n".join(
-        contexts
-    )
+    return "\n\n".join(contexts)

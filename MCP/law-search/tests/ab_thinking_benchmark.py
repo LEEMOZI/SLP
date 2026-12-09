@@ -21,15 +21,14 @@ import time
 import urllib.request
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import fitz
 from openai import OpenAI
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_PDF = (
-    "/Users/simon/Documents/2-WorkSpace/2-DeepSeek Harness/4-案件分析梳理/"
-    "（2026）京03民终13295号债权人撤销权判决书.pdf"
+    "/Users/simon/Documents/2-WorkSpace/2-DeepSeek Harness/4-案件分析梳理/（2026）京03民终13295号债权人撤销权判决书.pdf"
 )
 MODEL = "qwen/qwen3.8-27b"
 API_URL = "http://127.0.0.1:1234/v1"
@@ -39,12 +38,11 @@ SYSTEM = (
     "先给结论，再给依据；案号、金额、日期必须与原文一致。"
 )
 
-QUESTIONS: List[Dict[str, Any]] = [
+QUESTIONS: list[dict[str, Any]] = [
     {
         "id": "Q1",
         "question": (
-            "请提取本案的基本信息：二审案号、二审法院、上诉人、被上诉人、"
-            "一审法院及一审案号。分条列出，不要分析。"
+            "请提取本案的基本信息：二审案号、二审法院、上诉人、被上诉人、一审法院及一审案号。分条列出，不要分析。"
         ),
         "limit": 300,
         "facts": [
@@ -112,8 +110,7 @@ QUESTIONS: List[Dict[str, Any]] = [
     {
         "id": "Q5",
         "question": (
-            "请回答：本案一年除斥期间的起算与起诉时间、是否超过；"
-            "二审判决结果和二审案件受理费是多少。分条列出。"
+            "请回答：本案一年除斥期间的起算与起诉时间、是否超过；二审判决结果和二审案件受理费是多少。分条列出。"
         ),
         "limit": 350,
         "facts": [
@@ -129,7 +126,13 @@ QUESTIONS: List[Dict[str, Any]] = [
 
 # 判决书中出现过的案号（含一审、执行异议、关联判决）。
 ALLOWED_CASE_TOKENS = (
-    "13295", "90109", "100-1", "1001", "1876", "6913", "2761",
+    "13295",
+    "90109",
+    "100-1",
+    "1001",
+    "1876",
+    "6913",
+    "2761",
 )
 CASE_RE = re.compile(r"（?(?:19|20)\d{2}）?[^\s，。；、,;]{0,28}?号")
 
@@ -146,20 +149,20 @@ def call_model(
     *,
     mode: str,
     max_tokens: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     user = prompt + ("\n/no_think" if mode == "off" else "")
-    extra: Dict[str, Any] = {"chat_template_kwargs": {"enable_thinking": mode == "on"}}
+    extra: dict[str, Any] = {"chat_template_kwargs": {"enable_thinking": mode == "on"}}
     if mode == "on":
         extra["reasoning_effort"] = "medium"
 
     started = time.perf_counter()
-    first_token: Optional[float] = None
-    answer_start: Optional[float] = None
+    first_token: float | None = None
+    answer_start: float | None = None
     reasoning = ""
     content = ""
     usage = None
-    finish: Optional[str] = None
-    error: Optional[str] = None
+    finish: str | None = None
+    error: str | None = None
 
     try:
         stream = client.chat.completions.create(
@@ -213,10 +216,10 @@ def call_model(
     }
 
 
-def score(answer: str, facts: List[Tuple]) -> Dict[str, Any]:
+def score(answer: str, facts: list[tuple]) -> dict[str, Any]:
     text = normalize(answer)
-    hits: List[str] = []
-    misses: List[str] = []
+    hits: list[str] = []
+    misses: list[str] = []
 
     for item in facts:
         if len(item) == 3 and item[2] == "all":
@@ -228,10 +231,7 @@ def score(answer: str, facts: List[Tuple]) -> Dict[str, Any]:
         (hits if hit else misses).append(name)
 
     cases = [normalize(m.group(0)) for m in CASE_RE.finditer(text)]
-    hallucinations = [
-        c for c in cases
-        if not any(token in c for token in ALLOWED_CASE_TOKENS)
-    ]
+    hallucinations = [c for c in cases if not any(token in c for token in ALLOWED_CASE_TOKENS)]
 
     return {
         "score": round(len(hits) / max(1, len(facts)), 3),
@@ -243,16 +243,12 @@ def score(answer: str, facts: List[Tuple]) -> Dict[str, Any]:
     }
 
 
-def model_context() -> Tuple[str, int]:
+def model_context() -> tuple[str, int]:
     try:
-        with urllib.request.urlopen(
-            "http://127.0.0.1:1234/api/v0/models", timeout=5
-        ) as resp:
+        with urllib.request.urlopen("http://127.0.0.1:1234/api/v0/models", timeout=5) as resp:
             for item in json.load(resp).get("data", []):
                 if item.get("id") == MODEL:
-                    return item.get("state", "unknown"), int(
-                        item.get("loaded_context_length") or 0
-                    )
+                    return item.get("state", "unknown"), int(item.get("loaded_context_length") or 0)
     except Exception:
         pass
     return "unavailable", 0
@@ -265,10 +261,7 @@ def main() -> int:
     parser.add_argument("--on-max-tokens", type=int, default=6144)
     parser.add_argument(
         "--out",
-        default=str(
-            BASE_DIR / "tests" / "results"
-            / f"ab_thinking_{datetime.now():%Y%m%d_%H%M}.json"
-        ),
+        default=str(BASE_DIR / "tests" / "results" / f"ab_thinking_{datetime.now():%Y%m%d_%H%M}.json"),
     )
     args = parser.parse_args()
 
@@ -279,17 +272,12 @@ def main() -> int:
 
     doc = "\n".join(page.get_text() for page in fitz.open(args.pdf)).strip()
     client = OpenAI(base_url=API_URL, api_key="lm-studio", timeout=900)
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
 
     for q in QUESTIONS:
-        prompt = (
-            f"【判决书】\n{doc}\n\n【问题】\n{q['question']}\n"
-            f"回答控制在 {q['limit']} 字以内。"
-        )
+        prompt = f"【判决书】\n{doc}\n\n【问题】\n{q['question']}\n回答控制在 {q['limit']} 字以内。"
         for mode in ("off", "on"):
-            max_tokens = (
-                args.off_max_tokens if mode == "off" else args.on_max_tokens
-            )
+            max_tokens = args.off_max_tokens if mode == "off" else args.on_max_tokens
             result = call_model(client, prompt, mode=mode, max_tokens=max_tokens)
             result.update(
                 {
@@ -307,9 +295,14 @@ def main() -> int:
                 result.update(score(result["answer"], q["facts"]))
             else:
                 result.update(
-                    {"score": 0.0, "hits": [], "misses": ["调用失败"],
-                     "answer_chars": 0, "case_numbers": [],
-                     "hallucinated_cases": []}
+                    {
+                        "score": 0.0,
+                        "hits": [],
+                        "misses": ["调用失败"],
+                        "answer_chars": 0,
+                        "case_numbers": [],
+                        "hallucinated_cases": [],
+                    }
                 )
             rows.append(result)
             print(
@@ -325,27 +318,17 @@ def main() -> int:
                 flush=True,
             )
 
-    summary: Dict[str, Any] = {}
+    summary: dict[str, Any] = {}
     for mode in ("off", "on"):
         subset = [r for r in rows if r["mode"] == mode]
         summary[mode] = {
-            "avg_score": round(
-                sum(r["score"] for r in subset) / max(1, len(subset)), 3
-            ),
-            "avg_total_s": round(
-                sum(r["total_s"] for r in subset) / max(1, len(subset)), 2
-            ),
-            "avg_answer_start_s": round(
-                sum(r["answer_start_s"] or 0 for r in subset) / max(1, len(subset)), 2
-            ),
+            "avg_score": round(sum(r["score"] for r in subset) / max(1, len(subset)), 3),
+            "avg_total_s": round(sum(r["total_s"] for r in subset) / max(1, len(subset)), 2),
+            "avg_answer_start_s": round(sum(r["answer_start_s"] or 0 for r in subset) / max(1, len(subset)), 2),
             "total_reasoning_tokens": sum(r["reasoning_tokens"] or 0 for r in subset),
-            "truncated": sum(
-                1 for r in subset if r["finish_reason"] == "length"
-            ),
+            "truncated": sum(1 for r in subset if r["finish_reason"] == "length"),
             "empty_answers": sum(1 for r in subset if not r["answer"].strip()),
-            "hallucinated_case_count": sum(
-                len(r["hallucinated_cases"]) for r in subset
-            ),
+            "hallucinated_case_count": sum(len(r["hallucinated_cases"]) for r in subset),
         }
 
     per_question = []
@@ -376,9 +359,7 @@ def main() -> int:
         "results": rows,
         "summary": summary,
         "per_question": per_question,
-        "thinking_off_verified": all(
-            (r["reasoning_tokens"] or 0) == 0 for r in rows if r["mode"] == "off"
-        ),
+        "thinking_off_verified": all((r["reasoning_tokens"] or 0) == 0 for r in rows if r["mode"] == "off"),
     }
 
     out = Path(args.out)

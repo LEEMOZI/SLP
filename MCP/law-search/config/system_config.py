@@ -1,13 +1,9 @@
 # System Version
 
-SYSTEM_NAME = (
-    "Legal Agent V6"
-)
+SYSTEM_NAME = "Legal Agent V6"
 
 
-VERSION = (
-    "RAG-12.10"
-)
+VERSION = "RAG-12.10"
 
 
 # Chroma batch更新限制

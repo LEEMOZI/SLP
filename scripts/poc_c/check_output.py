@@ -10,6 +10,7 @@ Hard gates (any failure => PoC fails):
   - reject cases: engine reports error; no mutated output
   - styles / numbering / tables / header / footer / comments preserved
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,9 +42,17 @@ def check_case(case: dict, fixtures: Path, outdir: Path, entries: dict):
 
     if mode == "reject":
         reason = (entry or {}).get("reason") or ""
-        add("reject-reported", entry is not None and entry.get("status") == "error", f"entry={entry}")
+        add(
+            "reject-reported",
+            entry is not None and entry.get("status") == "error",
+            f"entry={entry}",
+        )
         kws = expect.get("reason_contains", [])
-        add("reject-reason", any(k.lower() in reason.lower() for k in kws), f"reason={reason!r}")
+        add(
+            "reject-reason",
+            any(k.lower() in reason.lower() for k in kws),
+            f"reason={reason!r}",
+        )
         if out.exists():
             same = dl.sha256_file(out) == case["sha256"]
             add("no-mutation", same, "output differs from source though engine rejected")
@@ -55,7 +64,11 @@ def check_case(case: dict, fixtures: Path, outdir: Path, entries: dict):
         add("output-exists", False, f"missing {out.name}")
         return checks
     add("output-exists", True)
-    add("reported-ok", entry is not None and entry.get("status") == "ok", f"entry={entry}")
+    add(
+        "reported-ok",
+        entry is not None and entry.get("status") == "ok",
+        f"entry={entry}",
+    )
 
     parts = dl.read_parts(out)
     doc = dl.parse_xml(parts["word/document.xml"])
@@ -68,7 +81,11 @@ def check_case(case: dict, fixtures: Path, outdir: Path, entries: dict):
     del_n = sum(1 for r in recs if r["kind"] == "del")
     add("min-ins", ins_n >= expect.get("min_ins", 0), f"ins={ins_n}")
     add("min-del", del_n >= expect.get("min_del", 0), f"del={del_n}")
-    add("revision-metadata", all(r["author"] and r["date"] for r in recs), "author+date required")
+    add(
+        "revision-metadata",
+        all(r["author"] and r["date"] for r in recs),
+        "author+date required",
+    )
 
     accepted = dl.accepted_text(doc)
     for frag in expect.get("accepted_contains", []):
@@ -88,9 +105,7 @@ def check_case(case: dict, fixtures: Path, outdir: Path, entries: dict):
     for frag in edited_fragments:
         for p in doc.iter(dl.qn("p")):
             if frag in dl.para_text(p):
-                has_rev = any(True for _ in p.iter(dl.qn("ins"))) or any(
-                    True for _ in p.iter(dl.qn("del"))
-                )
+                has_rev = any(True for _ in p.iter(dl.qn("ins"))) or any(True for _ in p.iter(dl.qn("del")))
                 add("no-silent-edit", has_rev, f"{frag[:10]!r} changed without revision")
                 break
 
@@ -109,7 +124,10 @@ def check_case(case: dict, fixtures: Path, outdir: Path, entries: dict):
     out_tables = dl.table_infos(doc)
     add("table-count", len(out_tables) == len(sig["tables"]))
     if sig["tables"]:
-        add("table-grid", [t["cols"] for t in out_tables] == [t["cols"] for t in sig["tables"]])
+        add(
+            "table-grid",
+            [t["cols"] for t in out_tables] == [t["cols"] for t in sig["tables"]],
+        )
         add(
             "table-merge",
             [t["grid_spans"] for t in out_tables] == [t["grid_spans"] for t in sig["tables"]],
@@ -120,9 +138,17 @@ def check_case(case: dict, fixtures: Path, outdir: Path, entries: dict):
 
     if expect.get("comments_min"):
         comments = dl.comment_summary(parts, doc)
-        add("comments-kept", comments["count"] >= expect["comments_min"], f"count={comments['count']}")
+        add(
+            "comments-kept",
+            comments["count"] >= expect["comments_min"],
+            f"count={comments['count']}",
+        )
         need = set(expect.get("comment_refs_min", []))
-        add("comment-refs", need <= set(comments["refs"]), f"missing={sorted(need - set(comments['refs']))}")
+        add(
+            "comment-refs",
+            need <= set(comments["refs"]),
+            f"missing={sorted(need - set(comments['refs']))}",
+        )
 
     if expect.get("bold_unchanged"):
         delta = abs(dl.bold_chars(doc) - sig["bold_chars"])
@@ -166,9 +192,7 @@ def main() -> None:
 
     print(f"\n{passed}/{total} checks passed; failed cases: {failed_cases or 'none'}")
     if args.summary:
-        Path(args.summary).write_text(
-            json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+        Path(args.summary).write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     sys.exit(1 if failed_cases else 0)
 
 

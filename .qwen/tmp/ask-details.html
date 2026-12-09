@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>R1 安全止血剩余任务详情</title>
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 20px;
+  line-height: 1.6;
+}
+h1, h2, h3 {
+  color: #333;
+}
+h1 { border-bottom: 2px solid #333; padding-bottom: 10px; }
+h2 { border-bottom: 1px solid #666; padding-bottom: 8px; margin-top: 30px; }
+code {
+  background: #f4f4f4;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: "Consolas", "Monaco", monospace;
+}
+pre {
+  background: #f4f4f4;
+  padding: 15px;
+  border-radius: 5px;
+  overflow-x: auto;
+}
+ul { padding-left: 20px; }
+li { margin-bottom: 8px; }
+.milestone { color: #d32f2f; font-weight: bold; }
+.recommendation { background: #e8f5e9; padding: 15px; border-radius: 5px; border-left: 4px solid #4caf50; margin: 20px 0; }
+.risk { background: #ffebee; padding: 15px; border-radius: 5px; border-left: 4px solid #f44336; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h1>R1 安全止血剩余任务详情</h1>
+
+<h2>背景</h2>
+<p>阶段 4 完成后，需要完成 R1 安全止血剩余任务。</p>
+<p>R1 安全止血的目标是修复审计报告中所有 P0 安全项。</p>
+
+<h2>当前状态核实</h2>
+<p>根据代码检查，当前安全配置状态：</p>
+
+<h3>1. CSP 配置状态</h3>
+<p>已配置 CSP，位于 <code>apps/workbench/backend/app.py:360-367</code>：</p>
+<pre><code>_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self' data:; "
+    "connect-src 'self' ipc: http://ipc.localhost; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)</code></pre>
+<p><strong>状态：已配置 ✅</strong></p>
+
+<h3>2. 内部 Token 配置</h3>
+<p>代码检查发现 <code>resolve_internal_token()</code> 函数用于生成随机内部 token。</p>
+<p><strong>状态：已实现 ✅</strong></p>
+
+<h3>3. /files/ 鉴权状态</h3>
+<p>需要检查以下路由是否已实现鉴权：</p>
+<ul>
+<li><code>/api/materials/{material_id}/original</code> - 材料原件下载</li>
+<li><code>/api/deliveries/{delivery_id}/download</code> - 交付文件下载</li>
+</ul>
+<p>当前代码中这些路由返回 <code>FileResponse</code>，需要核实是否有鉴权中间件。</p>
+<p><strong>状态：待验证 ⚠️</strong></p>
+
+<h3>4. 令牌轮换状态</h3>
+<p>本地令牌文件已生成：</p>
+<ul>
+<li><code>~/.slp/tokens/law-search.token</code></li>
+<li><code>~/.slp/tokens/judgment-search.token</code></li>
+<li><code>~/.slp/tokens/session-storage.token</code></li>
+</ul>
+<p>PKU Law 和 WK 令牌需要在账户侧轮换。</p>
+<p><strong>状态：本地令牌轮换完成 ✅</strong></p>
+
+<h3>5. Git 历史令牌清理</h3>
+<p>需要检查 Git 历史中是否包含明文令牌。</p>
+<p><strong>状态：待检查 ⚠️</strong></p>
+
+<h2>选项说明</h2>
+
+<h3>选项 1：Git 历史令牌清理</h3>
+<p><strong>含义：</strong>清理 Git 历史中遗留的旧令牌。</p>
+<p><strong>影响：</strong>需要重写 Git 历史，影响所有克隆者。</p>
+<p><strong>风险：</strong></p>
+<div class="risk">
+<ul>
+<li>重写历史需要所有克隆者重新克隆仓库</li>
+<li>操作错误可能导致数据丢失</li>
+<li>需要备份后执行</li>
+</ul>
+</div>
+<p><strong>操作步骤：</strong></p>
+<ol>
+<li>备份当前仓库</li>
+<li>使用 <code>git filter-branch</code> 或 BFG 清理令牌</li>
+<li>强制推送更新远程仓库</li>
+<li>通知所有克隆者重新克隆</li>
+</ol>
+
+<h3>选项 2：通知克隆者更新</h3>
+<p><strong>含义：</strong>通知所有克隆者更新本地令牌文件。</p>
+<p><strong>影响：</strong>需要维护克隆者列表并发送通知。</p>
+<p><strong>风险：</strong></p>
+<div class="risk">
+<ul>
+<li>可能遗漏某些克隆者</li>
+<li>克隆者可能忽略通知</li>
+</ul>
+</div>
+<p><strong>操作步骤：</strong></p>
+<ol>
+<li>检查 GitHub 仓库的克隆者列表</li>
+<li>通过 GitHub Issues 发送通知</li>
+<li>在项目 README 中添加令牌轮换说明</li>
+</ol>
+
+<h3>选项 3：CSP 收紧</h3>
+<p><strong>含义：</strong>收紧 Content-Security-Policy 头。</p>
+<p><strong>当前 CSP：</strong></p>
+<pre><code>default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'</code></pre>
+<p><strong>差异：</strong>当前 CSP 已较严格，<code>'unsafe-inline'</code> 用于样式，<code>http://ipc.localhost</code> 用于 Tauri IPC。</p>
+<p><strong>风险：</strong></p>
+<div class="risk">
+<ul>
+<li>过度收紧可能导致前端功能异常</li>
+<li>需要充分测试所有功能</li>
+</ul>
+</div>
+<p><strong>状态：已配置 ✅</strong></p>
+
+<h3>选项 4：/files/ 鉴权</h3>
+<p><strong>含义：</strong>为材料和交付文件下载添加鉴权。</p>
+<p><strong>当前状态：</strong></p>
+<p>检查代码发现：</p>
+<ul>
+<li><code>/api/materials/{material_id}/original</code> 返回 <code>FileResponse</code></li>
+<li><code>/api/deliveries/{delivery_id}/download</code> 返回 <code>FileResponse</code></li>
+</ul>
+<p><strong>需要添加：</strong></p>
+<ol>
+<li>检查用户是否拥有案件访问权限</li>
+<li>检查交付记录是否属于当前用户</li>
+<li>添加短期签名 URL 支持</li>
+</ol>
+<p><strong>风险：</strong></p>
+<div class="risk">
+<ul>
+<li>修改下载逻辑可能影响现有功能</li>
+<li>需要充分测试下载场景</li>
+</ul>
+</div>
+<p><strong>状态：待实现 ⚠️</strong></p>
+
+<h2>建议</h2>
+<div class="recommendation">
+<p><strong>建议按以下顺序执行 R1 剩余任务：</strong></p>
+<ol>
+<li><strong>第一步：/files/ 鉴权（高优先级）</strong>
+  <ul>
+  <li>检查当前下载路由是否有鉴权</li>
+  <li>添加案件权限检查</li>
+  <li>添加短期签名 URL 支持</li>
+  <li>测试下载功能</li>
+  </ul>
+</li>
+<li><strong>第二步：Git 历史令牌清理（中优先级）</strong>
+  <ul>
+  <li>备份当前仓库</li>
+  <li>使用 BFG 清理令牌</li>
+  <li>强制推送到远程</li>
+  </ul>
+</li>
+<li><strong>第三步：通知克隆者更新（中优先级）</strong>
+  <ul>
+  <li>检查 GitHub 克隆者列表</li>
+  <li>通过 Issues 发送通知</li>
+  </ul>
+</li>
+<li><strong>第四步：CSP 收紧（低优先级）</strong>
+  <ul>
+  <li>当前 CSP 已较严格</li>
+  <li>如需收紧，先测试再发布</li>
+  </ul>
+</li>
+</ol>
+</div>
+
+<h2>验证命令</h2>
+<pre><code># 检查下载路由是否有鉴权
+grep -r "/api/materials.*original\|/api/deliveries.*download" apps/workbench/backend/
+
+# 检查 Git 历史是否有明文令牌
+git log -p --all | grep -E "(abcd1234ef|local-internal-token|changeme|secret|token=)"
+
+# 检查 CSP 配置
+grep -A5 "_CSP" apps/workbench/backend/app.py</code></pre>
+
+</body>
+</html>

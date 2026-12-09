@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 session-storage.bridge — DSH 插件桥接层
 =========================================
@@ -32,10 +31,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import db
 from importer import load_session_messages, sync_sessions
 
-
 # ============================================================================
 # 子命令实现
 # ============================================================================
+
 
 def cmd_sync(_args):
     """同步 DSH Desktop 会话文件到 SQLite"""
@@ -110,7 +109,12 @@ def cmd_search(args):
             sess["fragment"] = frags.get(r["session_id"], "")
             sessions.append(sess)
 
-        print(json.dumps({"sessions": sessions, "query": query, "count": len(sessions)}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {"sessions": sessions, "query": query, "count": len(sessions)},
+                ensure_ascii=False,
+            )
+        )
     finally:
         conn.close()
 
@@ -149,11 +153,15 @@ def cmd_tag(args):
             return
         with db.session_write_lock():
             if args.summary:
-                conn.execute("UPDATE sessions SET tags = ?, summary = ? WHERE session_id = ?",
-                             (args.tags.strip(), args.summary.strip(), args.session_id))
+                conn.execute(
+                    "UPDATE sessions SET tags = ?, summary = ? WHERE session_id = ?",
+                    (args.tags.strip(), args.summary.strip(), args.session_id),
+                )
             else:
-                conn.execute("UPDATE sessions SET tags = ? WHERE session_id = ?",
-                             (args.tags.strip(), args.session_id))
+                conn.execute(
+                    "UPDATE sessions SET tags = ? WHERE session_id = ?",
+                    (args.tags.strip(), args.session_id),
+                )
             conn.commit()
         print(json.dumps({"success": True, "session_id": args.session_id, "tags": args.tags}))
     finally:
@@ -194,7 +202,9 @@ def cmd_export(args):
         "",
         f"- 会话 ID: {args.session_id}",
         f"- 时间: {fmt_ms(row_dict.get('created_at'))}",
-        f"- 模型: {row_dict.get('provider', '')}/{row_dict.get('model', '')}" if row_dict.get("model") else "- 模型: 未知",
+        f"- 模型: {row_dict.get('provider', '')}/{row_dict.get('model', '')}"
+        if row_dict.get("model")
+        else "- 模型: 未知",
         f"- 标签: {row_dict.get('tags') or '无'}",
         f"- 摘要: {row_dict.get('summary') or '无'}",
         "",
@@ -242,14 +252,19 @@ def cmd_stats(_args):
             return "未知"
         return datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M")
 
-    print(json.dumps({
-        "total": total,
-        "tagged": tagged,
-        "message_count": msg_count,
-        "time_range": {"from": fmt_ms(rng["a"]), "to": fmt_ms(rng["b"])},
-        "by_model": [{"model": r["m"], "count": r["n"]} for r in by_model],
-        "db_path": db.DB_PATH,
-    }, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "total": total,
+                "tagged": tagged,
+                "message_count": msg_count,
+                "time_range": {"from": fmt_ms(rng["a"]), "to": fmt_ms(rng["b"])},
+                "by_model": [{"model": r["m"], "count": r["n"]} for r in by_model],
+                "db_path": db.DB_PATH,
+            },
+            ensure_ascii=False,
+        )
+    )
 
 
 def cmd_append(args):
@@ -276,7 +291,12 @@ def cmd_append(args):
                 conn.execute(
                     """INSERT INTO sessions (session_id, title, created_at, source, imported_at)
                        VALUES (?, ?, ?, 'dshevent', ?)""",
-                    (session_id, f"会话 {session_id[:8]}...", event_time, int(_time.time() * 1000)),
+                    (
+                        session_id,
+                        f"会话 {session_id[:8]}...",
+                        event_time,
+                        int(_time.time() * 1000),
+                    ),
                 )
                 conn.commit()
 
@@ -335,12 +355,22 @@ def cmd_replay(args):
     finally:
         conn.close()
 
-    print(json.dumps({"session_id": args.session_id, "messages": messages, "count": len(messages)}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "session_id": args.session_id,
+                "messages": messages,
+                "count": len(messages),
+            },
+            ensure_ascii=False,
+        )
+    )
 
 
 # ============================================================================
 # CLI 入口
 # ============================================================================
+
 
 def main():
     parser = argparse.ArgumentParser(description="session-storage DSH 桥接层")

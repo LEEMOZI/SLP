@@ -7,7 +7,7 @@
       name: '@law-agent/session-storage-cloud-sync'
       config:
         enabled: true
-        endpoint: http://100.66.217.64:8767/bulk-push
+        endpoint: http://100.96.210.55:8767/bulk-push
         # R1 安全项 2：不再内置默认令牌；部署时替换为与服务端
         # --auth-token-from-file 一致的值（默认 /Users/simon/.slp/tokens/session-storage.token）
         token: REPLACE_WITH_SESSION_STORAGE_TOKEN

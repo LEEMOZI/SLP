@@ -37,11 +37,14 @@ class McpClient:
             bufsize=1,
         )
         self._id = 0
-        self._request("initialize", {
-            "protocolVersion": "2024-11-05",
-            "capabilities": {},
-            "clientInfo": {"name": "slp-poc-a", "version": "0.1"},
-        })
+        self._request(
+            "initialize",
+            {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "slp-poc-a", "version": "0.1"},
+            },
+        )
         self._notify("notifications/initialized", {})
 
     def _send(self, payload):
@@ -104,17 +107,12 @@ def main() -> None:
         args.bin = shutil.which("chinese-law-mcp")
     if not Path(args.bin).exists():
         print(
-            f"china-law-mcp 未找到：{args.bin}\n"
-            "安装：cd ~/.cache/china-law-mcp && npm install @ansvar/chinese-law-mcp",
+            f"china-law-mcp 未找到：{args.bin}\n安装：cd ~/.cache/china-law-mcp && npm install @ansvar/chinese-law-mcp",
             file=sys.stderr,
         )
         raise SystemExit(2)
 
-    rows = [
-        json.loads(line)
-        for line in Path(args.labeled).read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    rows = [json.loads(line) for line in Path(args.labeled).read_text(encoding="utf-8").splitlines() if line.strip()]
 
     client = McpClient(args.bin)
     out_path = Path(args.out)
@@ -141,11 +139,22 @@ def main() -> None:
                             "data_freshness": (payload.get("_metadata") or {}).get("data_freshness"),
                         }
                     except Exception as error:  # 服务异常 → unknown，不猜
-                        status, evidence = "unknown", {"reason": f"{type(error).__name__}: {error}"}
+                        status, evidence = (
+                            "unknown",
+                            {"reason": f"{type(error).__name__}: {error}"},
+                        )
                 counts[status] += 1
-                handle.write(json.dumps({
-                    "id": row["id"], "status": status, "evidence": evidence,
-                }, ensure_ascii=False) + "\n")
+                handle.write(
+                    json.dumps(
+                        {
+                            "id": row["id"],
+                            "status": status,
+                            "evidence": evidence,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
                 print(f"{row['id']}: {status}")
     finally:
         client.close()

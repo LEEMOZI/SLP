@@ -30,7 +30,7 @@
     <key>EnvironmentVariables</key>
     <dict>
         <key>JUDGMENT_EXTERNAL_BASE</key>
-        <string>http://100.66.217.64:8766</string>
+        <string>http://100.96.210.55:8766</string>
     </dict>
 </dict>
 </plist>

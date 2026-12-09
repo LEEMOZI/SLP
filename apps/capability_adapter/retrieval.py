@@ -1,7 +1,7 @@
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 _DEFAULT_RETRIEVER = None
 _RETRIEVER_LOCK = threading.Lock()
@@ -21,7 +21,7 @@ def get_default_retriever() -> Any:
     return _DEFAULT_RETRIEVER
 
 
-def _first_text(item: Dict[str, Any], metadata: Dict[str, Any], names: List[str]) -> str:
+def _first_text(item: dict[str, Any], metadata: dict[str, Any], names: list[str]) -> str:
     for name in names:
         value = item.get(name)
         if value is None:
@@ -31,7 +31,7 @@ def _first_text(item: Dict[str, Any], metadata: Dict[str, Any], names: List[str]
     return ""
 
 
-def _locator(item: Dict[str, Any], metadata: Dict[str, Any]) -> Dict[str, Any]:
+def _locator(item: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     existing = item.get("locator")
     if isinstance(existing, dict):
         return dict(existing)
@@ -50,7 +50,7 @@ def _locator(item: Dict[str, Any], metadata: Dict[str, Any]) -> Dict[str, Any]:
     return locator
 
 
-def _source_ref(item: Dict[str, Any], metadata: Dict[str, Any]) -> Dict[str, Any]:
+def _source_ref(item: dict[str, Any], metadata: dict[str, Any]) -> dict[str, Any]:
     existing = item.get("source_ref")
     if isinstance(existing, dict):
         return dict(existing)
@@ -63,7 +63,7 @@ def _source_ref(item: Dict[str, Any], metadata: Dict[str, Any]) -> Dict[str, Any
     return {}
 
 
-def _normalize_result(item: Dict[str, Any], rank: int, source: str) -> Dict[str, Any]:
+def _normalize_result(item: dict[str, Any], rank: int, source: str) -> dict[str, Any]:
     metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
     content = _first_text(item, metadata, ["content", "document", "text"])
     excerpt = _first_text(item, metadata, ["excerpt", "summary"]) or content[:500]
@@ -73,10 +73,23 @@ def _normalize_result(item: Dict[str, Any], rank: int, source: str) -> Dict[str,
     if law_name and law_name not in title:
         title = (law_name + " " + article).strip()
     if not title:
-        title = {"law": "法律法规", "guiding_cases": "指导案例", "reference": "业务参考"}[source]
-    source_label = _first_text(
-        item, metadata, ["source_label", "source_document", "document_title", "law_name"]
-    ) or {"law": "法律法规库", "guiding_cases": "指导案例库", "reference": "业务参考库"}[source]
+        title = {
+            "law": "法律法规",
+            "guiding_cases": "指导案例",
+            "reference": "业务参考",
+        }[source]
+    source_label = (
+        _first_text(
+            item,
+            metadata,
+            ["source_label", "source_document", "document_title", "law_name"],
+        )
+        or {
+            "law": "法律法规库",
+            "guiding_cases": "指导案例库",
+            "reference": "业务参考库",
+        }[source]
+    )
     score = item.get("rerank_score", item.get("score"))
     try:
         score = float(score) if score is not None else None
@@ -100,13 +113,13 @@ def _normalize_result(item: Dict[str, Any], rank: int, source: str) -> Dict[str,
 def _response(
     source: str,
     query: str,
-    filters: Dict[str, Any],
-    executed_queries: List[Dict[str, str]],
-    coverage: Dict[str, Any],
-    results: List[Dict[str, Any]],
+    filters: dict[str, Any],
+    executed_queries: list[dict[str, str]],
+    coverage: dict[str, Any],
+    results: list[dict[str, Any]],
     status: str = "success",
-    error: Optional[Dict[str, str]] = None,
-) -> Dict[str, Any]:
+    error: dict[str, str] | None = None,
+) -> dict[str, Any]:
     return {
         "source": source,
         "status": status,
@@ -123,9 +136,9 @@ def search(
     source: str,
     query: str,
     limit: int = 8,
-    filters: Optional[Dict[str, Any]] = None,
+    filters: dict[str, Any] | None = None,
     retriever: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     filters = dict(filters or {})
     if filters:
         return _response(
@@ -153,9 +166,7 @@ def search(
         else:
             raise ValueError("unknown source")
         normalized = [
-            _normalize_result(item, rank, source)
-            for rank, item in enumerate(items, 1)
-            if isinstance(item, dict)
+            _normalize_result(item, rank, source) for rank, item in enumerate(items, 1) if isinstance(item, dict)
         ]
         coverage = {
             "status": "completed",

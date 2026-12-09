@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 law-search 自检脚本（P2-3 Makefile 后端）。
 
@@ -18,7 +17,6 @@ law-search 自检脚本（P2-3 Makefile 后端）。
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import py_compile
@@ -30,19 +28,29 @@ sys.path.insert(0, str(PROJECT_ROOT))
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 for _n in [
-    "chromadb", "huggingface_hub", "httpx", "urllib3",
-    "sentence_transformers", "FlagEmbedding", "openai",
+    "chromadb",
+    "huggingface_hub",
+    "httpx",
+    "urllib3",
+    "sentence_transformers",
+    "FlagEmbedding",
+    "openai",
 ]:
     logging.getLogger(_n).setLevel(logging.ERROR)
 
 CORE = PROJECT_ROOT / "core"
-COMPILE_TARGETS = [CORE, PROJECT_ROOT / "config",
-                   PROJECT_ROOT / "ingest.py", PROJECT_ROOT / "server.py"]
+COMPILE_TARGETS = [
+    CORE,
+    PROJECT_ROOT / "config",
+    PROJECT_ROOT / "ingest.py",
+    PROJECT_ROOT / "server.py",
+]
 
 
 # ============================================================
 # quick
 # ============================================================
+
 
 def check_quick() -> None:
     print("== [1] compileall ==")
@@ -60,14 +68,15 @@ def check_quick() -> None:
     print(f"   {n} 个文件编译通过")
 
     print("== [2] 全链 import（server 不触发模型加载）==")
-    import core.common as common
-    import core.evidence_fusion as fusion
+    import core.answer_guard as guard
     import core.citation_builder as builder
     import core.citation_formatter as formatter
+    import core.common as common
+    import core.evidence_fusion as fusion
     import core.evidence_schema as schema
     import core.query_understanding as qu
-    import core.answer_guard as guard
     import server  # noqa: F401
+
     print("   core.* + server 导入通过")
 
     print("== [3] alias 指针对齐 ==")
@@ -106,7 +115,12 @@ def check_quick() -> None:
         ("公司法第3条", "article_lookup", {"公司法"}, {"第3条", "第三条"}),
         ("有限责任公司股东出资不实承担什么责任？", "case_analysis", {"公司法"}, set()),
         ("什么叫法人人格否认？", "definition", {"公司法"}, set()),
-        ("民法典 第五百三十八条 债权人撤销权", "article_lookup", {"民法典"}, {"第538条"}),
+        (
+            "民法典 第五百三十八条 债权人撤销权",
+            "article_lookup",
+            {"民法典"},
+            {"第538条"},
+        ),
         ("财产保全申请流程", "procedural", {"民事诉讼法"}, set()),
         ("有限公司虚假出资连带责任", "case_analysis", {"公司法"}, set()),
     ]
@@ -121,15 +135,31 @@ def check_quick() -> None:
 
     print("== [6] schema→builder→formatter→fusion 链路 ==")
     items = [
-        {"document": "第五十条 股东出资不实的责任。", "metadata": {
-            "law_name": "公司法", "citation_article": "第五十条", "page_number": 12,
-            "law_identity": "正式法律", "source_category": "法律规定",
-            "document_title": "中华人民共和国公司法", "filename": "company_law.pdf",
-        }, "rerank_score": 0.9, "distance": 0.1},
-        {"document": "专业书籍观点：出资不实应补足。", "metadata": {
-            "law_identity": "专业参考", "source_category": "专业参考",
-            "document_title": "公司法600问", "filename": "qa600.pdf",
-        }, "rerank_score": 0.7, "distance": 0.3},
+        {
+            "document": "第五十条 股东出资不实的责任。",
+            "metadata": {
+                "law_name": "公司法",
+                "citation_article": "第五十条",
+                "page_number": 12,
+                "law_identity": "正式法律",
+                "source_category": "法律规定",
+                "document_title": "中华人民共和国公司法",
+                "filename": "company_law.pdf",
+            },
+            "rerank_score": 0.9,
+            "distance": 0.1,
+        },
+        {
+            "document": "专业书籍观点：出资不实应补足。",
+            "metadata": {
+                "law_identity": "专业参考",
+                "source_category": "专业参考",
+                "document_title": "公司法600问",
+                "filename": "qa600.pdf",
+            },
+            "rerank_score": 0.7,
+            "distance": 0.3,
+        },
     ]
     normalized = [schema.normalize_evidence(dict(it)) for it in items]
     cits = builder.build_citations(normalized)
@@ -144,6 +174,7 @@ def check_quick() -> None:
 # smoke
 # ============================================================
 
+
 def check_smoke() -> None:
     from core.retrieval_service import get_retriever
 
@@ -152,8 +183,7 @@ def check_smoke() -> None:
         items, timing = ret.search_and_rerank(q, top_k=5)
         unknown = sum(1 for it in items if it.get("citation_type") == "unknown")
         arts = sum(1 for it in items if it.get("article"))
-        print(f"   {q!r}: hits={len(items)} unknown={unknown} arts>=1={arts} "
-              f"total={timing.get('total_s', 0):.1f}s")
+        print(f"   {q!r}: hits={len(items)} unknown={unknown} arts>=1={arts} total={timing.get('total_s', 0):.1f}s")
         assert len(items) >= 1, f"{q} 零命中"
         assert unknown == 0, f"{q} citation_type=unknown"
         assert arts >= 2, f"{q} article 填充过少"
@@ -162,6 +192,7 @@ def check_smoke() -> None:
 # ============================================================
 # e2e
 # ============================================================
+
 
 def check_e2e() -> None:
     import time as _time
@@ -178,15 +209,15 @@ def check_e2e() -> None:
 
     pipe = LegalPipeline()
     t0 = _time.perf_counter()
-    ans = pipe.ask(
-        "有限责任公司股东出资不实承担什么责任？", top_k=5, on_delta=_on_delta
-    )
+    ans = pipe.ask("有限责任公司股东出资不实承担什么责任？", top_k=5, on_delta=_on_delta)
     cov = ans["guard_coverage"]
     final = ans["final"] or ""
     lead_nl = len(final) - len(final.lstrip("\n"))
-    print(f"   citations={len(ans['citations'])} coverage={cov} "
-          f"warnings={ans['guard_warnings']} lead_nl={lead_nl} "
-          f"ttft={ttft['s']:.1f}s deltas={len(deltas)} total={ans['total_s']:.1f}s")
+    print(
+        f"   citations={len(ans['citations'])} coverage={cov} "
+        f"warnings={ans['guard_warnings']} lead_nl={lead_nl} "
+        f"ttft={ttft['s']:.1f}s deltas={len(deltas)} total={ans['total_s']:.1f}s"
+    )
     assert len(ans["evidence_items"]) >= 1
     assert len(ans["citations"]) >= 1
     assert cov is None or cov >= 0.3, cov
@@ -197,6 +228,7 @@ def check_e2e() -> None:
 # ============================================================
 # ingest
 # ============================================================
+
 
 def check_ingest() -> None:
     import chromadb

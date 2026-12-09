@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.slp.blob-migrate</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/simon/Documents/1-SLP/venv/bin/python</string>
+        <string>-u</string>
+        <string>/Users/simon/Documents/1-SLP/MCP/judgment-search/migrate_blobs.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/simon/Documents/1-SLP/MCP/judgment-search</string>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>StandardOutPath</key>
+    <string>/Users/simon/Documents/1-SLP/MCP/judgment-search/logs/blob-migrate.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/simon/Documents/1-SLP/MCP/judgment-search/logs/blob-migrate.log</string>
+</dict>
+</plist>

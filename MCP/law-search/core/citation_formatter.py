@@ -8,8 +8,14 @@
 
 from core.common import (
     first_non_empty as _first_non_empty,
-    get_law_name as _get_law_name,
+)
+from core.common import (
     get_category as _get_category,
+)
+from core.common import (
+    get_law_name as _get_law_name,
+)
+from core.common import (
     wrap_law_name as _wrap_law_name,
 )
 
@@ -36,14 +42,10 @@ def format_lawyer_citations(citations):
     formatted = []
 
     for index, c in enumerate(citations):
-
         if not isinstance(c, dict):
             continue
 
-        metadata = c.get(
-            "metadata",
-            {}
-        )
+        metadata = c.get("metadata", {})
 
         if not isinstance(metadata, dict):
             metadata = {}
@@ -52,14 +54,9 @@ def format_lawyer_citations(citations):
         # 基础字段
         # ==================================================
 
-        citation_id = _first_non_empty(
-            c.get("citation_id"),
-            f"C{index + 1}"
-        )
+        citation_id = _first_non_empty(c.get("citation_id"), f"C{index + 1}")
 
-        evidence_id = _first_non_empty(
-            c.get("evidence_id")
-        )
+        evidence_id = _first_non_empty(c.get("evidence_id"))
 
         # ==================================================
         # citation_type
@@ -68,23 +65,9 @@ def format_lawyer_citations(citations):
         # Formatter 这里只做最后兜底。
         # ==================================================
 
-        citation_type = _first_non_empty(
+        citation_type = _first_non_empty(c.get("citation_type"), metadata.get("citation_type"), "unknown")
 
-            c.get(
-                "citation_type"
-            ),
-
-            metadata.get(
-                "citation_type"
-            ),
-
-            "unknown"
-
-        )
-
-        citation_type = str(
-            citation_type
-        ).strip().lower()
+        citation_type = str(citation_type).strip().lower()
 
         # ==================================================
         # 分类 / 法律名称：共享提取（core/common.py P1-5）
@@ -99,23 +82,10 @@ def format_lawyer_citations(citations):
         # ==================================================
 
         article = _first_non_empty(
-
-            c.get(
-                "article"
-            ),
-
-            c.get(
-                "citation_article"
-            ),
-
-            metadata.get(
-                "citation_article"
-            ),
-
-            metadata.get(
-                "article_list"
-            ),
-
+            c.get("article"),
+            c.get("citation_article"),
+            metadata.get("citation_article"),
+            metadata.get("article_list"),
         )
 
         # ==================================================
@@ -123,31 +93,12 @@ def format_lawyer_citations(citations):
         # ==================================================
 
         source = _first_non_empty(
-
-            c.get(
-                "source"
-            ),
-
-            c.get(
-                "source_document"
-            ),
-
-            metadata.get(
-                "source_document"
-            ),
-
-            c.get(
-                "title"
-            ),
-
-            metadata.get(
-                "document_title"
-            ),
-
-            metadata.get(
-                "filename"
-            ),
-
+            c.get("source"),
+            c.get("source_document"),
+            metadata.get("source_document"),
+            c.get("title"),
+            metadata.get("document_title"),
+            metadata.get("filename"),
         )
 
         # ==================================================
@@ -155,65 +106,30 @@ def format_lawyer_citations(citations):
         # ==================================================
 
         page = _first_non_empty(
-
-            c.get(
-                "page"
-            ),
-
-            c.get(
-                "page_number"
-            ),
-
-            metadata.get(
-                "page_number"
-            ),
-
+            c.get("page"),
+            c.get("page_number"),
+            metadata.get("page_number"),
         )
 
         # ==================================================
         # 权威等级
         # ==================================================
 
-        authority = _first_non_empty(
-
-            c.get(
-                "authority"
-            ),
-
-            metadata.get(
-                "source_priority"
-            ),
-
-            0
-
-        )
+        authority = _first_non_empty(c.get("authority"), metadata.get("source_priority"), 0)
 
         # ==================================================
         # 生成引用文本
         # ==================================================
 
         citation_text = build_citation_text(
-
             {
                 **c,
-
-                "citation_type":
-                    citation_type,
-
-                "law_name":
-                    law_name,
-
-                "article":
-                    article,
-
-                "source":
-                    source,
-
-                "page":
-                    page,
-
+                "citation_type": citation_type,
+                "law_name": law_name,
+                "article": article,
+                "source": source,
+                "page": page,
             }
-
         )
 
         # ==================================================
@@ -221,108 +137,47 @@ def format_lawyer_citations(citations):
         # ==================================================
 
         item = {
-
-            "citation_id":
-                citation_id,
-
-            "evidence_id":
-                evidence_id,
-
-            "citation_level":
-                citation_level,
-
-            "citation_type":
-                citation_type,
-
-            "law_name":
-                law_name,
-
-            "article":
-                article,
-
-            "source":
-                source,
-
-            "page":
-                page,
-
-            "authority":
-                authority,
-
-            "citation_text":
-                citation_text,
-
+            "citation_id": citation_id,
+            "evidence_id": evidence_id,
+            "citation_level": citation_level,
+            "citation_type": citation_type,
+            "law_name": law_name,
+            "article": article,
+            "source": source,
+            "page": page,
+            "authority": authority,
+            "citation_text": citation_text,
         }
 
-        formatted.append(
-            item
-        )
+        formatted.append(item)
 
     return formatted
 
 
 def build_citation_text(c):
 
-    citation_type = _first_non_empty(
+    citation_type = _first_non_empty(c.get("citation_type"), "unknown")
 
-        c.get(
-            "citation_type"
-        ),
-
-        "unknown"
-
-    )
-
-    citation_type = str(
-        citation_type
-    ).strip().lower()
+    citation_type = str(citation_type).strip().lower()
 
     law_name = _first_non_empty(
-
-        c.get(
-            "law_name"
-        ),
-
-        c.get(
-            "citation_name"
-        ),
-
+        c.get("law_name"),
+        c.get("citation_name"),
     )
 
     article = _first_non_empty(
-
-        c.get(
-            "article"
-        ),
-
-        c.get(
-            "citation_article"
-        ),
-
+        c.get("article"),
+        c.get("citation_article"),
     )
 
     source = _first_non_empty(
-
-        c.get(
-            "source"
-        ),
-
-        c.get(
-            "source_document"
-        ),
-
+        c.get("source"),
+        c.get("source_document"),
     )
 
     page = _first_non_empty(
-
-        c.get(
-            "page"
-        ),
-
-        c.get(
-            "page_number"
-        ),
-
+        c.get("page"),
+        c.get("page_number"),
     )
 
     # ======================================================
@@ -330,7 +185,6 @@ def build_citation_text(c):
     # ======================================================
 
     if citation_type == "law":
-
         # 正文引用统一格式：《法名》第N条（书名号 + 规范条文号）
         if (
             article
@@ -339,39 +193,22 @@ def build_citation_text(c):
         ):
             article = f"第{article}条"
 
-        main_text = (
-            f"{_wrap_law_name(law_name) or ''}"
-            f"{article or ''}"
-        )
+        main_text = f"{_wrap_law_name(law_name) or ''}{article or ''}"
 
         # 如果法律名称和条文均为空，
         # 避免生成一个完全空的主体。
 
         if not main_text:
-
             main_text = source
 
         if source and page:
-
-            return (
-                f"{main_text}"
-                f"（来源：{source}"
-                f"，第{page}页）"
-            )
+            return f"{main_text}（来源：{source}，第{page}页）"
 
         if source:
-
-            return (
-                f"{main_text}"
-                f"（来源：{source}）"
-            )
+            return f"{main_text}（来源：{source}）"
 
         if page:
-
-            return (
-                f"{main_text}"
-                f"（第{page}页）"
-            )
+            return f"{main_text}（第{page}页）"
 
         return main_text
 
@@ -383,111 +220,60 @@ def build_citation_text(c):
     # ======================================================
 
     if citation_type == "judicial":
-
-        main_text = (
-            f"{source}"
-            f"{article}"
-        )
+        main_text = f"{source}{article}"
 
         if not main_text:
-
             main_text = law_name
 
         if source and article:
-
-            main_text = (
-                f"{source}"
-                f"{article}"
-            )
+            main_text = f"{source}{article}"
 
         if source and article and page:
-
-            return (
-                f"{source}{article}"
-                f"（第{page}页）"
-            )
+            return f"{source}{article}（第{page}页）"
 
         if source and page:
-
-            return (
-                f"{source}"
-                f"（第{page}页）"
-            )
+            return f"{source}（第{page}页）"
 
         if source:
-
             return source
 
         if article and page:
+            return f"{article}（第{page}页）"
 
-            return (
-                f"{article}"
-                f"（第{page}页）"
-            )
-
-        return (
-            main_text
-        )
+        return main_text
 
     # ======================================================
     # 3. 最高院观点
     # ======================================================
 
     if citation_type == "court_guidance":
-
         if source and article and page:
-
-            return (
-                f"{source}{article}"
-                f"（第{page}页）"
-            )
+            return f"{source}{article}（第{page}页）"
 
         if source and page:
-
-            return (
-                f"{source}"
-                f"（第{page}页）"
-            )
+            return f"{source}（第{page}页）"
 
         if source and article:
-
-            return (
-                f"{source}{article}"
-            )
+            return f"{source}{article}"
 
         if source:
-
             return source
 
-        return (
-            f"{article}"
-            f"（第{page}页）"
-            if article and page
-            else article
-        )
+        return f"{article}（第{page}页）" if article and page else article
 
     # ======================================================
     # 4. 学理观点
     # ======================================================
 
     if citation_type == "academic":
-
         if source and page:
-
-            return (
-                f"{source}"
-                f"（第{page}页）"
-            )
+            return f"{source}（第{page}页）"
 
         if source:
-
             return source
 
         if page:
-
-            return (
-                f"（第{page}页）"
-            )
+            return f"（第{page}页）"
 
         return ""
 
@@ -498,34 +284,18 @@ def build_citation_text(c):
     # ======================================================
 
     if source and article and page:
-
-        return (
-            f"{source}{article}"
-            f"（第{page}页）"
-        )
+        return f"{source}{article}（第{page}页）"
 
     if source and page:
-
-        return (
-            f"{source}"
-            f"（第{page}页）"
-        )
+        return f"{source}（第{page}页）"
 
     if source and article:
-
-        return (
-            f"{source}{article}"
-        )
+        return f"{source}{article}"
 
     if source:
-
         return source
 
     if article and page:
-
-        return (
-            f"{article}"
-            f"（第{page}页）"
-        )
+        return f"{article}（第{page}页）"
 
     return ""

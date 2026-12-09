@@ -49,9 +49,7 @@ def test_law_trace_reports_only_observable_primary_query():
     body = response.json()
     assert body["source"] == "law"
     assert body["status"] == "success"
-    assert body["executed_queries"] == [
-        {"query": "民法典第十条", "kind": "primary", "status": "submitted"}
-    ]
+    assert body["executed_queries"] == [{"query": "民法典第十条", "kind": "primary", "status": "submitted"}]
     assert body["coverage"]["internal_query_trace"] == "unavailable"
     assert body["coverage"]["trace_limitations"]
     assert retriever.calls == [("law", "民法典第十条", 3)]

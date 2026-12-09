@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 session-storage MCP Server
 ==========================
@@ -18,16 +17,15 @@ DSH 本地会话的持久化与检索服务（P1 会话持久化层）。
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
 import sys
 from datetime import datetime
-from typing import Optional
-
-from fastmcp import FastMCP
 
 import db
+from fastmcp import FastMCP
 from importer import load_session_messages, sync_sessions
 
 # --------------------------------------------------------------------------
@@ -45,7 +43,7 @@ mcp = FastMCP("session-storage")
 DEFAULT_EXPORT_DIR = os.path.expanduser("~/Desktop/dsh_sessions")
 
 
-def _fmt_ms(ms: Optional[int]) -> str:
+def _fmt_ms(ms: int | None) -> str:
     if not ms:
         return "未知"
     return datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M")
@@ -63,6 +61,7 @@ def _session_brief(row) -> str:
 # 工具 1：同步
 # ==========================================================================
 
+
 @mcp.tool
 def sync_sessions_tool() -> str:
     """【第一步·同步】把 DSH 本地会话增量导入检索库。
@@ -76,8 +75,10 @@ def sync_sessions_tool() -> str:
     有 mtime 增量去重，重复调用无害。
     """
     stats = sync_sessions()
-    lines = [f"同步完成：共 {stats['total']} 个会话文件，"
-             f"新导入 {stats['imported']}，跳过 {stats['skipped']}，失败 {stats['failed']}"]
+    lines = [
+        f"同步完成：共 {stats['total']} 个会话文件，"
+        f"新导入 {stats['imported']}，跳过 {stats['skipped']}，失败 {stats['failed']}"
+    ]
     if stats.get("message"):
         lines.append(stats["message"])
     return "\n".join(lines)
@@ -87,8 +88,9 @@ def sync_sessions_tool() -> str:
 # 工具 2：检索
 # ==========================================================================
 
+
 @mcp.tool
-def search_sessions(query: str, limit: int = 10, tag: Optional[str] = None) -> str:
+def search_sessions(query: str, limit: int = 10, tag: str | None = None) -> str:
     """按关键词检索历史咨询会话（全文检索标题+对话内容）。
 
     何时调用：
@@ -171,9 +173,9 @@ def search_sessions(query: str, limit: int = 10, tag: Optional[str] = None) -> s
 # 工具 3：调阅
 # ==========================================================================
 
+
 @mcp.tool
-def get_session(session_id: str, include_tool_calls: bool = False,
-                limit: int = 100) -> str:
+def get_session(session_id: str, include_tool_calls: bool = False, limit: int = 100) -> str:
     """调阅某个历史会话的完整对话内容（含当时的检索工具调用链）。
 
     何时调用：search_sessions 找到目标会话后，需要查看完整问答/证据链时。
@@ -204,10 +206,8 @@ def get_session(session_id: str, include_tool_calls: bool = False,
         ts = _fmt_ms(m["time"])
         if m["content_type"] == "tool-call":
             args = m["content"]
-            try:
+            with contextlib.suppress(Exception):
                 args = json.dumps(json.loads(args), ensure_ascii=False)
-            except Exception:
-                pass
             out.append(f"[{ts}] 🔧 {m['tool_name']}({args[:160]})")
         else:
             body = m["content"]
@@ -222,6 +222,7 @@ def get_session(session_id: str, include_tool_calls: bool = False,
 # ==========================================================================
 # 工具 4：打标签
 # ==========================================================================
+
 
 @mcp.tool
 def tag_session(session_id: str, tags: str, summary: str = "") -> str:
@@ -243,11 +244,15 @@ def tag_session(session_id: str, tags: str, summary: str = "") -> str:
             return f"会话 {session_id} 不在库中。先跑 sync_sessions_tool 同步。"
         with db.session_write_lock():
             if summary:
-                conn.execute("UPDATE sessions SET tags = ?, summary = ? WHERE session_id = ?",
-                             (tags.strip(), summary.strip(), session_id))
+                conn.execute(
+                    "UPDATE sessions SET tags = ?, summary = ? WHERE session_id = ?",
+                    (tags.strip(), summary.strip(), session_id),
+                )
             else:
-                conn.execute("UPDATE sessions SET tags = ? WHERE session_id = ?",
-                             (tags.strip(), session_id))
+                conn.execute(
+                    "UPDATE sessions SET tags = ? WHERE session_id = ?",
+                    (tags.strip(), session_id),
+                )
             conn.commit()
         return f"已归档：{session_id} → 标签[{tags}]"
     finally:
@@ -257,6 +262,7 @@ def tag_session(session_id: str, tags: str, summary: str = "") -> str:
 # ==========================================================================
 # 工具 5：导出
 # ==========================================================================
+
 
 @mcp.tool
 def export_session(session_id: str, out_dir: str = "") -> str:
@@ -310,6 +316,7 @@ def export_session(session_id: str, out_dir: str = "") -> str:
 # ==========================================================================
 # 工具 6：统计
 # ==========================================================================
+
 
 @mcp.tool
 def session_stats() -> str:

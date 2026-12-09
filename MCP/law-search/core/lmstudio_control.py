@@ -19,7 +19,7 @@ import threading
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ TTL_SEC = int(os.environ.get("LM_STUDIO_TTL_SEC", "0"))
 # ttl 用于空闲自动卸载（默认 0 = 关闭，仅由换模显式卸载释放驻留模型）。
 # 所有本地模型均配置 ttl：生成结束后超过空闲时间即自动卸载，
 # 从而实现「所有模型按需加载」——不再常驻内存、不再被默认常驻模型占用。
-MODEL_PROFILES: Dict[str, Dict[str, int]] = {
+MODEL_PROFILES: dict[str, dict[str, int]] = {
     "google/gemma-4-31b-qat": {"context": 65536, "parallel": 2, "ttl": 1800},
     "qwen/qwen3.6-35b-a3b": {"context": 131072, "ttl": 1800},
     "qwen/qwen3.8-27b": {"context": 131072, "ttl": 1800},
@@ -54,18 +54,16 @@ MODEL_PROFILES: Dict[str, Dict[str, int]] = {
 _SWAP_LOCK = threading.Lock()
 
 # 各 base model id 的最近一次「实际使用」时间戳（monotonic）。
-_LAST_USED: Dict[str, float] = {}
+_LAST_USED: dict[str, float] = {}
 
 
-def _touch(model_id: str, at: Optional[float] = None) -> None:
+def _touch(model_id: str, at: float | None = None) -> None:
     """记录模型最近一次使用时间（空闲卸载判定依据）。"""
     _LAST_USED[model_id] = float(at) if at is not None else time.monotonic()
 
 
-def _request_json(path: str, timeout: float = 10.0) -> Dict[str, Any]:
-    with urllib.request.urlopen(
-        LM_STUDIO_API_BASE + path, timeout=timeout
-    ) as resp:
+def _request_json(path: str, timeout: float = 10.0) -> dict[str, Any]:
+    with urllib.request.urlopen(LM_STUDIO_API_BASE + path, timeout=timeout) as resp:
         return json.loads(resp.read().decode())
 
 
@@ -74,18 +72,17 @@ def base_model_id(model_id: str) -> str:
     return (model_id or "").split(":", 1)[0]
 
 
-def list_loaded_llms() -> List[Dict[str, Any]]:
+def list_loaded_llms() -> list[dict[str, Any]]:
     """当前已加载 / 加载中的 LLM、VLM（排除 embedding）。"""
     data = _request_json("/api/v0/models")
     return [
         item
         for item in data.get("data", [])
-        if item.get("type") != "embeddings"
-        and item.get("state") in ("loaded", "loading")
+        if item.get("type") != "embeddings" and item.get("state") in ("loaded", "loading")
     ]
 
 
-def _lms(*args: str, timeout: Optional[int] = None) -> None:
+def _lms(*args: str, timeout: int | None = None) -> None:
     if not LMS_BIN.exists():
         raise RuntimeError(f"lms CLI 不存在: {LMS_BIN}")
     proc = subprocess.run(

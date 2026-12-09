@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Harness 配置层一致性校验（v4 — 新增 P2 bundle 校验）：
 1) 全部 JSON 可解析
 2) profiles 引用的 provider / server 存在
@@ -10,6 +9,7 @@
 8) P2 bundle 的 cordis.patch.yml + src/*.js 格式正确
 9) dsh-home profiles 的 package.json 声明了正确的 bundles（含 P1+P2）
 """
+
 import json
 import os
 import sys
@@ -122,8 +122,12 @@ if registry and router:
                 errors.append(f"profile {pname}: 缺少 P0 bundle 声明: {rb}")
 
     # skills → servers / providers / attach_to
-    valid_attaches = set(profiles) | {"bionic_work_project", "bionic_code_project",
-                                      "lm_studio_workbench", "dsh_web_ui"}
+    valid_attaches = set(profiles) | {
+        "bionic_work_project",
+        "bionic_code_project",
+        "lm_studio_workbench",
+        "dsh_web_ui",
+    }
     for sname, skill in skills.items():
         if skill is None:
             continue
@@ -257,7 +261,7 @@ for bundle_name in P1_BUNDLES:
                     errors.append(f"P1 bundle {bundle_name}: main 文件不存在: {main_file}")
                 else:
                     # 检查 JS 文件是否导出了必要的接口
-                    with open(main_path, "r", encoding="utf-8") as f:
+                    with open(main_path, encoding="utf-8") as f:
                         content = f.read()
                         required_exports = ["module.exports", "name", "inject", "apply"]
                         for exp in required_exports:
@@ -307,7 +311,7 @@ for bundle_name in P2_BUNDLES:
                 if not os.path.isfile(main_path):
                     errors.append(f"P2 bundle {bundle_name}: main 文件不存在: {main_file}")
                 else:
-                    with open(main_path, "r", encoding="utf-8") as f:
+                    with open(main_path, encoding="utf-8") as f:
                         content = f.read()
                         required_exports = ["module.exports", "name", "inject", "apply"]
                         for exp in required_exports:
@@ -330,7 +334,7 @@ if os.path.isdir(SAFETY_BUNDLE_DIR):
         errors.append("policy-legal-safety-bundle: 缺少 src/safety.js（3层拦截逻辑未实现）")
     else:
         # 检查 safety.js 是否导出了必要的接口
-        with open(SAFETY_JS_PATH, "r", encoding="utf-8") as f:
+        with open(SAFETY_JS_PATH, encoding="utf-8") as f:
             content = f.read()
             required_exports = ["module.exports", "name", "inject", "apply"]
             for exp in required_exports:

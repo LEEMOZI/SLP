@@ -78,11 +78,7 @@ def main() -> None:
         "invalid_recall": round(recall_invalid, 4),
         "thresholds": {"precision_valid": 0.99, "critical_errors": 0},
     }
-    report["pass"] = (
-        bool(labeled_ids)
-        and precision >= 0.99
-        and not critical_errors
-    )
+    report["pass"] = bool(labeled_ids) and precision >= 0.99 and not critical_errors
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)

@@ -43,113 +43,50 @@ VALID_CITATION_TYPES = {
 
 
 CITATION_TYPE_MAP = {
-
     # --------------------------------------------------------
     # 法律
     # --------------------------------------------------------
-
-    "law":
-        "law",
-
-    "statute":
-        "law",
-
-    "法律":
-        "law",
-
-    "正式法律":
-        "law",
-
-    "法律规定":
-        "law",
-
-
+    "law": "law",
+    "statute": "law",
+    "法律": "law",
+    "正式法律": "law",
+    "法律规定": "law",
     # --------------------------------------------------------
     # 司法解释
     # --------------------------------------------------------
-
-    "judicial":
-        "judicial",
-
-    "judicial_rule":
-        "judicial",
-
-    "judicial_interpretation":
-        "judicial",
-
-    "司法解释":
-        "judicial",
-
-
+    "judicial": "judicial",
+    "judicial_rule": "judicial",
+    "judicial_interpretation": "judicial",
+    "司法解释": "judicial",
     # --------------------------------------------------------
     # 最高院观点 / 指导
     # --------------------------------------------------------
-
-    "court_guidance":
-        "court_guidance",
-
-    "court_opinion":
-        "court_guidance",
-
-    "supreme_court":
-        "court_guidance",
-
-    "最高院观点":
-        "court_guidance",
-
-    "最高人民法院观点":
-        "court_guidance",
-
-
+    "court_guidance": "court_guidance",
+    "court_opinion": "court_guidance",
+    "supreme_court": "court_guidance",
+    "最高院观点": "court_guidance",
+    "最高人民法院观点": "court_guidance",
     # --------------------------------------------------------
     # 学理观点
     # --------------------------------------------------------
-
-    "academic":
-        "academic",
-
-    "professional":
-        "academic",
-
-    "professional_view":
-        "academic",
-
-    "commentary":
-        "academic",
-
-    "学理观点":
-        "academic",
-
-
+    "academic": "academic",
+    "professional": "academic",
+    "professional_view": "academic",
+    "commentary": "academic",
+    "学理观点": "academic",
     # --------------------------------------------------------
     # 专业参考
     # --------------------------------------------------------
-
-    "professional_reference":
-        "professional_reference",
-
-    "专业参考":
-        "professional_reference",
-
-    "专业参考资料":
-        "professional_reference",
-
-
+    "professional_reference": "professional_reference",
+    "专业参考": "professional_reference",
+    "专业参考资料": "professional_reference",
     # --------------------------------------------------------
     # 司法案例
     # --------------------------------------------------------
-
-    "case":
-        "court_case",
-
-    "judicial_case":
-        "court_case",
-
-    "court_case":
-        "court_case",
-
-    "司法案例":
-        "court_case",
+    "case": "court_case",
+    "judicial_case": "court_case",
+    "court_case": "court_case",
+    "司法案例": "court_case",
 }
 
 
@@ -158,80 +95,39 @@ CITATION_TYPE_MAP = {
 # ============================================================
 
 ROLE_MAP = {
-
     # --------------------------------------------------------
     # 法律
     # --------------------------------------------------------
-
-    "statute":
-        "法律规定",
-
-    "law":
-        "法律规定",
-
-
+    "statute": "法律规定",
+    "law": "法律规定",
     # --------------------------------------------------------
     # 司法解释
     # --------------------------------------------------------
-
-    "judicial_rule":
-        "司法解释",
-
-    "judicial_interpretation":
-        "司法解释",
-
-    "judicial":
-        "司法解释",
-
-
+    "judicial_rule": "司法解释",
+    "judicial_interpretation": "司法解释",
+    "judicial": "司法解释",
     # --------------------------------------------------------
     # 案例
     # --------------------------------------------------------
-
-    "case":
-        "司法案例",
-
-    "judicial_case":
-        "司法案例",
-
-    "court_case":
-        "司法案例",
-
-
+    "case": "司法案例",
+    "judicial_case": "司法案例",
+    "court_case": "司法案例",
     # --------------------------------------------------------
     # 最高院观点
     # --------------------------------------------------------
-
-    "court_opinion":
-        "最高院观点",
-
-    "supreme_court":
-        "最高院观点",
-
-    "court_guidance":
-        "最高院观点",
-
-
+    "court_opinion": "最高院观点",
+    "supreme_court": "最高院观点",
+    "court_guidance": "最高院观点",
     # --------------------------------------------------------
     # 学理观点
     # --------------------------------------------------------
-
-    "academic":
-        "学理观点",
-
-    "commentary":
-        "学理观点",
-
-    "professional_view":
-        "学理观点",
-
-
+    "academic": "学理观点",
+    "commentary": "学理观点",
+    "professional_view": "学理观点",
     # --------------------------------------------------------
     # 专业参考
     # --------------------------------------------------------
-
-    "professional_reference":
-        "专业参考",
+    "professional_reference": "专业参考",
 }
 
 
@@ -245,15 +141,17 @@ ROLE_MAP = {
 # ============================================================
 
 from core.common import (
-    safe_float,
-    safe_string,
     first_non_empty as _first_non_empty,
 )
-
+from core.common import (
+    safe_float,
+    safe_string,
+)
 
 # ============================================================
 # Normalize citation type（单项枚举映射）
 # ============================================================
+
 
 def normalize_citation_type(value):
     """
@@ -283,6 +181,7 @@ def normalize_citation_type(value):
 #   · core/citation_builder._normalize_citation_type  （thin wrapper 转发，兼容）
 #   · core/evidence_fusion                     （若直接调用则走同一逻辑）
 # ============================================================
+
 
 def infer_citation_type(item, metadata):
     """
@@ -433,6 +332,7 @@ def infer_citation_type(item, metadata):
 # Normalize evidence role
 # ============================================================
 
+
 def normalize_role(role):
     """
     统一 evidence_role。
@@ -446,14 +346,9 @@ def normalize_role(role):
     if not role:
         return ""
 
-    role = safe_string(
-        role
-    ).strip()
+    role = safe_string(role).strip()
 
-    return ROLE_MAP.get(
-        role,
-        role
-    )
+    return ROLE_MAP.get(role, role)
 
 
 # ============================================================
@@ -486,6 +381,7 @@ def citation_type_from_role(role):
 # Normalize Evidence
 # ============================================================
 
+
 def normalize_evidence(item):
     """
     将不同来源的 evidence
@@ -509,160 +405,55 @@ def normalize_evidence(item):
 
     item = item.copy()
 
-    metadata = (
-        item.get(
-            "metadata",
-            {}
-        )
-        or {}
-    )
+    metadata = item.get("metadata", {}) or {}
 
     if not isinstance(metadata, dict):
         metadata = {}
-
 
     # ========================================================
     # Content
     # ========================================================
 
     if "content" not in item:
-
-        item["content"] = item.get(
-            "document",
-            ""
-        )
-
+        item["content"] = item.get("document", "")
 
     # ========================================================
     # 文献基础字段
     # ========================================================
 
-    item["title"] = safe_string(
-        item.get(
-            "title",
-            metadata.get(
-                "title",
-                ""
-            )
-        )
-    )
+    item["title"] = safe_string(item.get("title", metadata.get("title", "")))
 
+    item["law_name"] = safe_string(item.get("law_name", metadata.get("law_name", "")))
 
-    item["law_name"] = safe_string(
-        item.get(
-            "law_name",
-            metadata.get(
-                "law_name",
-                ""
-            )
-        )
-    )
-
-
-    item["citation_name"] = safe_string(
-        item.get(
-            "citation_name",
-            metadata.get(
-                "citation_name",
-                ""
-            )
-        )
-    )
-
+    item["citation_name"] = safe_string(item.get("citation_name", metadata.get("citation_name", "")))
 
     # ========================================================
     # 法律身份
     # ========================================================
 
-    item["law_identity"] = safe_string(
-        item.get(
-            "law_identity",
-            metadata.get(
-                "law_identity",
-                ""
-            )
-        )
-    )
+    item["law_identity"] = safe_string(item.get("law_identity", metadata.get("law_identity", "")))
 
-
-    item["law_level"] = safe_string(
-        item.get(
-            "law_level",
-            metadata.get(
-                "law_level",
-                ""
-            )
-        )
-    )
-
+    item["law_level"] = safe_string(item.get("law_level", metadata.get("law_level", "")))
 
     # ========================================================
     # 来源属性
     # ========================================================
 
-    item["source_category"] = safe_string(
-        item.get(
-            "source_category",
-            metadata.get(
-                "source_category",
-                ""
-            )
-        )
-    )
+    item["source_category"] = safe_string(item.get("source_category", metadata.get("source_category", "")))
 
+    item["source_type"] = safe_string(item.get("source_type", metadata.get("source_type", "")))
 
-    item["source_type"] = safe_string(
-        item.get(
-            "source_type",
-            metadata.get(
-                "source_type",
-                ""
-            )
-        )
-    )
-
-
-    item["source_priority"] = safe_float(
-        item.get(
-            "source_priority",
-            metadata.get(
-                "source_priority"
-            )
-        ),
-        0.0
-    )
-
+    item["source_priority"] = safe_float(item.get("source_priority", metadata.get("source_priority")), 0.0)
 
     # ========================================================
     # Evidence 分类
     # ========================================================
 
-    item["category"] = safe_string(
-        item.get(
-            "category",
-            metadata.get(
-                "category",
-                ""
-            )
-        )
-    )
+    item["category"] = safe_string(item.get("category", metadata.get("category", "")))
 
+    raw_role = item.get("evidence_role") or metadata.get("evidence_role", "")
 
-    raw_role = (
-        item.get(
-            "evidence_role"
-        )
-        or metadata.get(
-            "evidence_role",
-            ""
-        )
-    )
-
-
-    item["evidence_role"] = normalize_role(
-        raw_role
-    )
-
+    item["evidence_role"] = normalize_role(raw_role)
 
     # ========================================================
     # Citation
@@ -686,104 +477,37 @@ def normalize_evidence(item):
         metadata,
     )
 
+    item["citation_article"] = safe_string(item.get("citation_article", metadata.get("citation_article", "")))
 
-    item["citation_article"] = safe_string(
-        item.get(
-            "citation_article",
-            metadata.get(
-                "citation_article",
-                ""
-            )
-        )
-    )
-
-
-    item["article_list"] = safe_string(
-        item.get(
-            "article_list",
-            metadata.get(
-                "article_list",
-                ""
-            )
-        )
-    )
-
+    item["article_list"] = safe_string(item.get("article_list", metadata.get("article_list", "")))
 
     # ========================================================
     # 兼容旧 article 字段
     # ========================================================
 
-    item["article"] = safe_string(
-        item.get(
-            "article",
-            ""
-        )
-    )
-
+    item["article"] = safe_string(item.get("article", ""))
 
     # ========================================================
     # Page
     # ========================================================
 
-    item["page"] = safe_string(
-        item.get(
-            "page",
-            metadata.get(
-                "page",
-                metadata.get(
-                    "page_number",
-                    ""
-                )
-            )
-        )
-    )
-
+    item["page"] = safe_string(item.get("page", metadata.get("page", metadata.get("page_number", ""))))
 
     # ========================================================
     # Authority
     # ========================================================
 
-    item["authority"] = safe_float(
-        item.get(
-            "authority",
-            metadata.get(
-                "authority"
-            )
-        ),
-        0.0
-    )
-
+    item["authority"] = safe_float(item.get("authority", metadata.get("authority")), 0.0)
 
     # ========================================================
     # Scores
     # ========================================================
 
-    item["rerank_score"] = safe_float(
-        item.get(
-            "rerank_score",
-            0
-        ),
-        0.0
-    )
+    item["rerank_score"] = safe_float(item.get("rerank_score", 0), 0.0)
 
+    item["evidence_score"] = safe_float(item.get("evidence_score", 0), 0.0)
 
-    item["evidence_score"] = safe_float(
-        item.get(
-            "evidence_score",
-            0
-        ),
-        0.0
-    )
-
-
-    item["distance"] = safe_float(
-        item.get(
-            "distance",
-            0
-        ),
-        0.0
-    )
-
+    item["distance"] = safe_float(item.get("distance", 0), 0.0)
 
     return item
 
@@ -791,6 +515,7 @@ def normalize_evidence(item):
 # ============================================================
 # Stable Evidence ID
 # ============================================================
+
 
 def generate_evidence_id(item):
     """
@@ -801,40 +526,17 @@ def generate_evidence_id(item):
         790a0f09_414
     """
 
-    metadata = (
-        item.get(
-            "metadata",
-            {}
-        )
-        or {}
-    )
+    metadata = item.get("metadata", {}) or {}
 
     if not isinstance(metadata, dict):
         metadata = {}
 
+    file_hash = safe_string(metadata.get("file_hash", ""))
 
-    file_hash = safe_string(
-        metadata.get(
-            "file_hash",
-            ""
-        )
-    )
-
-
-    chunk_index = metadata.get(
-        "chunk_index",
-        ""
-    )
-
+    chunk_index = metadata.get("chunk_index", "")
 
     if file_hash and chunk_index != "":
-
-        return (
-            f"{file_hash[:8]}"
-            f"_"
-            f"{chunk_index}"
-        )
-
+        return f"{file_hash[:8]}_{chunk_index}"
 
     return "unknown"
 
@@ -843,115 +545,28 @@ def generate_evidence_id(item):
 # Evidence Summary
 # ============================================================
 
+
 def evidence_summary(item):
     """
     用于 debug 输出。
     """
 
     return {
-
-        "id":
-            item.get(
-                "evidence_id",
-                ""
-            ),
-
-        "title":
-            item.get(
-                "title",
-                ""
-            ),
-
-        "law_name":
-            item.get(
-                "law_name",
-                ""
-            ),
-
-        "law_identity":
-            item.get(
-                "law_identity",
-                ""
-            ),
-
-        "law_level":
-            item.get(
-                "law_level",
-                ""
-            ),
-
-        "source_category":
-            item.get(
-                "source_category",
-                ""
-            ),
-
-        "source_type":
-            item.get(
-                "source_type",
-                ""
-            ),
-
-        "citation_type":
-            item.get(
-                "citation_type",
-                ""
-            ),
-
-        "article":
-            item.get(
-                "article",
-                ""
-            ),
-
-        "citation_article":
-            item.get(
-                "citation_article",
-                ""
-            ),
-
-        "article_list":
-            item.get(
-                "article_list",
-                ""
-            ),
-
-        "role":
-            item.get(
-                "role",
-                item.get(
-                    "evidence_role",
-                    ""
-                )
-            ),
-
-        "category":
-            item.get(
-                "category",
-                ""
-            ),
-
-        "authority":
-            item.get(
-                "authority",
-                0.0
-            ),
-
-        "rerank_score":
-            item.get(
-                "rerank_score",
-                0.0
-            ),
-
-        "evidence_score":
-            item.get(
-                "evidence_score",
-                0.0
-            ),
-
-        "distance":
-            item.get(
-                "distance",
-                0.0
-            ),
+        "id": item.get("evidence_id", ""),
+        "title": item.get("title", ""),
+        "law_name": item.get("law_name", ""),
+        "law_identity": item.get("law_identity", ""),
+        "law_level": item.get("law_level", ""),
+        "source_category": item.get("source_category", ""),
+        "source_type": item.get("source_type", ""),
+        "citation_type": item.get("citation_type", ""),
+        "article": item.get("article", ""),
+        "citation_article": item.get("citation_article", ""),
+        "article_list": item.get("article_list", ""),
+        "role": item.get("role", item.get("evidence_role", "")),
+        "category": item.get("category", ""),
+        "authority": item.get("authority", 0.0),
+        "rerank_score": item.get("rerank_score", 0.0),
+        "evidence_score": item.get("evidence_score", 0.0),
+        "distance": item.get("distance", 0.0),
     }

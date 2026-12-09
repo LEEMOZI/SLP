@@ -30,6 +30,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import contextlib
+
 from core.lmstudio_control import ensure_model_loaded  # noqa: E402
 
 UPSTREAM_HOST = os.environ.get("LMSTUDIO_UPSTREAM_HOST", "127.0.0.1")
@@ -68,7 +70,7 @@ class ProxyHandler(BaseHTTPRequestHandler):
 
     # ---- 日志：减少 BaseHTTPRequestHandler 的默认噪音 ----
     def log_message(self, fmt: str, *args) -> None:  # noqa: A003
-        log("%s %s" % (self.address_string(), fmt % args))
+        log(f"{self.address_string()} {fmt % args}")
 
     # ---- 所有方法统一走转发 ----
     def do_GET(self) -> None:
@@ -120,19 +122,11 @@ class ProxyHandler(BaseHTTPRequestHandler):
         if method == "POST":
             self._maybe_swap(body)
 
-        headers = {
-            key: value
-            for key, value in self.headers.items()
-            if key.lower() not in _HOP_BY_HOP
-        }
+        headers = {key: value for key, value in self.headers.items() if key.lower() not in _HOP_BY_HOP}
 
-        upstream = http.client.HTTPConnection(
-            UPSTREAM_HOST, UPSTREAM_PORT, timeout=UPSTREAM_TIMEOUT
-        )
+        upstream = http.client.HTTPConnection(UPSTREAM_HOST, UPSTREAM_PORT, timeout=UPSTREAM_TIMEOUT)
         try:
-            upstream.request(
-                method, self.path, body=body or None, headers=headers
-            )
+            upstream.request(method, self.path, body=body or None, headers=headers)
             resp = upstream.getresponse()
 
             self.send_response(resp.status, resp.reason)
@@ -158,10 +152,8 @@ class ProxyHandler(BaseHTTPRequestHandler):
             log("client disconnected during stream")
         except Exception as exc:
             log(f"upstream error: {type(exc).__name__}: {exc}")
-            try:
+            with contextlib.suppress(Exception):
                 self.send_error(502, "upstream unavailable")
-            except Exception:
-                pass
         finally:
             upstream.close()
 
@@ -169,10 +161,7 @@ class ProxyHandler(BaseHTTPRequestHandler):
 def main() -> None:
     server = ThreadingHTTPServer((LISTEN_HOST, LISTEN_PORT), ProxyHandler)
     server.daemon_threads = True
-    log(
-        f"listening {LISTEN_HOST}:{LISTEN_PORT} -> "
-        f"{UPSTREAM_HOST}:{UPSTREAM_PORT} | default_ctx={DEFAULT_CONTEXT}"
-    )
+    log(f"listening {LISTEN_HOST}:{LISTEN_PORT} -> {UPSTREAM_HOST}:{UPSTREAM_PORT} | default_ctx={DEFAULT_CONTEXT}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

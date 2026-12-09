@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 core.chroma_lock
 ================
@@ -24,12 +23,11 @@ import logging
 import os
 import shutil
 import tarfile
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Generator, List, Optional
-
-from filelock import BaseFileLock, FileLock, Timeout
 
 from config import CHROMA_PATH
+from filelock import BaseFileLock, FileLock, Timeout
 
 logger = logging.getLogger("law-search.chroma_lock")
 
@@ -48,6 +46,7 @@ DEFAULT_LOCK_TIMEOUT = 1800  # 秒 — 给 ingest 整个跑 30 分钟的余量
 # 路径 helpers
 # ==========================================================================
 
+
 def _chroma_root() -> str:
     return str(CHROMA_PATH).rstrip("/")
 
@@ -60,14 +59,20 @@ def _snapshot_dir() -> str:
 
 
 def _lock_file() -> str:
-    return _chroma_root() + LOCK_FILENAME if False else os.path.join(
-        os.path.dirname(_chroma_root()), LOCK_FILENAME,
+    return (
+        _chroma_root() + LOCK_FILENAME
+        if False
+        else os.path.join(
+            os.path.dirname(_chroma_root()),
+            LOCK_FILENAME,
+        )
     )
 
 
 # ==========================================================================
 # 1. 写锁
 # ==========================================================================
+
 
 def get_chroma_lock() -> BaseFileLock:
     """返回一个 FileLock 对象（跨进程、OS 级文件锁）。"""
@@ -77,7 +82,7 @@ def get_chroma_lock() -> BaseFileLock:
 
 
 @contextmanager
-def chroma_write_lock(timeout: Optional[int] = None) -> Generator[None, None, None]:
+def chroma_write_lock(timeout: int | None = None) -> Generator[None, None, None]:
     """所有会触发 Chroma 写入的代码，必须用这个 context manager。
 
     用法::
@@ -94,14 +99,13 @@ def chroma_write_lock(timeout: Optional[int] = None) -> Generator[None, None, No
     try:
         lock.acquire(timeout=lock_timeout)
     except Timeout as exc:
-        logger.error(
+        logger.exception(
             "Chroma 写锁超时 %ss: 另一个 ingest 或写入进程长时间未释放（锁=%s）。"
             "请排查是否有卡住的 ingest.py / server.py 进程手动中止，然后重试。",
-            lock_timeout, lock.lock_file,
+            lock_timeout,
+            lock.lock_file,
         )
-        raise RuntimeError(
-            f"Chroma 写锁等待超过 {lock_timeout}s，未获取写权限。"
-        ) from exc
+        raise RuntimeError(f"Chroma 写锁等待超过 {lock_timeout}s，未获取写权限。") from exc
 
     try:
         elapsed = (_dt.datetime.now() - t_start).total_seconds()
@@ -116,7 +120,8 @@ def chroma_write_lock(timeout: Optional[int] = None) -> Generator[None, None, No
 # 2. 快照
 # ==========================================================================
 
-def list_snapshots(collection_name: Optional[str] = None) -> List[str]:
+
+def list_snapshots(collection_name: str | None = None) -> list[str]:
     """按时间戳倒序列出所有快照文件（tar.gz）。
 
     collection_name 若传，则只列这个 collection 的快照；否则列所有。"""
@@ -126,10 +131,7 @@ def list_snapshots(collection_name: Optional[str] = None) -> List[str]:
     prefix = ""
     if collection_name:
         prefix = f"{collection_name}."
-    files = [
-        f for f in os.listdir(snap_dir)
-        if f.endswith(".tar.gz") and f.startswith(prefix)
-    ]
+    files = [f for f in os.listdir(snap_dir) if f.endswith(".tar.gz") and f.startswith(prefix)]
     files.sort(reverse=True)
     return [os.path.join(snap_dir, f) for f in files]
 
@@ -163,7 +165,9 @@ def make_snapshot(
 
     logger.info(
         "Chroma snapshot 开始 | %s → %s (keep=%s)",
-        _chroma_root(), dst, keep,
+        _chroma_root(),
+        dst,
+        keep,
     )
 
     with tarfile.open(dst, "w:gz") as tar:
@@ -172,7 +176,9 @@ def make_snapshot(
 
     size_mb = os.path.getsize(dst) / (1024 * 1024)
     logger.info(
-        "Chroma snapshot 完成 | %s  %.1f MB", dst, size_mb,
+        "Chroma snapshot 完成 | %s  %.1f MB",
+        dst,
+        size_mb,
     )
 
     # 超量清理（只对同 collection_name 的快照生效）
@@ -239,10 +245,11 @@ def snapshot_after_write(
 # 3. 便捷函数：restore_latest（防 ingest 损坏时手动回滚；不在流程中自动调用）
 # ==========================================================================
 
+
 def restore_latest(
     collection_name: str,
     *,
-    into: Optional[str] = None,
+    into: str | None = None,
 ) -> str:
     """把最近一次快照恢复到指定目录（默认覆盖 CHROMA_PATH；恢复前会把当前 CHROMA_PATH 改名
     为 .before_restore_时间戳，不直接覆盖保证可逆）。
@@ -257,11 +264,7 @@ def restore_latest(
 
     # 先归档当前
     if os.path.exists(target):
-        backup = (
-            target
-            + ".before_restore_"
-            + _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
-        )
+        backup = target + ".before_restore_" + _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
         shutil.move(target, backup)
         logger.info("Chromadb 恢复前归档：%s → %s", target, backup)
 

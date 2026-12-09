@@ -2,7 +2,7 @@
   "_comment": "Cherry Studio MCP 配置 — Tailscale 远程版模板（R1：不再内置任何真实令牌）",
   "_setup_instructions": [
     "1. 将此文件内容导入 Cherry Studio: 设置 → MCP 服务器 → 导入 JSON",
-    "2. Tailscale IP 100.66.217.64 在家在外均通用，无需按网络切换",
+    "2. Tailscale IP 100.96.210.55 在家在外均通用，无需按网络切换",
     "3. token 源: MAC Studio 的 /Users/simon/.slp/tokens/law-search.token（R1 起服务端经 --auth-token-from-file 读取）",
     "4. 导入前必须把 REPLACE_WITH_SLP_MCP_TOKEN 替换为该文件中的实际值",
     "5. session-storage (8767) 条目按需另行启用"
@@ -10,7 +10,7 @@
   "mcpServers": {
     "law-search": {
       "type": "streamableHttp",
-      "url": "http://100.66.217.64:8765/mcp",
+      "url": "http://100.96.210.55:8765/mcp",
       "headers": {
         "Authorization": "Bearer REPLACE_WITH_SLP_MCP_TOKEN"
       }

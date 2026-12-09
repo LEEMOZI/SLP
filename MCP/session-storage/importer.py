@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 session-storage.importer
 ========================
@@ -20,22 +19,20 @@ DSH 会话导入器：把 DSH Desktop 的本地会话文件增量导入 SQLite�
 
 from __future__ import annotations
 
+import contextlib
 import glob
 import json
 import logging
 import os
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import zstandard as zstd
-
 from db import connect, init_db, session_write_lock
 
 logger = logging.getLogger("session-storage.importer")
 
-DSH_SESSIONS_DIR = os.path.expanduser(
-    "~/Library/Application Support/dsh-desktop/harness/sessions"
-)
+DSH_SESSIONS_DIR = os.path.expanduser("~/Library/Application Support/dsh-desktop/harness/sessions")
 PROJCACHE_DIR = os.path.expanduser(
     "~/Library/Application Support/dsh-desktop/harness/storages/session_projcache/sessions"
 )
@@ -48,16 +45,17 @@ _SKIP_BLOCK_TYPES = {"reasoning"}
 # 解析
 # ==========================================================================
 
-def _parse_zstd(zstd_path: str) -> Dict[str, Any]:
+
+def _parse_zstd(zstd_path: str) -> dict[str, Any]:
     """解压并解析一个会话文件，返回结构化中间结果。"""
     dctx = zstd.ZstdDecompressor()
     with open(zstd_path, "rb") as f:
         text = dctx.stream_reader(f).read().decode("utf-8", "replace")
 
-    header: Dict[str, Any] = {}
+    header: dict[str, Any] = {}
     title: str = ""
-    model_sel: Dict[str, str] = {}
-    messages: List[Dict[str, Any]] = []
+    model_sel: dict[str, str] = {}
+    messages: list[dict[str, Any]] = []
 
     for line in text.split("\n"):
         line = line.strip()
@@ -98,27 +96,31 @@ def _parse_zstd(zstd_path: str) -> Dict[str, Any]:
                 if btype == "text":
                     body = block.get("text") or ""
                     if body.strip():
-                        messages.append({
+                        messages.append(
+                            {
+                                "seq": obj.get("seq"),
+                                "role": role,
+                                "turn": turn,
+                                "step": step,
+                                "content_type": "text",
+                                "content": body,
+                                "tool_name": None,
+                                "time": obj.get("time"),
+                            }
+                        )
+                elif btype == "tool-call":
+                    messages.append(
+                        {
                             "seq": obj.get("seq"),
-                            "role": role,
+                            "role": "assistant",
                             "turn": turn,
                             "step": step,
-                            "content_type": "text",
-                            "content": body,
-                            "tool_name": None,
+                            "content_type": "tool-call",
+                            "content": block.get("arguments") or "{}",
+                            "tool_name": block.get("name"),
                             "time": obj.get("time"),
-                        })
-                elif btype == "tool-call":
-                    messages.append({
-                        "seq": obj.get("seq"),
-                        "role": "assistant",
-                        "turn": turn,
-                        "step": step,
-                        "content_type": "tool-call",
-                        "content": block.get("arguments") or "{}",
-                        "tool_name": block.get("name"),
-                        "time": obj.get("time"),
-                    })
+                        }
+                    )
 
     return {
         "header": header,
@@ -128,14 +130,14 @@ def _parse_zstd(zstd_path: str) -> Dict[str, Any]:
     }
 
 
-def _parse_projcache(session_id: str) -> Dict[str, Any]:
+def _parse_projcache(session_id: str) -> dict[str, Any]:
     """读取投影缓存元数据（失败静默返回空——projcache 只是增强，不是必需）。"""
     pc_path = os.path.join(PROJCACHE_DIR, f"{session_id}.json")
-    out: Dict[str, Any] = {}
+    out: dict[str, Any] = {}
     if not os.path.isfile(pc_path):
         return out
     try:
-        with open(pc_path, "r", encoding="utf-8") as f:
+        with open(pc_path, encoding="utf-8") as f:
             obj = json.load(f)
         rows = (obj.get("record") or {}).get("rows") or {}
         stats = (rows.get("sessionStats") or {}).get("val") or {}
@@ -166,24 +168,25 @@ def _parse_projcache(session_id: str) -> Dict[str, Any]:
 # 增量导入
 # ==========================================================================
 
-def sync_sessions() -> Dict[str, Any]:
+
+def sync_sessions() -> dict[str, Any]:
     """扫描 DSH 会话目录并增量导入。返回统计信息。"""
     init_db()
-    zstd_files = sorted(glob.glob(
-        os.path.join(DSH_SESSIONS_DIR, "*", "session-*", "session.jsonl.zstd")
-    ))
+    zstd_files = sorted(glob.glob(os.path.join(DSH_SESSIONS_DIR, "*", "session-*", "session.jsonl.zstd")))
     if not zstd_files:
-        return {"total": 0, "imported": 0, "skipped": 0, "failed": 0,
-                "message": f"未找到会话文件（{DSH_SESSIONS_DIR}）"}
+        return {
+            "total": 0,
+            "imported": 0,
+            "skipped": 0,
+            "failed": 0,
+            "message": f"未找到会话文件（{DSH_SESSIONS_DIR}）",
+        }
 
     conn = connect()
     stats = {"total": len(zstd_files), "imported": 0, "skipped": 0, "failed": 0}
     try:
         # 已导入会话的 mtime 索引
-        known = {
-            r["session_id"]: r["zstd_mtime"]
-            for r in conn.execute("SELECT session_id, zstd_mtime FROM sessions")
-        }
+        known = {r["session_id"]: r["zstd_mtime"] for r in conn.execute("SELECT session_id, zstd_mtime FROM sessions")}
 
         for zstd_path in zstd_files:
             mtime = int(os.path.getmtime(zstd_path) * 1000)
@@ -217,13 +220,23 @@ def sync_sessions() -> Dict[str, Any]:
                             llm_ms, tool_ms, source, zstd_mtime, zstd_path, imported_at)
                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'import',?,?,?)""",
                         (
-                            session_id, workspace, header.get("cwd"), title,
-                            header.get("created_at"), meta.get("last_prompt_at"),
-                            meta.get("turns"), meta.get("steps"),
-                            provider, model,
-                            meta.get("input_tokens"), meta.get("output_tokens"),
-                            meta.get("llm_ms"), meta.get("tool_ms"),
-                            mtime, zstd_path, int(time.time() * 1000),
+                            session_id,
+                            workspace,
+                            header.get("cwd"),
+                            title,
+                            header.get("created_at"),
+                            meta.get("last_prompt_at"),
+                            meta.get("turns"),
+                            meta.get("steps"),
+                            provider,
+                            model,
+                            meta.get("input_tokens"),
+                            meta.get("output_tokens"),
+                            meta.get("llm_ms"),
+                            meta.get("tool_ms"),
+                            mtime,
+                            zstd_path,
+                            int(time.time() * 1000),
                         ),
                     )
                     for m in parsed["messages"]:
@@ -232,8 +245,17 @@ def sync_sessions() -> Dict[str, Any]:
                                (session_id, seq, role, turn, step, content_type,
                                 content, tool_name, time)
                                VALUES (?,?,?,?,?,?,?,?,?)""",
-                            (session_id, m["seq"], m["role"], m["turn"], m["step"],
-                             m["content_type"], m["content"], m["tool_name"], m["time"]),
+                            (
+                                session_id,
+                                m["seq"],
+                                m["role"],
+                                m["turn"],
+                                m["step"],
+                                m["content_type"],
+                                m["content"],
+                                m["tool_name"],
+                                m["time"],
+                            ),
                         )
                         if m["content_type"] == "text":
                             conn.execute(
@@ -243,10 +265,8 @@ def sync_sessions() -> Dict[str, Any]:
                     conn.execute("COMMIT")
                 stats["imported"] += 1
             except Exception as exc:
-                try:
+                with contextlib.suppress(Exception):
                     conn.execute("ROLLBACK")
-                except Exception:
-                    pass
                 stats["failed"] += 1
                 logger.exception("导入失败 %s: %s", zstd_path, exc)
     finally:
@@ -254,8 +274,7 @@ def sync_sessions() -> Dict[str, Any]:
     return stats
 
 
-def load_session_messages(session_id: str, include_tool_calls: bool = False,
-                          limit: int = 200) -> List[Dict[str, Any]]:
+def load_session_messages(session_id: str, include_tool_calls: bool = False, limit: int = 200) -> list[dict[str, Any]]:
     """按 seq 顺序读出一个会话的全部消息。"""
     conn = connect()
     try:

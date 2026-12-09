@@ -18,8 +18,6 @@
 # ============================================================
 
 import re
-from typing import Dict, List, Tuple
-
 
 # ============================================================
 # 1. 法律概念替换
@@ -43,9 +41,7 @@ def check_semantic_replacement(answer):
         if source in answer:
             for replacement in replacements:
                 if replacement in answer:
-                    warnings.append(
-                        f"概念替换:{source}→{replacement}"
-                    )
+                    warnings.append(f"概念替换:{source}→{replacement}")
 
     return warnings
 
@@ -185,15 +181,12 @@ RESPONSIBILITY_MAP = {
     "股东": [
         "返还抽逃的出资",
     ],
-
     "董事": [
         "连带赔偿责任",
     ],
-
     "监事": [
         "连带赔偿责任",
     ],
-
     "高级管理人员": [
         "连带赔偿责任",
     ],
@@ -215,6 +208,7 @@ CONDITIONAL_ERRORS = [
 # 11. Evidence 标准化
 # ============================================================
 
+
 def normalize_evidence_text(evidence_text):
     """
     将 Evidence 统一转换成字符串。
@@ -230,13 +224,10 @@ def normalize_evidence_text(evidence_text):
         return ""
 
     if isinstance(evidence_text, list):
-
         parts = []
 
         for item in evidence_text:
-
             if isinstance(item, dict):
-
                 content = item.get("content", "")
 
                 if content:
@@ -253,7 +244,6 @@ def normalize_evidence_text(evidence_text):
                     "source_document",
                     "authority",
                 ]:
-
                     value = item.get(key)
 
                     if value:
@@ -265,11 +255,9 @@ def normalize_evidence_text(evidence_text):
         return "\n".join(parts)
 
     if isinstance(evidence_text, dict):
-
         parts = []
 
         for key, value in evidence_text.items():
-
             if value:
                 parts.append(str(value))
 
@@ -282,6 +270,7 @@ def normalize_evidence_text(evidence_text):
 # 12. 判断答案中的法条引用
 # ============================================================
 
+
 def extract_article_references(answer):
     """
     提取答案中的所有法条引用。
@@ -289,10 +278,7 @@ def extract_article_references(answer):
 
     answer = str(answer or "")
 
-    return re.findall(
-        LAW_REFERENCE_PATTERN,
-        answer
-    )
+    return re.findall(LAW_REFERENCE_PATTERN, answer)
 
 
 # ============================================================
@@ -303,64 +289,61 @@ def extract_article_references(answer):
 # ============================================================
 
 _CN_DIGIT = {
-    "零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
-    "六": 6, "七": 7, "八": 8, "九": 9,
+    "零": 0,
+    "一": 1,
+    "二": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
 }
 
 
 def _cn_num_to_int(text):
-
     """中文数字转整数，支持到「万亿」级；解析失败返回 None。"""
 
     if not text:
-
         return None
 
     # 纯阿拉伯数字直接返回
     if re.fullmatch(r"[0-9]+", text):
-
         return int(text)
 
     total = 0
-    section = 0          # 当前「万/亿」段内的累计值
-    number = 0           # 段内正在累积的系数
+    section = 0  # 当前「万/亿」段内的累计值
+    number = 0  # 段内正在累积的系数
 
     for ch in text:
-
         if ch in _CN_DIGIT:
-
             number = _CN_DIGIT[ch]
 
         elif ch == "十":
-
             # 「十」无前置系数时视为 1（如「第十条」「第十五条」）
             section += (number or 1) * 10
             number = 0
 
         elif ch == "百":
-
             section += (number or 1) * 100
             number = 0
 
         elif ch == "千":
-
             section += (number or 1) * 1000
             number = 0
 
         elif ch == "万":
-
             section = (section + number) * 10000
             total += section
             section, number = 0, 0
 
         elif ch == "亿":
-
             section = (section + number) * 100000000
             total += section
             section, number = 0, 0
 
         else:
-
             return None
 
     result = total + section + number
@@ -369,7 +352,6 @@ def _cn_num_to_int(text):
 
 
 def normalize_article_form(article):
-
     """将「第X条」统一为阿拉伯数字形式（第四十九条 → 第49条）。"""
 
     m = re.fullmatch(
@@ -378,7 +360,6 @@ def normalize_article_form(article):
     )
 
     if not m:
-
         return str(article or "").strip()
 
     n = _cn_num_to_int(m.group(1))
@@ -387,14 +368,11 @@ def normalize_article_form(article):
 
 
 def normalize_article_forms_in_text(text):
-
     """把文本中所有「第X条」统一为阿拉伯数字形式（供证据文本归一化）。"""
 
     return re.sub(
         r"第\s*([0-9零一二三四五六七八九十百千万亿]+)\s*条",
-        lambda m: f"第{_cn_num_to_int(m.group(1))}条"
-        if _cn_num_to_int(m.group(1)) is not None
-        else m.group(0),
+        lambda m: f"第{_cn_num_to_int(m.group(1))}条" if _cn_num_to_int(m.group(1)) is not None else m.group(0),
         str(text or ""),
     )
 
@@ -407,23 +385,16 @@ def check_article_reference(answer, evidence_text):
     evidence_text = normalize_evidence_text(evidence_text)
 
     normalized_evidence = (
-        normalize_article_forms_in_text(evidence_text)
-        .replace(" ", "")
-        .replace("\n", "")
-        .replace("\t", "")
+        normalize_article_forms_in_text(evidence_text).replace(" ", "").replace("\n", "").replace("\t", "")
     )
 
     articles = extract_article_references(answer)
 
     for article in articles:
-
         normalized_article = normalize_article_form(article)
 
         if normalized_article not in normalized_evidence:
-
-            warnings.append(
-                f"法条无据:{article}"
-            )
+            warnings.append(f"法条无据:{article}")
 
     return warnings
 
@@ -433,6 +404,7 @@ def check_article_reference(answer, evidence_text):
 #
 # 只对特定高风险法条做检查。
 # ============================================================
+
 
 def check_article_strength(answer):
 
@@ -444,35 +416,22 @@ def check_article_strength(answer):
         "第180条",
         "第192条",
     ]:
-
         if article not in answer:
             continue
 
         start = answer.find(article)
 
         # 查看法条前后的有限上下文
-        context = answer[
-            max(0, start - 20):
-            min(len(answer), start + len(article) + 40)
-        ]
+        context = answer[max(0, start - 20) : min(len(answer), start + len(article) + 40)]
 
         # 如果使用明显的弱引用词，
         # 不做严重报警，只提示。
-        weak_found = any(
-            word in context
-            for word in ARTICLE_WEAK_WORDS
-        )
+        weak_found = any(word in context for word in ARTICLE_WEAK_WORDS)
 
-        strong_found = any(
-            word in context
-            for word in ARTICLE_STRONG_WORDS
-        )
+        strong_found = any(word in context for word in ARTICLE_STRONG_WORDS)
 
         if weak_found and not strong_found:
-
-            warnings.append(
-                f"法条弱引用:{article}"
-            )
+            warnings.append(f"法条弱引用:{article}")
 
     return warnings
 
@@ -497,6 +456,7 @@ def check_article_strength(answer):
 # 根据最高人民法院……
 # ============================================================
 
+
 def check_source_reference(answer, evidence_text):
 
     warnings = []
@@ -504,13 +464,9 @@ def check_source_reference(answer, evidence_text):
     answer = str(answer or "")
     evidence_text = normalize_evidence_text(evidence_text)
 
-    normalized_evidence = evidence_text.replace(
-        " ",
-        ""
-    )
+    normalized_evidence = evidence_text.replace(" ", "")
 
     source_patterns = [
-
         (
             "最高人民法院",
             [
@@ -525,7 +481,6 @@ def check_source_reference(answer, evidence_text):
                 "最高人民法院关于",
             ],
         ),
-
         (
             "最高院",
             [
@@ -536,7 +491,6 @@ def check_source_reference(answer, evidence_text):
                 "最高院裁判",
             ],
         ),
-
         (
             "指导案例",
             [
@@ -546,17 +500,12 @@ def check_source_reference(answer, evidence_text):
     ]
 
     for source_name, patterns in source_patterns:
-
         for pattern in patterns:
-
             if pattern not in answer:
                 continue
 
             if pattern not in normalized_evidence:
-
-                warnings.append(
-                    f"来源无据:{source_name}"
-                )
+                warnings.append(f"来源无据:{source_name}")
 
                 break
 
@@ -567,6 +516,7 @@ def check_source_reference(answer, evidence_text):
 # 16. 主体扩展检查
 # ============================================================
 
+
 def check_subject_extension(answer, evidence_text):
 
     warnings = []
@@ -575,14 +525,9 @@ def check_subject_extension(answer, evidence_text):
     evidence_text = normalize_evidence_text(evidence_text)
 
     for subject in SUBJECT_KEYWORDS:
-
         if subject in answer:
-
             if subject not in evidence_text:
-
-                warnings.append(
-                    f"新增主体:{subject}"
-                )
+                warnings.append(f"新增主体:{subject}")
 
     return warnings
 
@@ -602,6 +547,7 @@ def check_subject_extension(answer, evidence_text):
 # 则提示。
 # ============================================================
 
+
 def check_responsibility_binding(answer, evidence_text):
 
     warnings = []
@@ -610,19 +556,13 @@ def check_responsibility_binding(answer, evidence_text):
     evidence_text = normalize_evidence_text(evidence_text)
 
     for subject, responsibility_words in RESPONSIBILITY_MAP.items():
-
         if subject not in answer:
             continue
 
         for responsibility in responsibility_words:
-
             if responsibility in answer:
-
                 if responsibility not in evidence_text:
-
-                    warnings.append(
-                        f"责任无据:{subject}→{responsibility}"
-                    )
+                    warnings.append(f"责任无据:{subject}→{responsibility}")
 
     return warnings
 
@@ -631,6 +571,7 @@ def check_responsibility_binding(answer, evidence_text):
 # 18. 条件关系检查
 # ============================================================
 
+
 def check_conditional_relation(answer):
 
     warnings = []
@@ -638,12 +579,8 @@ def check_conditional_relation(answer):
     answer = str(answer or "")
 
     for phrase in CONDITIONAL_ERRORS:
-
         if phrase in answer:
-
-            warnings.append(
-                f"条件篡改:{phrase}"
-            )
+            warnings.append(f"条件篡改:{phrase}")
 
     return warnings
 
@@ -651,6 +588,7 @@ def check_conditional_relation(answer):
 # ============================================================
 # 19. Evidence 外扩检查
 # ============================================================
+
 
 def check_evidence_extension(answer, evidence_text):
 
@@ -660,14 +598,9 @@ def check_evidence_extension(answer, evidence_text):
     evidence_text = normalize_evidence_text(evidence_text)
 
     for word in FORBIDDEN_EXTENSION:
-
         if word in answer:
-
             if word not in evidence_text:
-
-                warnings.append(
-                    f"观点无据:{word}"
-                )
+                warnings.append(f"观点无据:{word}")
 
     return warnings
 
@@ -675,6 +608,7 @@ def check_evidence_extension(answer, evidence_text):
 # ============================================================
 # 20. 来源扩展检查
 # ============================================================
+
 
 def check_source_expansion(answer, evidence_text):
 
@@ -684,14 +618,9 @@ def check_source_expansion(answer, evidence_text):
     evidence_text = normalize_evidence_text(evidence_text)
 
     for phrase in FORBIDDEN_SOURCE_EXPANSION:
-
         if phrase in answer:
-
             if phrase not in evidence_text:
-
-                warnings.append(
-                    f"来源外扩:{phrase}"
-                )
+                warnings.append(f"来源外扩:{phrase}")
 
     return warnings
 
@@ -709,6 +638,7 @@ def check_source_expansion(answer, evidence_text):
 # 如果返回 50，
 # 就会显示 5000%。
 # ============================================================
+
 
 def calculate_coverage(answer, evidence_text):
     """P1-2(b) 重写：用「条号 + 高频法律 4 字术语 + 重复 ≥ 2 次的中文 3~4 字核心词」计算证据覆盖率。
@@ -740,7 +670,7 @@ def calculate_coverage(answer, evidence_text):
     # ------------------------------------------------------------------
     ans_art = {m.group(0) for m in ART_RE.finditer(answer)}
     ev_art = {m.group(0) for m in ART_RE.finditer(evidence_text)}
-    core_pairs: List[Tuple[str, str]] = []  # [(category, token)]
+    core_pairs: list[tuple[str, str]] = []  # [(category, token)]
     for t in ans_art:
         core_pairs.append(("art", t))
 
@@ -749,29 +679,90 @@ def calculate_coverage(answer, evidence_text):
     # ------------------------------------------------------------------
     LEGAL_4GRAM = (
         # 责任类
-        "连带责任", "补充赔偿", "赔偿责任", "违约责任", "缔约过失", "侵权责任",
-        "过错责任", "严格责任", "举证责任", "证明责任",
+        "连带责任",
+        "补充赔偿",
+        "赔偿责任",
+        "违约责任",
+        "缔约过失",
+        "侵权责任",
+        "过错责任",
+        "严格责任",
+        "举证责任",
+        "证明责任",
         # 救济类
-        "解除合同", "合同解除", "撤销合同", "继续履行", "采取补救", "违约金",
-        "损害赔偿", "定金罚则", "不可抗力", "情势变更",
-        "代位求偿", "代位行使", "债权人撤销", "债权人代位",
+        "解除合同",
+        "合同解除",
+        "撤销合同",
+        "继续履行",
+        "采取补救",
+        "违约金",
+        "损害赔偿",
+        "定金罚则",
+        "不可抗力",
+        "情势变更",
+        "代位求偿",
+        "代位行使",
+        "债权人撤销",
+        "债权人代位",
         # 主体类
-        "有限责任", "股份有限", "一人公司", "法定代表", "高级管理",
-        "忠实义务", "勤勉义务", "出资不实", "虚假出资", "抽逃出资",
-        "出资加速", "出资义务", "股权回购", "股权转让", "司法解散",
-        "公司解散", "公司清算", "破产清算", "破产重整", "破产和解",
+        "有限责任",
+        "股份有限",
+        "一人公司",
+        "法定代表",
+        "高级管理",
+        "忠实义务",
+        "勤勉义务",
+        "出资不实",
+        "虚假出资",
+        "抽逃出资",
+        "出资加速",
+        "出资义务",
+        "股权回购",
+        "股权转让",
+        "司法解散",
+        "公司解散",
+        "公司清算",
+        "破产清算",
+        "破产重整",
+        "破产和解",
         # 财产类
-        "差额填补", "补充责任", "相应责任", "出资范围", "本息范围",
-        "补充赔偿", "发起人连带", "董事责任", "监事责任", "高管责任",
+        "差额填补",
+        "补充责任",
+        "相应责任",
+        "出资范围",
+        "本息范围",
+        "补充赔偿",
+        "发起人连带",
+        "董事责任",
+        "监事责任",
+        "高管责任",
         # 担保类
-        "保证责任", "抵押担保", "质押担保", "留置担保", "担保物权",
+        "保证责任",
+        "抵押担保",
+        "质押担保",
+        "留置担保",
+        "担保物权",
         "所有权保留",
         # 诉讼/仲裁
-        "诉讼时效", "除斥期间", "管辖法院", "管辖权异议", "财产保全",
-        "证据保全", "先予执行", "执行程序", "仲裁协议",
+        "诉讼时效",
+        "除斥期间",
+        "管辖法院",
+        "管辖权异议",
+        "财产保全",
+        "证据保全",
+        "先予执行",
+        "执行程序",
+        "仲裁协议",
         # 合同类
-        "合同效力", "合同无效", "可撤销合同", "效力待定", "无权代理",
-        "表见代理", "善意取得", "不当得利", "无因管理",
+        "合同效力",
+        "合同无效",
+        "可撤销合同",
+        "效力待定",
+        "无权代理",
+        "表见代理",
+        "善意取得",
+        "不当得利",
+        "无因管理",
     )
     for t in LEGAL_4GRAM:
         if t in answer:
@@ -781,19 +772,65 @@ def calculate_coverage(answer, evidence_text):
     # (c) 答案高频 3~4 字中文 token（重复 ≥ 2 次、非停用词）
     # ------------------------------------------------------------------
     STOP_TOKENS = {
-        "那么", "但是", "然而", "或者", "以及", "如果", "因此", "所以",
-        "可以", "可能", "应当", "需要", "没有", "一个", "这样", "那样",
-        "这些", "那些", "这个", "那个", "进行", "通过", "根据", "对于",
-        "关于", "作为", "成为", "表示", "提供", "使用", "相关", "一定",
-        "已经", "不是", "不能", "不会", "一种", "两种", "以上", "以下",
-        "之内", "之前", "之后", "之间", "法律", "规定", "情况", "行为",
-        "责任", "公司", "股东", "合同", "法院",
+        "那么",
+        "但是",
+        "然而",
+        "或者",
+        "以及",
+        "如果",
+        "因此",
+        "所以",
+        "可以",
+        "可能",
+        "应当",
+        "需要",
+        "没有",
+        "一个",
+        "这样",
+        "那样",
+        "这些",
+        "那些",
+        "这个",
+        "那个",
+        "进行",
+        "通过",
+        "根据",
+        "对于",
+        "关于",
+        "作为",
+        "成为",
+        "表示",
+        "提供",
+        "使用",
+        "相关",
+        "一定",
+        "已经",
+        "不是",
+        "不能",
+        "不会",
+        "一种",
+        "两种",
+        "以上",
+        "以下",
+        "之内",
+        "之前",
+        "之后",
+        "之间",
+        "法律",
+        "规定",
+        "情况",
+        "行为",
+        "责任",
+        "公司",
+        "股东",
+        "合同",
+        "法院",
     }
     ans_cn = "".join(CN_RE.findall(answer))
-    counts: Dict[str, int] = {}
+    counts: dict[str, int] = {}
     for w in (3, 4):
         for i in range(0, max(0, len(ans_cn) - w + 1)):
-            tok = ans_cn[i:i + w]
+            tok = ans_cn[i : i + w]
             if tok in STOP_TOKENS:
                 continue
             counts[tok] = counts.get(tok, 0) + 1
@@ -808,7 +845,7 @@ def calculate_coverage(answer, evidence_text):
     ev_cn = "".join(CN_RE.findall(evidence_text))
     for w in (2, 3, 4, 5, 6):
         for i in range(0, max(0, len(ev_cn) - w + 1)):
-            EVID_TOKENS.add(ev_cn[i:i + w])
+            EVID_TOKENS.add(ev_cn[i : i + w])
 
     if not core_pairs:
         return 0.0
@@ -860,6 +897,7 @@ def is_honest_refusal(answer) -> bool:
 # 22. 推论检查
 # ============================================================
 
+
 def check_inference(answer):
 
     warnings = []
@@ -867,12 +905,8 @@ def check_inference(answer):
     answer = str(answer or "")
 
     for word in FORBIDDEN_INFERENCE:
-
         if word in answer:
-
-            warnings.append(
-                f"推论表达:{word}"
-            )
+            warnings.append(f"推论表达:{word}")
 
     return warnings
 
@@ -880,6 +914,7 @@ def check_inference(answer):
 # ============================================================
 # 23. Answer Guard 主入口
 # ============================================================
+
 
 def check_answer(
     answer,
@@ -889,124 +924,73 @@ def check_answer(
     warnings = []
 
     answer = str(answer or "")
-    evidence_text = normalize_evidence_text(
-        evidence_text
-    )
+    evidence_text = normalize_evidence_text(evidence_text)
 
     # --------------------------------------------------------
     # 1. 法律概念替换
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_semantic_replacement(
-            answer
-        )
-    )
+    warnings.extend(check_semantic_replacement(answer))
 
     # --------------------------------------------------------
     # 2. 推论表达
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_inference(
-            answer
-        )
-    )
+    warnings.extend(check_inference(answer))
 
     # --------------------------------------------------------
     # 3. 条件关系
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_conditional_relation(
-            answer
-        )
-    )
+    warnings.extend(check_conditional_relation(answer))
 
     # --------------------------------------------------------
     # 4. 法律引用强度
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_article_strength(
-            answer
-        )
-    )
+    warnings.extend(check_article_strength(answer))
 
     # --------------------------------------------------------
     # 5. 责任绑定
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_responsibility_binding(
-            answer,
-            evidence_text
-        )
-    )
+    warnings.extend(check_responsibility_binding(answer, evidence_text))
 
     # --------------------------------------------------------
     # 6. 主体扩展
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_subject_extension(
-            answer,
-            evidence_text
-        )
-    )
+    warnings.extend(check_subject_extension(answer, evidence_text))
 
     # --------------------------------------------------------
     # 7. Evidence 外扩
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_evidence_extension(
-            answer,
-            evidence_text
-        )
-    )
+    warnings.extend(check_evidence_extension(answer, evidence_text))
 
     # --------------------------------------------------------
     # 8. 来源扩展
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_source_expansion(
-            answer,
-            evidence_text
-        )
-    )
+    warnings.extend(check_source_expansion(answer, evidence_text))
 
     # --------------------------------------------------------
     # 9. Evidence 覆盖率
     # --------------------------------------------------------
 
-    coverage = calculate_coverage(
-        answer,
-        evidence_text
-    )
+    coverage = calculate_coverage(answer, evidence_text)
 
     # --------------------------------------------------------
     # 10. 法条引用
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_article_reference(
-            answer,
-            evidence_text
-        )
-    )
+    warnings.extend(check_article_reference(answer, evidence_text))
 
     # --------------------------------------------------------
     # 11. 来源检查
     # --------------------------------------------------------
 
-    warnings.extend(
-        check_source_reference(
-            answer,
-            evidence_text
-        )
-    )
+    warnings.extend(check_source_reference(answer, evidence_text))
 
     # --------------------------------------------------------
     # 去重
@@ -1015,12 +999,8 @@ def check_answer(
     unique_warnings = []
 
     for warning in warnings:
-
         if warning not in unique_warnings:
-
-            unique_warnings.append(
-                warning
-            )
+            unique_warnings.append(warning)
 
     warnings = unique_warnings
 
@@ -1033,9 +1013,9 @@ def check_answer(
     if honest:
         passed_flag = True
         coverage_report: Optional[float] = None  # 显式不适用
-        warning_report = [
-            f"（诚实拒答）{w}" for w in warnings
-        ] or ["（诚实拒答）LLM 明确声明不了解该问题，属于安全输出。"]
+        warning_report = [f"（诚实拒答）{w}" for w in warnings] or [
+            "（诚实拒答）LLM 明确声明不了解该问题，属于安全输出。"
+        ]
     else:
         # ----------------------------------------------------
         # 严重度分级（2026-10-11 Guard 调优）：
@@ -1045,27 +1025,15 @@ def check_answer(
         #     （如证据用「谁主张谁举证」表述，答案写「举证责任」），
         #     降级为提示性警告：保留展示，不参与 passed 判定。
         # ----------------------------------------------------
-        hard_warnings = [
-            w for w in warnings if not w.startswith("观点无据:")
-        ]
+        hard_warnings = [w for w in warnings if not w.startswith("观点无据:")]
         passed_flag = len(hard_warnings) == 0
         coverage_report = coverage if isinstance(coverage, (int, float)) else None
         warning_report = list(warnings)
 
     return {
-
-        "passed":
-            passed_flag,
-
-        "warning_count":
-            len(warning_report),
-
-        "warnings":
-            warning_report,
-
-        "evidence_coverage":
-            coverage_report,
-
-        "honest_refusal":
-            honest,
+        "passed": passed_flag,
+        "warning_count": len(warning_report),
+        "warnings": warning_report,
+        "evidence_coverage": coverage_report,
+        "honest_refusal": honest,
     }

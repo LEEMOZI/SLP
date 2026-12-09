@@ -10,7 +10,7 @@ DSH 会话自动推送插件：监听 `session/event`，debounce 30 秒后从本
 DSH session/event → ctx.on('session/event')
   → Debouncer(30s 无新事件才触发)
     → 解析 ~/Library/Application Support/dsh-desktop/harness/sessions/*/session-*/session.jsonl.zstd
-      → POST http://100.66.217.64:8767/bulk-push
+      → POST http://100.96.210.55:8767/bulk-push
         → session-storage-cloud SQLite 共享库
 ```
 
@@ -27,7 +27,7 @@ DSH session/event → ctx.on('session/event')
 ```yaml
 session-storage-cloud-sync:
   enabled: true
-  endpoint: http://100.66.217.64:8767/bulk-push
+  endpoint: http://100.96.210.55:8767/bulk-push
   token: abcd1234ef
   debounceMs: 30000          # 30 秒无新事件才推送
   sessionDir: ~/Library/Application Support/dsh-desktop/harness/sessions

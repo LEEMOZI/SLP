@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 session-storage-cloud MCP Server
 ================================
@@ -25,7 +24,6 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
 
 logging.basicConfig(
     level=logging.INFO,
@@ -43,6 +41,7 @@ from server import mcp  # 复用 server.py 的 6 个工具 + FastMCP 对象
 # --------------------------------------------------------------------------
 # 新增工具 7：远端推送会话
 # --------------------------------------------------------------------------
+
 
 @mcp.tool
 def push_session(
@@ -74,30 +73,27 @@ def push_session(
         created_at_ms: 会话创建时间（ms epoch，0=自动取首条消息时间）
         source: 来源标记（默认 remote，区分 import / dshevent / manual）
     """
-    result = _do_bulk_push({
-        "session_id": session_id,
-        "title": title,
-        "provider": provider,
-        "model": model,
-        "messages_json": messages_json,
-        "created_at_ms": created_at_ms,
-        "source": source,
-    })
+    result = _do_bulk_push(
+        {
+            "session_id": session_id,
+            "title": title,
+            "provider": provider,
+            "model": model,
+            "messages_json": messages_json,
+            "created_at_ms": created_at_ms,
+            "source": source,
+        }
+    )
     if not result.get("success"):
         return f"推送失败：{result.get('error')}"
-    fmt = datetime.fromtimestamp(
-        created_at_ms / 1000 if created_at_ms else time.time()
-    ).strftime("%Y-%m-%d %H:%M")
-    return (
-        f"已推送 {result['messages']} 条消息 → {session_id}\n"
-        f"标题: {title or '(无)'}\n"
-        f"时间: {fmt} | 来源: {source}"
-    )
+    fmt = datetime.fromtimestamp(created_at_ms / 1000 if created_at_ms else time.time()).strftime("%Y-%m-%d %H:%M")
+    return f"已推送 {result['messages']} 条消息 → {session_id}\n标题: {title or '(无)'}\n时间: {fmt} | 来源: {source}"
 
 
 # --------------------------------------------------------------------------
 # HTTP 传输层（复用 law-search-cloud 模式）
 # --------------------------------------------------------------------------
+
 
 def _do_bulk_push(payload: dict) -> dict:
     """纯函数：把 push_session 的核心逻辑抽出来，MCP 工具和 /bulk-push 端点共用。"""
@@ -138,8 +134,15 @@ def _do_bulk_push(payload: dict) -> dict:
                 """INSERT OR REPLACE INTO sessions
                    (session_id, title, created_at, provider, model, source, imported_at)
                    VALUES (?,?,?,?,?,?,?)""",
-                (session_id, title or f"会话 {session_id[:8]}...",
-                 created_at_ms, provider, model, source, int(time.time() * 1000)),
+                (
+                    session_id,
+                    title or f"会话 {session_id[:8]}...",
+                    created_at_ms,
+                    provider,
+                    model,
+                    source,
+                    int(time.time() * 1000),
+                ),
             )
             seq = 0
             for m in messages:
@@ -153,7 +156,17 @@ def _do_bulk_push(payload: dict) -> dict:
                        (session_id, seq, role, turn, step, content_type,
                         content, tool_name, time)
                        VALUES (?,?,?,?,?,?,?,?,?)""",
-                    (session_id, seq, role, 0, 0, content_type, content, tool_name, msg_time),
+                    (
+                        session_id,
+                        seq,
+                        role,
+                        0,
+                        0,
+                        content_type,
+                        content,
+                        tool_name,
+                        msg_time,
+                    ),
                 )
                 if content_type == "text" and content.strip():
                     conn.execute(
@@ -174,10 +187,10 @@ def _do_bulk_push(payload: dict) -> dict:
 
 def _build_wrapped_app(asgi_app, token: str, lifespan):
     """裸 ASGI app → Starlette + Bearer Token 鉴权中间件（与 law-search-cloud 同款）。"""
+    from starlette.applications import Starlette
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.responses import JSONResponse, PlainTextResponse
-    from starlette.applications import Starlette
-    from starlette.routing import Route, Mount
+    from starlette.routing import Mount, Route
 
     _token = token
 
@@ -189,12 +202,14 @@ def _build_wrapped_app(asgi_app, token: str, lifespan):
         finally:
             conn.close()
         # /health 是无鉴权公开路由：不返回 db_path，避免非回环监听时泄露目录结构（R1 安全项 10）
-        return JSONResponse({
-            "service": "session-storage",
-            "transport": "streamable-http",
-            "sessions": total,
-            "ok": True,
-        })
+        return JSONResponse(
+            {
+                "service": "session-storage",
+                "transport": "streamable-http",
+                "sessions": total,
+                "ok": True,
+            }
+        )
 
     async def _root(_request):
         msg = (
@@ -202,7 +217,7 @@ def _build_wrapped_app(asgi_app, token: str, lifespan):
             "- transport:  streamable-http\n"
             "- endpoint:   /mcp (MCP protocol) | /bulk-push (JSON POST, 插件用)\n"
             "- auth:       Bearer Token required\n"
-            f"- sessions:   (see /health)\n"
+            "- sessions:   (see /health)\n"
         )
         return PlainTextResponse(msg)
 
@@ -225,12 +240,14 @@ def _build_wrapped_app(asgi_app, token: str, lifespan):
             auth_header = request.headers.get("Authorization", "")
             if not auth_header.startswith("Bearer "):
                 return JSONResponse(
-                    {"error": "Missing or invalid Authorization header"}, status_code=401,
+                    {"error": "Missing or invalid Authorization header"},
+                    status_code=401,
                 )
             provided = auth_header[7:]
             if not secrets.compare_digest(provided, _token):
                 return JSONResponse(
-                    {"error": "Invalid bearer token"}, status_code=401,
+                    {"error": "Invalid bearer token"},
+                    status_code=401,
                 )
             return await call_next(request)
 
@@ -248,9 +265,16 @@ def _build_wrapped_app(asgi_app, token: str, lifespan):
     return wrapped
 
 
-_WEAK_TOKENS = frozenset({
-    "abcd1234ef", "local-internal-token", "changeme", "secret", "test", "token",
-})
+_WEAK_TOKENS = frozenset(
+    {
+        "abcd1234ef",
+        "local-internal-token",
+        "changeme",
+        "secret",
+        "test",
+        "token",
+    }
+)
 
 
 def _read_token_file(path: str) -> str:
@@ -283,7 +307,7 @@ def _guard_http_token(token: str, host: str, service: str) -> None:
     if token.lower() in _WEAK_TOKENS or len(token) < 16:
         print(
             f"[{service}] 拒绝启动：token 为默认/弱值（已知默认值或长度 <16）。"
-            "请改用随机长 token：python3 -c \"import secrets;print(secrets.token_hex(32))\"",
+            '请改用随机长 token：python3 -c "import secrets;print(secrets.token_hex(32))"',
             file=sys.stderr,
         )
         raise SystemExit(2)
@@ -292,17 +316,21 @@ def _guard_http_token(token: str, host: str, service: str) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="session-storage MCP cloud server")
     parser.add_argument(
-        "--transport", choices=["stdio", "http", "sse"], default="stdio",
+        "--transport",
+        choices=["stdio", "http", "sse"],
+        default="stdio",
         help="MCP transport（默认 stdio；http=streamable HTTP 远程接入）",
     )
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8767)
     parser.add_argument(
-        "--auth-token", default="",
+        "--auth-token",
+        default="",
         help="Bearer Token（HTTP/SSE 下生效；空=仅回环匿名，非回环监听时拒绝启动）",
     )
     parser.add_argument(
-        "--auth-token-from-file", default="",
+        "--auth-token-from-file",
+        default="",
         help="从文件读取 Bearer Token（首行，文件权限应 0600）；--auth-token 优先",
     )
     args = parser.parse_args()
@@ -316,11 +344,14 @@ if __name__ == "__main__":
 
     if args.transport == "http":
         import uvicorn
+
         mcp_app = mcp.http_app(transport="http")
         asgi_app = _build_wrapped_app(mcp_app, token, lifespan=mcp_app.lifespan)
         logger.info(
             "session-storage-cloud | streamable-http + Bearer Token | %s:%s/mcp | DB=%s",
-            args.host, args.port, db.DB_PATH,
+            args.host,
+            args.port,
+            db.DB_PATH,
         )
         uvicorn.run(asgi_app, host=args.host, port=args.port)
     else:

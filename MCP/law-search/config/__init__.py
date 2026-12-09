@@ -18,11 +18,11 @@ law-search 项目的唯一配置真相源（Single Source of Truth）。
     from config import LLM_MODEL, CHROMA_PATH, VERSION, ...
 """
 
-from .path_config import *
-from .model_config import *
 from .agent_policy import *
+from .llm_config import *
+from .logging_config import *
+from .model_config import *
+from .path_config import *
+from .prompt_config import *
 from .rag_config import *
 from .system_config import *
-from .prompt_config import *
-from .logging_config import *
-from .llm_config import *

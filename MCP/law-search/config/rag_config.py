@@ -13,12 +13,8 @@ EVIDENCE_WEIGHT = 0.15
 
 
 EVIDENCE_PRIORITY = {
-
     "statute": 1.0,
-
     "judicial_rule": 0.95,
-
     "court_guidance": 0.85,
-
-    "professional_view": 0.75
+    "professional_view": 0.75,
 }

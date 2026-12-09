@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 logger = logging.getLogger("law-search.observability")
 
@@ -66,67 +66,60 @@ def _init() -> None:
                 )
                 """
             )
-            conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_agent_runs_created "
-                "ON agent_runs(created_at)"
-            )
-            conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_agent_runs_case "
-                "ON agent_runs(case_id)"
-            )
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_created ON agent_runs(created_at)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_case ON agent_runs(case_id)")
         _INITIALIZED = True
 
 
 def record_run(
     *,
     kind: str = "llm",
-    case_id: Optional[str] = None,
-    client: Optional[str] = None,
-    provider: Optional[str] = None,
-    model: Optional[str] = None,
+    case_id: str | None = None,
+    client: str | None = None,
+    provider: str | None = None,
+    model: str | None = None,
     prompt_tokens: int = 0,
     output_tokens: int = 0,
     total_ms: float = 0,
-    ttft_ms: Optional[float] = None,
+    ttft_ms: float | None = None,
     status: str = "ok",
-    task_type: Optional[str] = None,
-    tool: Optional[str] = None,
-    delivery_status: Optional[str] = None,
-    error: Optional[str] = None,
-    extra: Optional[Dict[str, Any]] = None,
+    task_type: str | None = None,
+    tool: str | None = None,
+    delivery_status: str | None = None,
+    error: str | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> None:
     """写入一条运行记录；任何异常都吞掉。"""
     try:
         _init()
-        with _LOCK:
-            with _connect() as conn:
-                conn.execute(
-                    """
+        with _LOCK, _connect() as conn:
+            conn.execute(
+                """
                     INSERT INTO agent_runs (
                         created_at, kind, case_id, client, provider, model,
                         prompt_tokens, output_tokens, total_ms, ttft_ms,
                         status, task_type, tool, delivery_status, error, extra
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (
-                        time.time(),
-                        kind,
-                        case_id,
-                        client,
-                        provider,
-                        model,
-                        int(prompt_tokens or 0),
-                        int(output_tokens or 0),
-                        float(total_ms or 0),
-                        float(ttft_ms) if ttft_ms is not None else None,
-                        status,
-                        task_type,
-                        tool,
-                        delivery_status,
-                        error,
-                        json.dumps(extra or {}, ensure_ascii=False),
-                    ),
-                )
+                (
+                    time.time(),
+                    kind,
+                    case_id,
+                    client,
+                    provider,
+                    model,
+                    int(prompt_tokens or 0),
+                    int(output_tokens or 0),
+                    float(total_ms or 0),
+                    float(ttft_ms) if ttft_ms is not None else None,
+                    status,
+                    task_type,
+                    tool,
+                    delivery_status,
+                    error,
+                    json.dumps(extra or {}, ensure_ascii=False),
+                ),
+            )
     except Exception:
         logger.debug("Observability write failed", exc_info=True)
 
@@ -135,11 +128,11 @@ def record_tool(
     *,
     tool: str,
     status: str = "ok",
-    case_id: Optional[str] = None,
+    case_id: str | None = None,
     total_ms: float = 0,
-    delivery_status: Optional[str] = None,
-    error: Optional[str] = None,
-    extra: Optional[Dict[str, Any]] = None,
+    delivery_status: str | None = None,
+    error: str | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> None:
     record_run(
         kind="tool",
@@ -153,7 +146,7 @@ def record_tool(
     )
 
 
-def summarize(days: int = 7) -> Dict[str, Any]:
+def summarize(days: int = 7) -> dict[str, Any]:
     """给报表用的聚合。"""
     _init()
     since = time.time() - max(1, days) * 86400
@@ -175,7 +168,7 @@ def summarize(days: int = 7) -> Dict[str, Any]:
         idx = min(len(values) - 1, int(round(len(values) * 0.95)) - 1)
         return values[max(0, idx)]
 
-    providers: Dict[str, int] = {}
+    providers: dict[str, int] = {}
     for r in llm:
         key = r["provider"] or "unknown"
         providers[key] = providers.get(key, 0) + 1
@@ -191,14 +184,8 @@ def summarize(days: int = 7) -> Dict[str, Any]:
         "llm_providers": providers,
         "tool_calls": len(tools),
         "map_reduce_calls": len(map_reduce),
-        "map_reduce_degraded": sum(
-            1 for r in map_reduce if r["status"] == "degraded"
-        ),
-        "delivery_blocked": sum(
-            1 for r in tools if r["delivery_status"] == "blocked"
-        ),
-        "delivery_ok": sum(
-            1 for r in tools if r["delivery_status"] == "delivered"
-        ),
+        "map_reduce_degraded": sum(1 for r in map_reduce if r["status"] == "degraded"),
+        "delivery_blocked": sum(1 for r in tools if r["delivery_status"] == "blocked"),
+        "delivery_ok": sum(1 for r in tools if r["delivery_status"] == "delivered"),
         "rows": len(rows),
     }

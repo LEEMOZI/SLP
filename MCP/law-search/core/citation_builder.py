@@ -10,24 +10,27 @@ citation_type 推断统一走 evidence_schema.infer_citation_type（P0-2）。
 
 from core.common import (
     first_non_empty as _first_non_empty,
-    get_law_name as _get_law_name,
+)
+from core.common import (
     get_category as _get_category,
+)
+from core.common import (
+    get_law_name as _get_law_name,
+)
+from core.common import (
     get_role as _get_role,
 )
 from core.evidence_schema import infer_citation_type as _normalize_citation_type
+
 
 def build_citations(results):
 
     citations = []
 
     for item in results:
-
         if not isinstance(item, dict):
             continue
-        metadata = item.get(
-        "metadata",
-        {}
-    )
+        metadata = item.get("metadata", {})
 
         if not isinstance(metadata, dict):
             metadata = {}
@@ -36,10 +39,7 @@ def build_citations(results):
         # citation_type
         # ==================================================
 
-        citation_type = _normalize_citation_type(
-            item,
-            metadata
-        )
+        citation_type = _normalize_citation_type(item, metadata)
 
         # ==================================================
         # 来源文献
@@ -50,27 +50,11 @@ def build_citations(results):
         # ==================================================
 
         source_document = _first_non_empty(
-
-            item.get(
-                "source_document"
-            ),
-
-            metadata.get(
-                "source_document"
-            ),
-
-            item.get(
-                "title"
-            ),
-
-            metadata.get(
-                "document_title"
-            ),
-
-            metadata.get(
-                "filename"
-            ),
-
+            item.get("source_document"),
+            metadata.get("source_document"),
+            item.get("title"),
+            metadata.get("document_title"),
+            metadata.get("filename"),
         )
 
         # ==================================================
@@ -87,19 +71,9 @@ def build_citations(results):
         # ==================================================
 
         article = _first_non_empty(
-
-            item.get(
-                "article"
-            ),
-
-            metadata.get(
-                "citation_article"
-            ),
-
-            metadata.get(
-                "article_list"
-            ),
-
+            item.get("article"),
+            metadata.get("citation_article"),
+            metadata.get("article_list"),
         )
 
         # ==================================================
@@ -107,15 +81,8 @@ def build_citations(results):
         # ==================================================
 
         page = _first_non_empty(
-
-            item.get(
-                "page"
-            ),
-
-            metadata.get(
-                "page_number"
-            ),
-
+            item.get("page"),
+            metadata.get("page_number"),
         )
 
         # ==================================================
@@ -123,17 +90,9 @@ def build_citations(results):
         # ==================================================
 
         authority = _first_non_empty(
-
-            item.get(
-                "authority"
-            ),
-
-            metadata.get(
-                "source_priority"
-            ),
-
+            item.get("authority"),
+            metadata.get("source_priority"),
             0,
-
         )
 
         # ==================================================
@@ -149,103 +108,54 @@ def build_citations(results):
         # ==================================================
 
         content = _first_non_empty(
-
-            item.get(
-                "content"
-            ),
-
-            item.get(
-                "document"
-            ),
-
+            item.get("content"),
+            item.get("document"),
         )
 
         citation = {
-
             # =========================
             # 基础身份
             # =========================
-
-            "evidence_id":
-                item.get(
-                    "evidence_id",
-                    ""
-                ),
-
-            "citation_id":
-                "C" + str(
-                    len(citations) + 1
-                ),
-
+            "evidence_id": item.get("evidence_id", ""),
+            "citation_id": "C" + str(len(citations) + 1),
             # =========================
             # 标题 / 来源
             # =========================
-
-            "title":
-                _first_non_empty(
-                    item.get("title"),
-                    metadata.get("document_title"),
-                    metadata.get("filename"),
-                ),
-
-            "source_document":
-                source_document,
-
+            "title": _first_non_empty(
+                item.get("title"),
+                metadata.get("document_title"),
+                metadata.get("filename"),
+            ),
+            "source_document": source_document,
             # =========================
             # 法律分类
             # =========================
-
-            "category":
-                category,
-
-            "citation_level":
-                category,
-
-            "role":
-                role,
-
-            "citation_type":
-                citation_type,
-
+            "category": category,
+            "citation_level": category,
+            "role": role,
+            "citation_type": citation_type,
             # =========================
             # 法律名称
             # =========================
-
-            "law_name":
-                law_name,
-
+            "law_name": law_name,
             # =========================
             # 条文
             # =========================
-
-            "article":
-                article,
-
+            "article": article,
             # =========================
             # 页码
             # =========================
-
-            "page":
-                page,
-
+            "page": page,
             # =========================
             # 权威等级
             # =========================
-
-            "authority":
-                authority,
-
+            "authority": authority,
             # =========================
             # 原始证据内容
             # =========================
-
-            "content":
-                content,
-
+            "content": content,
         }
 
-        citations.append(
-            citation
-        )
+        citations.append(citation)
 
     return citations

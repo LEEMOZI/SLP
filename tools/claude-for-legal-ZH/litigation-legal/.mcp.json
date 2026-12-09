@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "yuandian": {
+      "type": "http",
+      "url": "https://open.chineselaw.com/mcp",
+      "title": "华宇元典法律数据",
+      "description": "法规、案例、企业与证券合规检索；连接与认证须在宿主完成，结果仍需原始法源核验。"
+    },
+    "filesystem": {
+      "type": "local",
+      "title": "本地文件系统",
+      "description": "读取案件文件、证据材料、裁判文书等本地文档。"
+    }
+  },
+  "recommendedCategories": [
+    "legal-research",
+    "case-law",
+    "court-analytics",
+    "documents"
+  ]
+}

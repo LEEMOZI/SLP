@@ -79,7 +79,7 @@ HTTP 400（insufficient system resources）。SLP 内部的 `quality` 只覆盖 
 
 | 设备 | Tailscale IP |
 |------|-------------|
-| **MAC Studio**（本机） | `100.66.217.64` |
+| **MAC Studio**（本机） | `100.96.210.55` |
 | MacBook Pro | `100.110.118.113` |
 | iPhone | `100.84.151.14` |
 
@@ -87,8 +87,8 @@ HTTP 400（insufficient system resources）。SLP 内部的 `quality` 只覆盖 
 
 | 服务 | 地址 | 说明 |
 |------|------|------|
-| LM Studio API | `http://100.66.217.64:1235/v1` | 本地大模型推理 |
-| law-search-cloud | `http://100.66.217.64:8765/mcp` | 法律检索 MCP（需 Bearer Token） |
+| LM Studio API | `http://100.96.210.55:1235/v1` | 本地大模型推理 |
+| law-search-cloud | `http://100.96.210.55:8765/mcp` | 法律检索 MCP（需 Bearer Token） |
 
 > 已实测：Tailscale IP 下 LM Studio 200 ✅ / law-search-cloud 401 鉴权正常 ✅
 

@@ -19,21 +19,21 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict
+from typing import Any
 
 # ============================================================
 # 权威度基准（authority：0-50，与既有 source_priority 量纲一致）
 # ============================================================
 
 DOC_TYPE_AUTHORITY = {
-    "law": 50,                    # 法律（公司法 / 民法典 …）
+    "law": 50,  # 法律（公司法 / 民法典 …）
     "judicial_interpretation": 46,  # 司法解释
-    "regulation": 42,             # 行政法规 / 条例
-    "departmental_rule": 38,      # 部门规章 / 监管规则 / 交易所指引
-    "case": 30,                   # 案例 / 裁判文书
-    "commentary": 26,             # 评注 / 理解与适用 / 释义
-    "contract_template": 20,      # 合同模板 / 范本
-    "practice_article": 15,       # 实务文章 / 公众号整理
+    "regulation": 42,  # 行政法规 / 条例
+    "departmental_rule": 38,  # 部门规章 / 监管规则 / 交易所指引
+    "case": 30,  # 案例 / 裁判文书
+    "commentary": 26,  # 评注 / 理解与适用 / 释义
+    "contract_template": 20,  # 合同模板 / 范本
+    "practice_article": 15,  # 实务文章 / 公众号整理
     "unknown": 0,
 }
 
@@ -43,7 +43,7 @@ DOC_TYPE_AUTHORITY = {
 
 STATUS_MULTIPLIER = {
     "current": 1.0,
-    "repealed": 0.3,   # 已废止 / 已失效 → 强降权
+    "repealed": 0.3,  # 已废止 / 已失效 → 强降权
     "unknown": 1.0,
 }
 
@@ -83,6 +83,7 @@ def _strip_ext(name: str) -> str:
 # doc_type 判定（顺序敏感：特定 → 一般）
 # ============================================================
 
+
 def _detect_doc_type(filename: str, path: str) -> str:
     fname = _strip_ext(filename)
     # 1. 合同模板（"模板/范本/协议" 强信号）
@@ -100,9 +101,7 @@ def _detect_doc_type(filename: str, path: str) -> str:
     if re.search(r"实务|培训|讲义|问答", fname):
         return "practice_article"
     # 5. 司法解释
-    if re.search(r"法释|司法解释", fname) or re.search(
-        r"最高人民法院关于.{2,30}的?(规定|解释|答复)", fname
-    ):
+    if re.search(r"法释|司法解释", fname) or re.search(r"最高人民法院关于.{2,30}的?(规定|解释|答复)", fname):
         return "judicial_interpretation"
     # 6. 行政法规 / 条例
     if re.search(r"条例|实施细则|管理规定", fname):
@@ -111,9 +110,7 @@ def _detect_doc_type(filename: str, path: str) -> str:
     if re.search(r"管理办法|办法|指引|规则|通知|公告|目录|决定", fname):
         return "departmental_rule"
     # 8. 法律（X法 / 法典）
-    if re.search(r"[\u4e00-\u9fa5]{1,8}法$", fname) or re.search(
-        r"[\u4e00-\u9fa5]{1,8}法（", fname
-    ):
+    if re.search(r"[\u4e00-\u9fa5]{1,8}法$", fname) or re.search(r"[\u4e00-\u9fa5]{1,8}法（", fname):
         return "law"
     if re.search(r"法典|中华人民共和国", fname):
         return "law"
@@ -134,7 +131,7 @@ _VERSION_PATTERNS = [
 ]
 
 
-def _detect_status_version(filename: str) -> Dict[str, str]:
+def _detect_status_version(filename: str) -> dict[str, str]:
     fname = _strip_ext(filename)
 
     if re.search(r"废止|失效", fname):
@@ -166,14 +163,14 @@ def _detect_domain(filename: str, path: str) -> str:
 # 对外主入口
 # ============================================================
 
-_MEMO: Dict[tuple, Dict[str, Any]] = {}
+_MEMO: dict[tuple, dict[str, Any]] = {}
 
 
 def classify_document(
     filename: str,
     path: str = "",
     library_name: str = "",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     按文件名 / 路径 / 库名推断文档画像。
 
@@ -210,7 +207,7 @@ def classify_document(
     return result
 
 
-def enrich_evidence_item(item: Dict[str, Any]) -> Dict[str, Any]:
+def enrich_evidence_item(item: dict[str, Any]) -> dict[str, Any]:
     """
     检索侧增强：为单个 evidence item 补全文档画像。
 
@@ -234,12 +231,7 @@ def enrich_evidence_item(item: Dict[str, Any]) -> Dict[str, Any]:
     domain = str(metadata.get("domain") or "").strip()
 
     try:
-        authority = float(
-            item.get("authority")
-            or metadata.get("authority")
-            or metadata.get("source_priority")
-            or 0
-        )
+        authority = float(item.get("authority") or metadata.get("authority") or metadata.get("source_priority") or 0)
     except (TypeError, ValueError):
         authority = 0.0
 

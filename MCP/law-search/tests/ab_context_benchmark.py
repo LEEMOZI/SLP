@@ -23,7 +23,7 @@ import time
 import urllib.request
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import fitz
 from openai import OpenAI
@@ -38,8 +38,7 @@ MODEL = "qwen/qwen3.8-27b"
 BASE_URL = "http://127.0.0.1:1234"
 API_URL = f"{BASE_URL}/v1"
 DEFAULT_PDF = (
-    "/Users/simon/Documents/2-WorkSpace/2-DeepSeek Harness/4-案件分析梳理/"
-    "（2026）京03民终13295号债权人撤销权判决书.pdf"
+    "/Users/simon/Documents/2-WorkSpace/2-DeepSeek Harness/4-案件分析梳理/（2026）京03民终13295号债权人撤销权判决书.pdf"
 )
 CONTEXTS = (65536, 131072)
 
@@ -69,9 +68,7 @@ def _model_status(model: str) -> tuple[str, int]:
         return "unavailable", 0
     for item in data:
         if item.get("id") == model:
-            return item.get("state", "unknown"), int(
-                item.get("loaded_context_length") or 0
-            )
+            return item.get("state", "unknown"), int(item.get("loaded_context_length") or 0)
     return "missing", 0
 
 
@@ -86,10 +83,18 @@ def _wait_loaded(model: str, context: int, timeout: int = 420) -> None:
     raise RuntimeError(f"model not ready: state={state} ctx={ctx}")
 
 
-def _estimate_memory(context: int) -> Optional[float]:
+def _estimate_memory(context: int) -> float | None:
     out = _lms(
-        "load", MODEL, "-c", str(context), "--gpu", "max",
-        "--parallel", "4", "--estimate-only", "-y",
+        "load",
+        MODEL,
+        "-c",
+        str(context),
+        "--gpu",
+        "max",
+        "--parallel",
+        "4",
+        "--estimate-only",
+        "-y",
     ).stdout
     for line in out.splitlines():
         if "Estimated Total Memory" in line:
@@ -103,8 +108,17 @@ def _estimate_memory(context: int) -> Optional[float]:
 def _reload(context: int, ttl: int = 3600) -> None:
     _lms("unload", MODEL)
     _lms(
-        "load", MODEL, "-c", str(context), "--gpu", "max",
-        "--parallel", "4", "--ttl", str(ttl), "-y",
+        "load",
+        MODEL,
+        "-c",
+        str(context),
+        "--gpu",
+        "max",
+        "--parallel",
+        "4",
+        "--ttl",
+        str(ttl),
+        "-y",
     )
     _wait_loaded(MODEL, context)
 
@@ -125,14 +139,14 @@ def _delta_text(delta: Any) -> str:
 
 def measure(
     client: OpenAI,
-    messages: List[Dict[str, str]],
+    messages: list[dict[str, str]],
     *,
     max_tokens: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     started = time.perf_counter()
-    ttft: Optional[float] = None
+    ttft: float | None = None
     usage = None
-    error: Optional[str] = None
+    error: str | None = None
     chars = 0
 
     try:
@@ -163,9 +177,7 @@ def measure(
         "ttft_s": round(ttft, 3) if ttft is not None else None,
         "total_s": round(time.perf_counter() - started, 2),
         "prompt_tokens": getattr(usage, "prompt_tokens", None) if usage else None,
-        "completion_tokens": (
-            getattr(usage, "completion_tokens", None) if usage else None
-        ),
+        "completion_tokens": (getattr(usage, "completion_tokens", None) if usage else None),
         "reasoning_tokens": (
             getattr(usage.completion_tokens_details, "reasoning_tokens", None)
             if usage and getattr(usage, "completion_tokens_details", None)
@@ -175,7 +187,7 @@ def measure(
     }
 
 
-def make_cases(doc: str, natural_tokens: int) -> List[Dict[str, Any]]:
+def make_cases(doc: str, natural_tokens: int) -> list[dict[str, Any]]:
     def copies_for(target: int) -> int:
         return max(1, int(target // max(1, natural_tokens)))
 
@@ -189,14 +201,14 @@ def make_cases(doc: str, natural_tokens: int) -> List[Dict[str, Any]]:
 
 def run_phase(
     doc: str,
-    cases: List[Dict[str, Any]],
+    cases: list[dict[str, Any]],
     context: int,
     *,
     max_tokens: int,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     _reload(context)
     client = OpenAI(base_url=API_URL, api_key="lm-studio", timeout=900)
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
 
     for case in cases:
         body = ("\n\n----- 卷宗分册 -----\n\n").join([doc] * case["copies"])
@@ -205,9 +217,7 @@ def run_phase(
             {"role": "user", "content": INSTRUCTION.format(body=body)},
         ]
         result = measure(client, messages, max_tokens=max_tokens)
-        result.update(
-            {"case": case["name"], "copies": case["copies"], "context": context}
-        )
+        result.update({"case": case["name"], "copies": case["copies"], "context": context})
         rows.append(result)
         print(
             f"  ctx={context:>6} case={case['name']:<9} copies={case['copies']} "
@@ -218,8 +228,8 @@ def run_phase(
     return rows
 
 
-def summarize(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
-    by_ctx: Dict[int, Dict[str, Dict[str, Any]]] = {}
+def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    by_ctx: dict[int, dict[str, dict[str, Any]]] = {}
     for row in rows:
         by_ctx.setdefault(row["context"], {})[row["case"]] = row
 
@@ -240,9 +250,7 @@ def summarize(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
                 "ttft_128k_s": b["ttft_s"],
                 "total_64k_s": a["total_s"],
                 "total_128k_s": b["total_s"],
-                "total_delta_s": (
-                    round(b["total_s"] - a["total_s"], 2) if a["ok"] and b["ok"] else None
-                ),
+                "total_delta_s": (round(b["total_s"] - a["total_s"], 2) if a["ok"] and b["ok"] else None),
                 "total_delta_pct": (
                     round((b["total_s"] - a["total_s"]) / a["total_s"] * 100, 1)
                     if a["ok"] and b["ok"] and a["total_s"]
@@ -259,12 +267,7 @@ def main() -> int:
     parser.add_argument("--max-tokens", type=int, default=256)
     parser.add_argument(
         "--out",
-        default=str(
-            BASE_DIR
-            / "tests"
-            / "results"
-            / f"ab_context_{datetime.now():%Y%m%d_%H%M}.json"
-        ),
+        default=str(BASE_DIR / "tests" / "results" / f"ab_context_{datetime.now():%Y%m%d_%H%M}.json"),
     )
     args = parser.parse_args()
 
@@ -301,14 +304,12 @@ def main() -> int:
         ", ".join(f"{c['name']}x{c['copies']}" for c in cases),
     )
 
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     restored = False
     try:
         for context in CONTEXTS:
             print(f"== phase {context} ==")
-            rows.extend(
-                run_phase(doc, cases, context, max_tokens=args.max_tokens)
-            )
+            rows.extend(run_phase(doc, cases, context, max_tokens=args.max_tokens))
     finally:
         print("restoring 128K / 24h TTL ...")
         _reload(131072, ttl=86400)

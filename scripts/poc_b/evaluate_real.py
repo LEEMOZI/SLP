@@ -84,11 +84,11 @@ def main() -> None:
     ]
     for item in results:
         table = "—" if item["table_cell_hit"] is None else f"{item['table_cell_hit']:.3f}"
-        lines.append(
-            f"| {item['id']} | {item['kind']} | {item['coverage']:.3f} | {item['cer']:.3f} | {table} |"
-        )
+        lines.append(f"| {item['id']} | {item['kind']} | {item['coverage']:.3f} | {item['cer']:.3f} | {table} |")
     lines.append("")
-    lines.append(f"**总体**：覆盖 {summary['coverage']:.3f}，平均 CER {summary['mean_cer']:.3f}，样本 {summary['samples']}。")
+    lines.append(
+        f"**总体**：覆盖 {summary['coverage']:.3f}，平均 CER {summary['mean_cer']:.3f}，样本 {summary['samples']}。"
+    )
     (out_dir / f"result-real-{args.engine}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("written:", out_dir / f"result-real-{args.engine}.md")
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 logger = logging.getLogger("law-search")
 
@@ -26,13 +26,14 @@ def _get_tavily_key() -> str:
 
     # 密钥文件回退（与 llm_config.py 的 _env() 逻辑一致）
     from pathlib import Path
+
     candidates = [
         os.path.expanduser("~/.dsh/secrets/tavily_api_key"),
         str(Path(__file__).resolve().parent.parent / ".secrets" / "tavily_api_key"),
     ]
     for secret_file in candidates:
         try:
-            with open(secret_file, "r", encoding="utf-8") as f:
+            with open(secret_file, encoding="utf-8") as f:
                 stripped = f.read().strip()
                 if stripped:
                     return stripped
@@ -47,7 +48,7 @@ def web_search(
     search_depth: str = "basic",
     include_answer: bool = True,
     topic: str = "general",
-) -> Tuple[str, Dict[str, Any]]:
+) -> tuple[str, dict[str, Any]]:
     """
     调用 Tavily Search API 进行网络搜索。
 
@@ -73,7 +74,7 @@ def web_search(
         from tavily import TavilyClient
     except ImportError:
         error_msg = "tavily-python 未安装。请运行 pip install tavily-python。"
-        logger.error("web_search | %s", error_msg)
+        logger.exception("web_search | %s", error_msg)
         return error_msg, {"error": "sdk_not_installed"}
 
     logger.info("web_search | query=%s | depth=%s | max=%d", query, search_depth, max_results)
@@ -89,7 +90,7 @@ def web_search(
         )
 
         # 构建适合 LLM 消费的文本
-        parts: List[str] = []
+        parts: list[str] = []
 
         # Tavily AI 生成的摘要（如果有）
         answer = response.get("answer", "")
@@ -103,12 +104,7 @@ def web_search(
             url = r.get("url", "")
             content = r.get("content", "")
             score = r.get("score", 0)
-            parts.append(
-                f"【结果 {i}】{title}\n"
-                f"来源：{url}\n"
-                f"相关度：{score:.2f}\n"
-                f"内容：{content}\n"
-            )
+            parts.append(f"【结果 {i}】{title}\n来源：{url}\n相关度：{score:.2f}\n内容：{content}\n")
 
         formatted = "\n---\n".join(parts) if parts else "未找到相关结果。"
 

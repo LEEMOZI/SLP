@@ -104,7 +104,7 @@
       config:
         serverName: law-search-cloud
         transport: streamable-http
-        url: http://100.66.217.64:8765/mcp
+        url: http://100.96.210.55:8765/mcp
         headers:
           Authorization: 'Bearer REPLACE_WITH_SLP_MCP_TOKEN'
 
@@ -134,6 +134,6 @@
       config:
         serverName: judgment-search
         transport: streamable-http
-        url: http://100.66.217.64:8766/mcp
+        url: http://100.96.210.55:8766/mcp
         headers:
           Authorization: 'Bearer REPLACE_WITH_SLP_MCP_TOKEN'

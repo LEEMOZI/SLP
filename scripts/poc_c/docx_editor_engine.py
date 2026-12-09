@@ -12,6 +12,7 @@ Mapping from manifest cases to library calls:
 - replace_with empty → doc.delete(hit); otherwise doc.replace(hit, replace_with).
 - save(out) writes the redlined copy; the fixture file is never touched.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,6 +30,7 @@ from docx_editor import (
 
 class EngineRejected(Exception):
     """Adapter-level refusal (unmatched/ambiguous), mirrors mock_engine semantics."""
+
 
 ENGINE = f"docx-editor {pkg_version('docx-editor')}"
 AUTHOR = "SLP PoC Engine"
@@ -82,9 +84,7 @@ def main() -> None:
 
     report = {"engine": ENGINE, "author": AUTHOR, "cases": report_cases}
     report_path = Path(args.report) if args.report else outdir / "engine-report.json"
-    report_path.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("report:", report_path)
 
 

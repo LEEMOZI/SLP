@@ -30,13 +30,11 @@ def main() -> int:
 
     print(f"观测库: {data['db']}")
     print(f"窗口: 最近 {data['days']} 天")
-    print(f"LLM 调用: {data['llm_calls']}，成功: {data['llm_ok']}，"
-          f"成功率: {data['llm_success_rate']}")
+    print(f"LLM 调用: {data['llm_calls']}，成功: {data['llm_ok']}，成功率: {data['llm_success_rate']}")
     print(f"LLM P95: {data['llm_p95_ms']} ms，最大: {data['llm_max_ms']} ms")
     print(f"Provider 分布: {data['llm_providers']}")
     print(f"工具调用: {data['tool_calls']}")
-    print(f"Map-reduce: {data['map_reduce_calls']} 次，"
-          f"降级: {data['map_reduce_degraded']} 次")
+    print(f"Map-reduce: {data['map_reduce_calls']} 次，降级: {data['map_reduce_degraded']} 次")
     print(f"交付成功: {data['delivery_ok']}，阻断: {data['delivery_blocked']}")
     return 0
 

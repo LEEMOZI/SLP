@@ -2,9 +2,10 @@ import os
 import re
 import sqlite3
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 RANK_WINDOW = 20000
 _CJK_RE = re.compile(r"([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+)")
@@ -28,7 +29,7 @@ def _seg(value: str) -> str:
     return _CJK_RE.sub(lambda match: " ".join(match.group(1)), value) if value else ""
 
 
-def _query_terms(query: str) -> List[str]:
+def _query_terms(query: str) -> list[str]:
     words = [word for word in re.split(r"\s+", query.strip()) if word]
     if len(words) == 1 and len(words[0]) >= 8:
         parts = [part.strip() for part in _SENTENCE_SPLIT.split(words[0]) if len(part.strip()) >= 2]
@@ -37,10 +38,8 @@ def _query_terms(query: str) -> List[str]:
     return words
 
 
-def _fts_expression(terms: List[str], operator: str) -> str:
-    return (" {} ".format(operator)).join(
-        '"{}"'.format(_seg(term).replace('"', '""')) for term in terms
-    )
+def _fts_expression(terms: list[str], operator: str) -> str:
+    return (f" {operator} ").join('"{}"'.format(_seg(term).replace('"', '""')) for term in terms)
 
 
 def _decompress(data: bytes) -> str:
@@ -49,7 +48,7 @@ def _decompress(data: bytes) -> str:
     return zstandard.ZstdDecompressor().decompress(data).decode("utf-8", errors="replace")
 
 
-def _highlight(text: str, terms: List[str], width: int = 120) -> str:
+def _highlight(text: str, terms: list[str], width: int = 120) -> str:
     positions = [(text.find(term), term) for term in terms]
     positions = [(position, term) for position, term in positions if position >= 0]
     if not positions:
@@ -62,7 +61,7 @@ def _highlight(text: str, terms: List[str], width: int = 120) -> str:
 
 def _like_value(value: str) -> str:
     escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return "%{}%".format(escaped)
+    return f"%{escaped}%"
 
 
 def _readonly_connection(path: Path) -> sqlite3.Connection:
@@ -84,7 +83,7 @@ def _year_done(path: Path) -> bool:
         return False
 
 
-def _metadata(row: sqlite3.Row) -> Dict[str, Any]:
+def _metadata(row: sqlite3.Row) -> dict[str, Any]:
     return {
         "case_number": row["ah"] or "",
         "case_name": row["ajmc"] or "",
@@ -94,7 +93,7 @@ def _metadata(row: sqlite3.Row) -> Dict[str, Any]:
         "procedure": row["slcx"] or "",
         "judgment_date": row["cprq"] or "",
         "cause": row["ay"] or "",
-        "legal_basis": row["fl"] if "fl" in row.keys() else "",
+        "legal_basis": row.get("fl", ""),
         "full_text_length": row["nr_len"] or 0,
     }
 
@@ -103,10 +102,10 @@ def _result(
     year: int,
     row: sqlite3.Row,
     text: str,
-    terms: List[str],
+    terms: list[str],
     match_type: str,
     full_text: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     metadata = _metadata(row)
     partial = match_type == "or"
     return {
@@ -130,7 +129,7 @@ class JudgmentEngine:
         self,
         db_dir: Path,
         deadline_s: float = 45.0,
-        workers: Optional[int] = None,
+        workers: int | None = None,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         self.db_dir = db_dir.expanduser().resolve()
@@ -143,7 +142,7 @@ class JudgmentEngine:
         self.workers = max(1, min(int(workers), 8))
         self.clock = clock
 
-    def _available_dbs(self) -> List[Tuple[int, Path]]:
+    def _available_dbs(self) -> list[tuple[int, Path]]:
         try:
             paths = list(self.db_dir.iterdir())
         except OSError:
@@ -158,12 +157,12 @@ class JudgmentEngine:
     def search(
         self,
         query: str,
-        year_from: Optional[int] = None,
-        year_to: Optional[int] = None,
+        year_from: int | None = None,
+        year_to: int | None = None,
         court: str = "",
         cause: str = "",
         limit: int = 10,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         query = query.strip()
         terms = _query_terms(query)
         limit = max(1, min(int(limit or 10), 50))
@@ -173,8 +172,7 @@ class JudgmentEngine:
         selected = [
             (year, path)
             for year, path in self._available_dbs()
-            if (year_from is None or year >= year_from)
-            and (year_to is None or year <= year_to)
+            if (year_from is None or year >= year_from) and (year_to is None or year <= year_to)
         ]
         filters = {
             "year_from": year_from,
@@ -256,11 +254,17 @@ class JudgmentEngine:
         elif unavailable == len(selected):
             status = "failed"
             coverage_status = "failed"
-            error = {"code": "all_databases_unavailable", "message": "所选年份库均不可用"}
+            error = {
+                "code": "all_databases_unavailable",
+                "message": "所选年份库均不可用",
+            }
         elif unavailable:
             status = "partial"
             coverage_status = "partial"
-            error = {"code": "partial_source_failure", "message": "部分年份库未完成检索"}
+            error = {
+                "code": "partial_source_failure",
+                "message": "部分年份库未完成检索",
+            }
         else:
             status = "success"
             coverage_status = "completed"
@@ -285,9 +289,7 @@ class JudgmentEngine:
             "error": error,
         }
 
-    def _empty_response(
-        self, query: str, filters: Dict[str, Any], code: str
-    ) -> Dict[str, Any]:
+    def _empty_response(self, query: str, filters: dict[str, Any], code: str) -> dict[str, Any]:
         return {
             "source": "judgments",
             "status": "failed",
@@ -311,14 +313,14 @@ class JudgmentEngine:
         self,
         year: int,
         path: Path,
-        terms: List[str],
+        terms: list[str],
         and_expression: str,
         or_expression: str,
         court: str,
         cause: str,
         limit: int,
         deadline: float,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         base = {
             "year": year,
             "status": "timeout",
@@ -328,15 +330,16 @@ class JudgmentEngine:
             "executed_queries": [],
         }
         if self.clock() >= deadline:
-            base["error"] = {"code": "deadline_exceeded", "message": "该年份检索超出时间预算"}
+            base["error"] = {
+                "code": "deadline_exceeded",
+                "message": "该年份检索超出时间预算",
+            }
             return base
         connection = None
         executed = []
         try:
             connection = _readonly_connection(path)
-            connection.set_progress_handler(
-                lambda: 1 if self.clock() >= deadline else 0, 1000
-            )
+            connection.set_progress_handler(lambda: 1 if self.clock() >= deadline else 0, 1000)
             per_db = max(limit, 20)
             fetch_cap = min(per_db * 10, 20000)
             match_type = "and"
@@ -367,9 +370,7 @@ class JudgmentEngine:
             rows = self._filtered_rows(connection, top_rids, court, cause, per_db)
             results = []
             for row in rows:
-                blob_row = connection.execute(
-                    "SELECT nr_zst FROM docs WHERE id=?", (row["id"],)
-                ).fetchone()
+                blob_row = connection.execute("SELECT nr_zst FROM docs WHERE id=?", (row["id"],)).fetchone()
                 if blob_row is None:
                     continue
                 text = _decompress(blob_row["nr_zst"])
@@ -402,7 +403,10 @@ class JudgmentEngine:
                 {
                     "status": "failed",
                     "executed_queries": executed,
-                    "error": {"code": "database_failed", "message": "该年份裁判文书库检索失败"},
+                    "error": {
+                        "code": "database_failed",
+                        "message": "该年份裁判文书库检索失败",
+                    },
                 }
             )
             return base
@@ -410,9 +414,7 @@ class JudgmentEngine:
             if connection is not None:
                 connection.close()
 
-    def _rank_rowids(
-        self, connection: sqlite3.Connection, expression: str, fetch_cap: int
-    ) -> List[int]:
+    def _rank_rowids(self, connection: sqlite3.Connection, expression: str, fetch_cap: int) -> list[int]:
         over_cap = connection.execute(
             "SELECT EXISTS(SELECT 1 FROM docs_fts WHERE docs_fts MATCH ? LIMIT 1 OFFSET ?)",
             (expression, RANK_WINDOW),
@@ -421,8 +423,7 @@ class JudgmentEngine:
         return [
             row[0]
             for row in connection.execute(
-                "SELECT rowid FROM docs_fts WHERE docs_fts MATCH ? "
-                "ORDER BY {} LIMIT ?".format(order),
+                f"SELECT rowid FROM docs_fts WHERE docs_fts MATCH ? ORDER BY {order} LIMIT ?",
                 (expression, fetch_cap),
             ).fetchall()
         ]
@@ -430,11 +431,11 @@ class JudgmentEngine:
     def _filtered_rows(
         self,
         connection: sqlite3.Connection,
-        rowids: List[int],
+        rowids: list[int],
         court: str,
         cause: str,
         limit: int,
-    ) -> List[sqlite3.Row]:
+    ) -> list[sqlite3.Row]:
         if not rowids:
             return []
         conditions = []
@@ -447,12 +448,9 @@ class JudgmentEngine:
             params.append(_like_value(cause.strip()))
         placeholders = ",".join("?" for _ in rowids)
         suffix = " AND " + " AND ".join(conditions) if conditions else ""
-        columns = (
-            "d.id, d.ah, d.ajmc, d.fy, d.ssdq, d.ajlx, d.slcx, d.cprq, "
-            "d.ay, d.fl, d.nr_len"
-        )
+        columns = "d.id, d.ah, d.ajmc, d.fy, d.ssdq, d.ajlx, d.slcx, d.cprq, d.ay, d.fl, d.nr_len"
         cursor = connection.execute(
-            "SELECT {} FROM docs d WHERE d.id IN ({}){}".format(columns, placeholders, suffix),
+            f"SELECT {columns} FROM docs d WHERE d.id IN ({placeholders}){suffix}",
             params,
         )
         by_id = {row["id"]: row for row in cursor}
@@ -465,12 +463,12 @@ class JudgmentEngine:
                     break
         return selected
 
-    def read_source(self, year: int, rowid: int) -> Dict[str, Any]:
+    def read_source(self, year: int, rowid: int) -> dict[str, Any]:
         if isinstance(year, bool) or not isinstance(year, int) or not 1000 <= year <= 9999:
             raise InvalidSourceReference("年份无效")
         if isinstance(rowid, bool) or not isinstance(rowid, int) or rowid < 1:
             raise InvalidSourceReference("rowid 无效")
-        path = (self.db_dir / "judgments_{:04d}.db".format(year)).resolve()
+        path = (self.db_dir / f"judgments_{year:04d}.db").resolve()
         if path.parent != self.db_dir or not path.is_file():
             raise SourceNotFound("来源不存在")
         try:

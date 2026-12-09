@@ -4,6 +4,7 @@
 Used only to prove the checker catches silent rewrites. It always reports
 status "ok" and never creates w:ins/w:del.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -60,9 +61,7 @@ def main() -> None:
 
     report = {"engine": "naive-engine", "author": "naive", "cases": report_cases}
     report_path = Path(args.report) if args.report else outdir / "engine-report.json"
-    report_path.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("report:", report_path)
 
 

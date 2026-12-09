@@ -3,12 +3,12 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field, StrictInt, constr
+from pydantic import BaseModel, constr, Field, StrictInt
 
 from . import parser as parser_module
 from .judgments import (
@@ -17,13 +17,13 @@ from .judgments import (
     SourceNotFound,
     SourceUnavailable,
 )
-from .parser import MaterialParser, PARSER_VERSION, ParserLimits
-from .retrieval import search as retrieval_search
 from .litigation_generator import (
     LitigationGenerationError,
     LitigationGenerator,
     LitigationRequest,
 )
+from .parser import MaterialParser, PARSER_VERSION, ParserLimits
+from .retrieval import search as retrieval_search
 from .review_generator import (
     ReviewGenerationError,
     ReviewGenerator,
@@ -89,13 +89,13 @@ class ParseRequest(BaseModel):
 class SearchRequest(BaseModel):
     query: constr(strip_whitespace=True, min_length=1, max_length=2000)
     limit: StrictInt = Field(default=8, ge=1, le=50)
-    filters: Dict[str, Any] = Field(default_factory=dict)
+    filters: dict[str, Any] = Field(default_factory=dict)
 
 
 class JudgmentSearchRequest(BaseModel):
     query: constr(strip_whitespace=True, min_length=1, max_length=2000)
-    year_from: Optional[StrictInt] = Field(default=None, ge=1000, le=9999)
-    year_to: Optional[StrictInt] = Field(default=None, ge=1000, le=9999)
+    year_from: StrictInt | None = Field(default=None, ge=1000, le=9999)
+    year_to: StrictInt | None = Field(default=None, ge=1000, le=9999)
     court: constr(strip_whitespace=True, max_length=200) = ""
     cause: constr(strip_whitespace=True, max_length=200) = ""
     limit: StrictInt = Field(default=10, ge=1, le=50)
@@ -107,28 +107,22 @@ class JudgmentSourceRequest(BaseModel):
 
 
 def create_app(
-    settings: Optional[AdapterSettings] = None,
-    material_parser: Optional[MaterialParser] = None,
+    settings: AdapterSettings | None = None,
+    material_parser: MaterialParser | None = None,
     retriever: Any = None,
-    judgment_engine: Optional[JudgmentEngine] = None,
-    summary_generator: Optional[SummaryGenerator] = None,
-    review_generator: Optional[ReviewGenerator] = None,
-    litigation_generator: Optional[LitigationGenerator] = None,
+    judgment_engine: JudgmentEngine | None = None,
+    summary_generator: SummaryGenerator | None = None,
+    review_generator: ReviewGenerator | None = None,
+    litigation_generator: LitigationGenerator | None = None,
 ) -> FastAPI:
     settings = settings or AdapterSettings.from_env()
-    material_parser = material_parser or MaterialParser(
-        settings.material_root, settings.parser_limits
-    )
+    material_parser = material_parser or MaterialParser(settings.material_root, settings.parser_limits)
     judgment_engine = judgment_engine or JudgmentEngine(
         settings.judgment_db_dir, deadline_s=settings.judgment_deadline_s
     )
     summary_generator = summary_generator or SummaryGenerator(settings.summary)
-    review_generator = review_generator or ReviewGenerator(
-        settings=settings.summary, retriever=retriever
-    )
-    litigation_generator = litigation_generator or LitigationGenerator(
-        settings=settings.summary, retriever=retriever
-    )
+    review_generator = review_generator or ReviewGenerator(settings=settings.summary, retriever=retriever)
+    litigation_generator = litigation_generator or LitigationGenerator(settings=settings.summary, retriever=retriever)
     app = FastAPI(title="SLP Capability Adapter", version=APP_VERSION)
     app.state.settings = settings
     app.state.material_parser = material_parser
@@ -140,11 +134,7 @@ def create_app(
 
     @app.middleware("http")
     async def internal_token_auth(request: Request, call_next):
-        if (
-            settings.token
-            and request.url.path.startswith("/v1/")
-            and request.url.path != "/v1/capabilities"
-        ):
+        if settings.token and request.url.path.startswith("/v1/") and request.url.path != "/v1/capabilities":
             supplied = request.headers.get("X-SLP-Internal-Token", "")
             if not hmac.compare_digest(supplied, settings.token):
                 return JSONResponse(status_code=401, content={"detail": "未授权"})
@@ -159,7 +149,7 @@ def create_app(
         return JSONResponse(status_code=500, content={"detail": "内部能力调用失败"})
 
     @app.get("/v1/capabilities")
-    def capabilities() -> Dict[str, Any]:
+    def capabilities() -> dict[str, Any]:
         sources = [
             {"id": "law", "status": "lazy"},
             {"id": "guiding_cases", "status": "lazy"},
@@ -194,20 +184,26 @@ def create_app(
                 ):
                     yield json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n"
             except Exception:
-                yield json.dumps(
-                    {
-                        "type": "error",
-                        "material_id": payload.material_id,
-                        "parse_version_id": payload.parse_version_id,
-                        "status": "failed",
-                        "error": {"code": "parse_failed", "message": "材料解析失败"},
-                    },
-                    ensure_ascii=False,
-                ) + "\n"
+                yield (
+                    json.dumps(
+                        {
+                            "type": "error",
+                            "material_id": payload.material_id,
+                            "parse_version_id": payload.parse_version_id,
+                            "status": "failed",
+                            "error": {
+                                "code": "parse_failed",
+                                "message": "材料解析失败",
+                            },
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
 
         return StreamingResponse(events(), media_type="application/x-ndjson")
 
-    def run_retrieval(source: str, payload: SearchRequest) -> Dict[str, Any]:
+    def run_retrieval(source: str, payload: SearchRequest) -> dict[str, Any]:
         return retrieval_search(
             source,
             payload.query,
@@ -217,27 +213,26 @@ def create_app(
         )
 
     @app.post("/v1/search/law")
-    def search_law(payload: SearchRequest) -> Dict[str, Any]:
+    def search_law(payload: SearchRequest) -> dict[str, Any]:
         return run_retrieval("law", payload)
 
     @app.post("/v1/search/guiding-cases")
-    def search_guiding_cases(payload: SearchRequest) -> Dict[str, Any]:
+    def search_guiding_cases(payload: SearchRequest) -> dict[str, Any]:
         return run_retrieval("guiding_cases", payload)
 
     @app.post("/v1/search/reference")
-    def search_reference(payload: SearchRequest) -> Dict[str, Any]:
+    def search_reference(payload: SearchRequest) -> dict[str, Any]:
         return run_retrieval("reference", payload)
 
     @app.post("/v1/search/judgments")
-    def search_judgments(payload: JudgmentSearchRequest) -> Dict[str, Any]:
-        if (
-            payload.year_from is not None
-            and payload.year_to is not None
-            and payload.year_from > payload.year_to
-        ):
+    def search_judgments(payload: JudgmentSearchRequest) -> dict[str, Any]:
+        if payload.year_from is not None and payload.year_to is not None and payload.year_from > payload.year_to:
             raise HTTPException(
                 status_code=422,
-                detail={"code": "invalid_year_range", "message": "起始年份不能晚于结束年份"},
+                detail={
+                    "code": "invalid_year_range",
+                    "message": "起始年份不能晚于结束年份",
+                },
             )
         return judgment_engine.search(
             payload.query,
@@ -249,7 +244,7 @@ def create_app(
         )
 
     @app.post("/v1/judgments/source")
-    def judgment_source(payload: JudgmentSourceRequest) -> Dict[str, Any]:
+    def judgment_source(payload: JudgmentSourceRequest) -> dict[str, Any]:
         try:
             return judgment_engine.read_source(payload.year, payload.rowid)
         except InvalidSourceReference as error:

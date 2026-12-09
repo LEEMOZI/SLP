@@ -16,12 +16,12 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
-
+from typing import Any
 
 # ============================================================
 # Safe Float
 # ============================================================
+
 
 def safe_float(value: Any, default: float = 0.0) -> float:
     """安全转换为 float；bool 被视为非数字（避免 True → 1.0 这类语义错误）。"""
@@ -42,6 +42,7 @@ def safe_float(value: Any, default: float = 0.0) -> float:
 # Safe String
 # ============================================================
 
+
 def safe_string(value: Any, default: str = "") -> str:
     """安全转字符串并 strip；None 返回 default。"""
 
@@ -60,6 +61,7 @@ def safe_string(value: Any, default: str = "") -> str:
 # ============================================================
 # First Non Empty
 # ============================================================
+
 
 def first_non_empty(*values: Any) -> Any:
     """
@@ -88,7 +90,8 @@ def first_non_empty(*values: Any) -> Any:
 # Get Metadata
 # ============================================================
 
-def get_metadata(item: Dict[str, Any]) -> Dict[str, Any]:
+
+def get_metadata(item: dict[str, Any]) -> dict[str, Any]:
     """
     安全读取 evidence item 的 metadata 子字典。
 
@@ -107,7 +110,8 @@ def get_metadata(item: Dict[str, Any]) -> Dict[str, Any]:
 # Get Explicit Identity
 # ============================================================
 
-def get_identity(item: Dict[str, Any]) -> str:
+
+def get_identity(item: dict[str, Any]) -> str:
     """
     读取「明确声明的法律身份」。
 
@@ -133,6 +137,7 @@ def get_identity(item: Dict[str, Any]) -> str:
 # ============================================================
 # Normalize Identity
 # ============================================================
+
 
 def normalize_identity(identity: Any) -> str:
     """
@@ -225,6 +230,7 @@ ROLE_TOKEN_MAP = {
 # 共享字段提取（builder / formatter / fusion 三处级联去重）
 # ============================================================
 
+
 def get_law_name(item: Any) -> Any:
     """law_name 4 字段优先级：item.law_name > metadata.law_name
     > item.citation_name > metadata.citation_name。"""
@@ -252,14 +258,7 @@ def wrap_law_name(name: Any) -> Any:
     if not name:
         return name
     name = str(name).strip()
-    if (
-        not name
-        or "《" in name
-        or name.startswith("关联资料")
-        or "：" in name
-        or ":" in name
-        or len(name) > 30
-    ):
+    if not name or "《" in name or name.startswith("关联资料") or "：" in name or ":" in name or len(name) > 30:
         return name
     lowered = name.lower()
     doc_exts = (".docx", ".doc", ".pdf", ".xlsx", ".pptx", ".txt", ".md")

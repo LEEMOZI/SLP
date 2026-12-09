@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 core.query_understanding
 ========================
@@ -24,15 +23,23 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # ==========================================================================
 # 法律同义词表（按「规范化核心词」→ 同义词集合 存储，命中时用核心词做替换）
 # ==========================================================================
 
-SYNONYM_GROUPS: Dict[str, Tuple[str, ...]] = {
-    "出资不实": ("出资不实", "虚假出资", "出资瑕疵", "未足额出资", "出资不足", "未实缴",
-                 "未按时出资", "缴纳出资不实"),
+SYNONYM_GROUPS: dict[str, tuple[str, ...]] = {
+    "出资不实": (
+        "出资不实",
+        "虚假出资",
+        "出资瑕疵",
+        "未足额出资",
+        "出资不足",
+        "未实缴",
+        "未按时出资",
+        "缴纳出资不实",
+    ),
     "抽逃出资": ("抽逃出资", "抽回出资", "抽逃注册资本", "抽资"),
     "连带责任": ("连带责任", "连带赔偿责任", "连带清偿责任", "承担连带责任"),
     "股东": ("股东", "出资人", "投资者", "持股人"),
@@ -42,7 +49,12 @@ SYNONYM_GROUPS: Dict[str, Tuple[str, ...]] = {
     "公司章程": ("公司章程", "章程", "公司的章程"),
     "公司法": ("公司法", "中华人民共和国公司法", "中国公司法"),
     "民法典": ("民法典", "中华人民共和国民法典", "民法通则", "民总", "民法总则"),
-    "民事诉讼法": ("民事诉讼法", "民诉法", "民事诉讼程序法", "中华人民共和国民事诉讼法"),
+    "民事诉讼法": (
+        "民事诉讼法",
+        "民诉法",
+        "民事诉讼程序法",
+        "中华人民共和国民事诉讼法",
+    ),
     "劳动合同法": ("劳动合同法", "劳动法", "劳动合同", "中华人民共和国劳动合同法"),
     "破产法": ("破产法", "企业破产法", "破产程序"),
     "诉讼时效": ("诉讼时效", "时效", "诉讼时效期间", "除斥期间"),
@@ -65,36 +77,98 @@ SYNONYM_GROUPS: Dict[str, Tuple[str, ...]] = {
     "子公司": ("子公司", "全资子公司", "控股子公司"),
     "公司解散": ("公司解散", "解散公司", "公司清算", "司法解散"),
     "股东会": ("股东会", "股东大会", "股东会议"),
-    "出资加速到期": ("出资加速到期", "加速到期", "注册资本加速到期", "出资义务加速到期"),
+    "出资加速到期": (
+        "出资加速到期",
+        "加速到期",
+        "注册资本加速到期",
+        "出资义务加速到期",
+    ),
     "法人人格否认": ("法人人格否认", "人格否认", "刺破公司面纱", "揭开公司面纱"),
 }
 
 # 倒排 index：「同义词 token → 规范化核心词」，查找 O(1)
-_SYNONYM_INDEX: Dict[str, str] = {}
+_SYNONYM_INDEX: dict[str, str] = {}
 for _canonical, _variants in SYNONYM_GROUPS.items():
     for _v in _variants:
         _SYNONYM_INDEX.setdefault(_v, _canonical)
 
 # 按长度降序，保证「出资不实」比「出资」先匹配，避免切片错误
-_SYNONYM_TOKENS: Tuple[str, ...] = tuple(
-    sorted(_SYNONYM_INDEX.keys(), key=len, reverse=True)
-)
+_SYNONYM_TOKENS: tuple[str, ...] = tuple(sorted(_SYNONYM_INDEX.keys(), key=len, reverse=True))
 
 
 # ==========================================================================
 # 停用词（中文法律问答常见无信息量词；仅用于备用扩展查询，不影响主查询）
 # ==========================================================================
 
-STOPWORDS = frozenset([
-    "请", "请问", "我想", "帮我", "一下", "什么是", "什么叫", "是否", "是不是",
-    "应该", "应当", "需要", "可以", "可能", "如果", "假如", "假设", "那么",
-    "在这种情况下", "这种", "那种", "这些", "那些", "这个", "那个",
-    "想知道", "咨询", "咨询一下", "想咨询", "了解", "想了解一下", "解答",
-    "告诉", "解释", "解释一下", "说明", "说明一下", "给出", "回答",
-    "关于", "对于", "针对", "涉及", "方面", "问题", "法律问题", "相关",
-    "怎么", "如何", "为什么", "多少", "几", "呢", "吗", "吧", "啊",
-    "了", "的", "和", "与", "及", "或", "等", "等等", "之类",
-])
+STOPWORDS = frozenset(
+    [
+        "请",
+        "请问",
+        "我想",
+        "帮我",
+        "一下",
+        "什么是",
+        "什么叫",
+        "是否",
+        "是不是",
+        "应该",
+        "应当",
+        "需要",
+        "可以",
+        "可能",
+        "如果",
+        "假如",
+        "假设",
+        "那么",
+        "在这种情况下",
+        "这种",
+        "那种",
+        "这些",
+        "那些",
+        "这个",
+        "那个",
+        "想知道",
+        "咨询",
+        "咨询一下",
+        "想咨询",
+        "了解",
+        "想了解一下",
+        "解答",
+        "告诉",
+        "解释",
+        "解释一下",
+        "说明",
+        "说明一下",
+        "给出",
+        "回答",
+        "关于",
+        "对于",
+        "针对",
+        "涉及",
+        "方面",
+        "问题",
+        "法律问题",
+        "相关",
+        "怎么",
+        "如何",
+        "为什么",
+        "多少",
+        "几",
+        "呢",
+        "吗",
+        "吧",
+        "啊",
+        "了",
+        "的",
+        "和",
+        "与",
+        "及",
+        "或",
+        "等",
+        "等等",
+        "之类",
+    ]
+)
 
 
 # ==========================================================================
@@ -102,7 +176,7 @@ STOPWORDS = frozenset([
 # 不直接 import 保持 QU 层独立性）
 # ==========================================================================
 
-LAW_NAME_CANONICAL: Dict[str, str] = {
+LAW_NAME_CANONICAL: dict[str, str] = {
     "公司法": "公司法",
     "中华人民共和国公司法": "公司法",
     "有限责任公司": "公司法",
@@ -174,9 +248,7 @@ LAW_NAME_CANONICAL: Dict[str, str] = {
     "勤勉义务": "公司法",
     "劳动合同解除": "劳动合同法",
     "劳动合同": "劳动合同法",
-    "劳动仲裁": "劳动争议调解仲裁法",
     "劳动争议": "劳动争议调解仲裁法",
-    "工伤": "工伤保险条例",
     "财产保全": "民事诉讼法",
     "证据保全": "民事诉讼法",
     "管辖权异议": "民事诉讼法",
@@ -198,9 +270,7 @@ LAW_NAME_CANONICAL: Dict[str, str] = {
     "合同无效": "民法典",
 }
 
-LAW_NAME_TOKENS: Tuple[str, ...] = tuple(
-    sorted(LAW_NAME_CANONICAL.keys(), key=len, reverse=True)
-)
+LAW_NAME_TOKENS: tuple[str, ...] = tuple(sorted(LAW_NAME_CANONICAL.keys(), key=len, reverse=True))
 
 
 # ==========================================================================
@@ -209,19 +279,27 @@ LAW_NAME_TOKENS: Tuple[str, ...] = tuple(
 
 # 完整形态：「第 一~三百九十九 条/款/项」+ 简写「3条 / 第三款 / 第五项」
 _ART_NUM = r"([0-9０-９零一二三四五六七八九十百千万两]{1,10})"
-_ARTICLE_PATTERN_FULL = re.compile(
-    rf"第?\s*{_ART_NUM}\s*(条|款|项|节|章)"
-)
+_ARTICLE_PATTERN_FULL = re.compile(rf"第?\s*{_ART_NUM}\s*(条|款|项|节|章)")
 
 _CN_TO_INT = {
-    "零": 0, "〇": 0, "○": 0,
-    "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
-    "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
+    "零": 0,
+    "〇": 0,
+    "○": 0,
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
 }
 _UNIT = {"十": 10, "百": 100, "千": 1000, "万": 10000}
 
 
-def cn_num_to_int(s: str) -> Optional[int]:
+def cn_num_to_int(s: str) -> int | None:
     """把中文数字（一~三百九十九 / 简写阿拉伯「１２３」全角）转为 int。
     非数字串返回 None。"""
     if s is None:
@@ -230,10 +308,7 @@ def cn_num_to_int(s: str) -> Optional[int]:
     if not s:
         return None
     # 全角→半角
-    s = "".join(
-        chr(ord(c) - 0xFEE0) if "０" <= c <= "９" else c
-        for c in s
-    )
+    s = "".join(chr(ord(c) - 0xFEE0) if "０" <= c <= "９" else c for c in s)
     # 纯阿拉伯数字，直接 int
     if s.isdigit():
         try:
@@ -242,7 +317,6 @@ def cn_num_to_int(s: str) -> Optional[int]:
             return None
     # 中文数字（只处理 0~39999，够用：「第三百九十九条」=399）
     total = 0
-    current = 0
     temp = 0  # 数字临时累计，遇单位乘
     for ch in s:
         if ch in _CN_TO_INT:
@@ -289,7 +363,7 @@ def int_to_cn(n: int) -> str:
     units = ["", "十", "百", "千"]
     s = str(n)
     ln = len(s)
-    out_chars: List[str] = []
+    out_chars: list[str] = []
     zero_pending = False
     for idx, ch in enumerate(s):
         v = int(ch)
@@ -316,9 +390,18 @@ def int_to_cn(n: int) -> str:
 # Normalize
 # ==========================================================================
 
-_PUNCT_ENG_TO_CN = {",": "，", ";": "；", "!": "！", "?": "？", ":": "：",
-                    "(": "（", ")": "）", "<": "《", ">": "》"}
-_PUNCT_EXTRA_STRIP = "。.,、；;:!！?？<>《》()（）\"\'“”‘’"
+_PUNCT_ENG_TO_CN = {
+    ",": "，",
+    ";": "；",
+    "!": "！",
+    "?": "？",
+    ":": "：",
+    "(": "（",
+    ")": "）",
+    "<": "《",
+    ">": "》",
+}
+_PUNCT_EXTRA_STRIP = "。.,、；;:!！?？<>《》()（）\"'“”‘’"
 
 
 def normalize_text(q: str) -> str:
@@ -343,7 +426,8 @@ def normalize_text(q: str) -> str:
 # Synonym expansion
 # ==========================================================================
 
-def expand_synonyms(q: str) -> Tuple[str, List[Tuple[str, str]]]:
+
+def expand_synonyms(q: str) -> tuple[str, list[tuple[str, str]]]:
     """同义词替换 + 命中对列表。
 
     Returns:
@@ -352,7 +436,7 @@ def expand_synonyms(q: str) -> Tuple[str, List[Tuple[str, str]]]:
     """
     if not q:
         return "", []
-    hits: List[Tuple[str, str]] = []
+    hits: list[tuple[str, str]] = []
     replaced = q
     # 长度优先
     for tok in _SYNONYM_TOKENS:
@@ -367,6 +451,7 @@ def expand_synonyms(q: str) -> Tuple[str, List[Tuple[str, str]]]:
 # 停用词：只在备用查询中使用，不改原 query
 # ==========================================================================
 
+
 def remove_stopwords(q: str) -> str:
     s = q or ""
     for w in sorted(STOPWORDS, key=len, reverse=True):
@@ -380,18 +465,19 @@ def remove_stopwords(q: str) -> str:
 # 法名 / 条号 提取（双版本数字）
 # ==========================================================================
 
-def extract_law_names(q: str) -> List[str]:
+
+def extract_law_names(q: str) -> list[str]:
     """从 query 中提取法名列表（去重、按在 query 中首次出现顺序返回）。"""
     if not q:
         return []
-    seen: Dict[str, None] = {}
+    seen: dict[str, None] = {}
     for tok in LAW_NAME_TOKENS:
         if tok in q:
             seen.setdefault(LAW_NAME_CANONICAL[tok], None)
     return list(seen.keys())
 
 
-def extract_articles_structured(q: str) -> List[Dict[str, Any]]:
+def extract_articles_structured(q: str) -> list[dict[str, Any]]:
     """比 retrieval_service.extract_article_number 更结构化：
 
     返回列表（一条 query 可能提到多个条/款/项）：
@@ -401,7 +487,7 @@ def extract_articles_structured(q: str) -> List[Dict[str, Any]]:
     """
     if not q:
         return []
-    results: List[Dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
     # 先用 full pattern 找「第X条」类，保证「第三款第五项」能分开
     for m in _ARTICLE_PATTERN_FULL.finditer(q):
         raw = m.group(0)
@@ -411,15 +497,17 @@ def extract_articles_structured(q: str) -> List[Dict[str, Any]]:
         if ar_int is None:
             continue
         cn_n = int_to_cn(ar_int)
-        results.append({
-            "raw": raw,
-            "kind": kind,
-            "ar_int": ar_int,
-            "ar_num": str(ar_int),
-            "cn_num": cn_n,
-            "cn_form": f"第{cn_n}{kind}",
-            "ar_form": f"第{ar_int}{kind}",
-        })
+        results.append(
+            {
+                "raw": raw,
+                "kind": kind,
+                "ar_int": ar_int,
+                "ar_num": str(ar_int),
+                "cn_num": cn_n,
+                "cn_form": f"第{cn_n}{kind}",
+                "ar_form": f"第{ar_int}{kind}",
+            }
+        )
     return results
 
 
@@ -427,32 +515,86 @@ def extract_articles_structured(q: str) -> List[Dict[str, Any]]:
 # Intent 分类（5 类，基于关键词 + 结构）
 # ==========================================================================
 
-_INTENT_RULES: List[Tuple[str, Tuple[str, ...]]] = [
-    ("article_lookup", (
-        "第几条", "第几款", "第几项", "第.*条", "第.*款", "第.*项",
-        "多少条", "条文", "法条", "依据",
-    )),
-    ("definition", (
-        "什么是", "什么叫", "定义", "含义", "概念", "指的是",
-    )),
-    ("case_analysis", (
-        "怎么办", "责任", "承担", "赔偿", "可否", "能不能", "可以吗",
-        "是否有效", "有效吗", "无效吗", "后果", "处罚", "构成", "认定",
-        "义务", "权利", "风险", "赔偿责任", "违约金", "撤销", "解除",
-    )),
-    ("procedural", (
-        "起诉流程", "上诉流程", "申诉流程", "再审程序", "仲裁程序",
-        "执行程序", "立案程序", "管辖权异议", "管辖法院", "财产保全",
-        "证据保全", "如何立案", "怎么起诉", "怎么申请",
-    )),
+_INTENT_RULES: list[tuple[str, tuple[str, ...]]] = [
+    (
+        "article_lookup",
+        (
+            "第几条",
+            "第几款",
+            "第几项",
+            "第.*条",
+            "第.*款",
+            "第.*项",
+            "多少条",
+            "条文",
+            "法条",
+            "依据",
+        ),
+    ),
+    (
+        "definition",
+        (
+            "什么是",
+            "什么叫",
+            "定义",
+            "含义",
+            "概念",
+            "指的是",
+        ),
+    ),
+    (
+        "case_analysis",
+        (
+            "怎么办",
+            "责任",
+            "承担",
+            "赔偿",
+            "可否",
+            "能不能",
+            "可以吗",
+            "是否有效",
+            "有效吗",
+            "无效吗",
+            "后果",
+            "处罚",
+            "构成",
+            "认定",
+            "义务",
+            "权利",
+            "风险",
+            "赔偿责任",
+            "违约金",
+            "撤销",
+            "解除",
+        ),
+    ),
+    (
+        "procedural",
+        (
+            "起诉流程",
+            "上诉流程",
+            "申诉流程",
+            "再审程序",
+            "仲裁程序",
+            "执行程序",
+            "立案程序",
+            "管辖权异议",
+            "管辖法院",
+            "财产保全",
+            "证据保全",
+            "如何立案",
+            "怎么起诉",
+            "怎么申请",
+        ),
+    ),
 ]
 
 
-def classify_intent(q: str) -> Tuple[str, List[str]]:
+def classify_intent(q: str) -> tuple[str, list[str]]:
     """5 类意图：article_lookup / definition / case_analysis / procedural / general。"""
     if not q:
         return "general", []
-    matched_rules: List[str] = []
+    matched_rules: list[str] = []
     for name, pats in _INTENT_RULES:
         for p in pats:
             if ".*" in p:
@@ -476,7 +618,10 @@ def classify_intent(q: str) -> Tuple[str, List[str]]:
     if law_count >= 2:
         return "case_analysis", ["fallback_multi_laws"]
     # 单法名 + 结尾有 "条件/流程/方式/情形/时效/范围/标准/后果/区别" 等 case 型词 → case_analysis
-    if law_count == 1 and re.search(r"(条件|流程|方式|情形|时效|范围|标准|后果|区别|规定|要求|限制|程序|步骤)$", q.strip("。?？!！ ")):
+    if law_count == 1 and re.search(
+        r"(条件|流程|方式|情形|时效|范围|标准|后果|区别|规定|要求|限制|程序|步骤)$",
+        q.strip("。?？!！ "),
+    ):
         return "case_analysis", ["fallback_condition"]
     return "general", []
 
@@ -485,7 +630,8 @@ def classify_intent(q: str) -> Tuple[str, List[str]]:
 # Query Expansion（主查询 + 备选）
 # ==========================================================================
 
-def generate_queries(q: str) -> List[str]:
+
+def generate_queries(q: str) -> list[str]:
     """返回最多 3 条查询（原主查询 + 两个变体），去重。"""
     norm = normalize_text(q)
     if not norm:
@@ -502,7 +648,7 @@ def generate_queries(q: str) -> List[str]:
     v3 = ""
     if laws and arts:
         # "公司法 第3条 第三条 股东出资不实"
-        parts: List[str] = list(laws)
+        parts: list[str] = list(laws)
         for a in arts:
             parts.extend([a["ar_form"], a["cn_form"]])
         core_q = remove_stopwords(primary)
@@ -527,12 +673,13 @@ def generate_queries(q: str) -> List[str]:
 # Build where hints（给 retrieval_service 消费：article_numbers / law_keywords）
 # ==========================================================================
 
-def build_where_hints(q: str) -> Dict[str, List[str]]:
+
+def build_where_hints(q: str) -> dict[str, list[str]]:
     """与旧 API extract_article_number + detect_law_keywords 兼容，
     但额外返回「阿拉伯/中文双版本条号 + 法名规范化列表 + source_category 优先级建议」。"""
     arts = extract_articles_structured(q)
     laws = extract_law_names(q)
-    article_numbers: List[str] = []
+    article_numbers: list[str] = []
     for a in arts:
         for form in (a["ar_form"], a["cn_form"]):
             if form and form not in article_numbers:
@@ -548,7 +695,8 @@ def build_where_hints(q: str) -> Dict[str, List[str]]:
 # 主入口：understand() — 返回结构化 QU 结果
 # ==========================================================================
 
-def understand(query: str) -> Dict[str, Any]:
+
+def understand(query: str) -> dict[str, Any]:
     """P1-1 QU 主入口。
 
     Returns:
@@ -593,10 +741,11 @@ def understand(query: str) -> Dict[str, Any]:
 # 此处提供同名 shim 以便其他已 import 的代码不发生断裂。
 # ==========================================================================
 
-def extract_article_number(q: str) -> Optional[str]:
+
+def extract_article_number(q: str) -> str | None:
     arts = extract_articles_structured(q)
     return arts[0]["ar_form"] if arts else None
 
 
-def detect_law_keywords(q: str) -> List[str]:
+def detect_law_keywords(q: str) -> list[str]:
     return list(extract_law_names(q))

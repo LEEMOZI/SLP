@@ -15,7 +15,7 @@ pypdfium2（Apache-2.0，PDFium 内核 BSD-3），闭源分发合规。
 
 import logging
 import os
-from typing import Any, Dict, Tuple
+from typing import Any
 
 logger = logging.getLogger("law-search.ocr")
 
@@ -35,9 +35,7 @@ def _ensure_ocr_engine():
 
         started = __import__("time").perf_counter()
         _OCR_ENGINE = RapidOCR()
-        logger.info(
-            "RapidOCR ready in %.2fs", __import__("time").perf_counter() - started
-        )
+        logger.info("RapidOCR ready in %.2fs", __import__("time").perf_counter() - started)
     return _OCR_ENGINE
 
 
@@ -61,7 +59,7 @@ def _is_scanned_page(page) -> bool:
     return len(text) < MIN_TEXT_CHARS_PER_PAGE
 
 
-def _extract_pdf(path: str, max_ocr_pages: int) -> Tuple[str, Dict[str, Any]]:
+def _extract_pdf(path: str, max_ocr_pages: int) -> tuple[str, dict[str, Any]]:
     import io
 
     import pypdfium2 as pdfium  # PDFium 内核（Apache-2.0/BSD），替代 PyMuPDF
@@ -97,7 +95,7 @@ def _extract_pdf(path: str, max_ocr_pages: int) -> Tuple[str, Dict[str, Any]]:
     return "\n\n".join(p for p in parts if p.strip()), meta
 
 
-def _extract_image(path: str) -> Tuple[str, Dict[str, Any]]:
+def _extract_image(path: str) -> tuple[str, dict[str, Any]]:
     with open(path, "rb") as f:
         text = _ocr_image_bytes(f.read())
     meta = {
@@ -109,7 +107,7 @@ def _extract_image(path: str) -> Tuple[str, Dict[str, Any]]:
     return text, meta
 
 
-def extract_text_smart(path: str, max_ocr_pages: int = 50) -> Tuple[str, Dict[str, Any]]:
+def extract_text_smart(path: str, max_ocr_pages: int = 50) -> tuple[str, dict[str, Any]]:
     """智能提取文本：PDF 文本层优先，扫描页/图片走 OCR。
 
     返回 (text, meta)。text 可能为空（空扫描页/图片无文字）。

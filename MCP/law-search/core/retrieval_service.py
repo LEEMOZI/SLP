@@ -25,22 +25,22 @@ from __future__ import annotations
 import logging
 import re
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import chromadb
-from FlagEmbedding import FlagReranker
-from huggingface_hub import snapshot_download
-from sentence_transformers import SentenceTransformer
-
 from config import (
     CHROMA_PATH,
     COLLECTION_NAME,
     EMBEDDING_MODEL,
     RERANKER_MODEL,
 )
-from core.retrieval_adapter import chroma_to_evidence_items
+from FlagEmbedding import FlagReranker
+from huggingface_hub import snapshot_download
+from sentence_transformers import SentenceTransformer
+
 from core.evidence_schema import normalize_evidence  # schema 单点归一化
 from core.query_understanding import understand  # P1-1 QU 层
+from core.retrieval_adapter import chroma_to_evidence_items
 
 logger = logging.getLogger("law-search.retrieval")
 
@@ -49,20 +49,53 @@ logger = logging.getLogger("law-search.retrieval")
 # ==========================================================================
 
 INITIAL_CANDIDATES: int = 60  # 粗排候选数（从 30 → 60，宽进严出）
-DEFAULT_TOP_K: int = 8       # 精排返回数
+DEFAULT_TOP_K: int = 8  # 精排返回数
 
 # 用户问题中法条编号关键词 → 用于 $contains 匹配的文件名/标题关键词
 # （metadata.law_name 填充率仅 ~13%，不能做精确匹配 where 条件）
-LAW_KEYWORDS_FOR_CONTAINS: List[str] = [
-    "公司法", "民法典", "刑法", "合同法", "劳动合同法", "证券法",
-    "行政诉讼法", "民事诉讼法", "刑事诉讼法", "合伙企业法",
-    "企业破产法", "保险法", "票据法", "反垄断法", "反不正当竞争法",
-    "著作权法", "专利法", "商标法", "个人所得税法", "企业所得税法",
-    "税收征收管理法", "未成年人保护法", "妇女权益保障法", "消费者权益保护法",
-    "道路交通安全法", "食品安全法", "环境保护法", "土地管理法",
-    "物权法", "侵权责任法", "担保法", "婚姻法", "继承法", "收养法",
-    "仲裁法", "行政复议法", "国家赔偿法", "立法法",
-    "商业银行法", "招标投标法", "会计法", "审计法",
+LAW_KEYWORDS_FOR_CONTAINS: list[str] = [
+    "公司法",
+    "民法典",
+    "刑法",
+    "合同法",
+    "劳动合同法",
+    "证券法",
+    "行政诉讼法",
+    "民事诉讼法",
+    "刑事诉讼法",
+    "合伙企业法",
+    "企业破产法",
+    "保险法",
+    "票据法",
+    "反垄断法",
+    "反不正当竞争法",
+    "著作权法",
+    "专利法",
+    "商标法",
+    "个人所得税法",
+    "企业所得税法",
+    "税收征收管理法",
+    "未成年人保护法",
+    "妇女权益保障法",
+    "消费者权益保护法",
+    "道路交通安全法",
+    "食品安全法",
+    "环境保护法",
+    "土地管理法",
+    "物权法",
+    "侵权责任法",
+    "担保法",
+    "婚姻法",
+    "继承法",
+    "收养法",
+    "仲裁法",
+    "行政复议法",
+    "国家赔偿法",
+    "立法法",
+    "商业银行法",
+    "招标投标法",
+    "会计法",
+    "审计法",
 ]
 
 
@@ -77,7 +110,7 @@ _AR_DIGIT = "00123456789"
 _UNIT_MAP = {"十": 10, "百": 100, "千": 1000}
 
 
-def _cn_num_to_int(cn: str) -> Optional[int]:
+def _cn_num_to_int(cn: str) -> int | None:
     """解析中文数字（仅覆盖条文号场景：个~千位）。失败返回 None。"""
     cn = cn.strip()
     if not cn:
@@ -92,9 +125,18 @@ def _cn_num_to_int(cn: str) -> Optional[int]:
         for ch in cn:
             if ch in _CN_DIGIT:
                 digit = {
-                    "零": 0, "〇": 0, "一": 1, "二": 2, "两": 2,
-                    "三": 3, "四": 4, "五": 5, "六": 6,
-                    "七": 7, "八": 8, "九": 9,
+                    "零": 0,
+                    "〇": 0,
+                    "一": 1,
+                    "二": 2,
+                    "两": 2,
+                    "三": 3,
+                    "四": 4,
+                    "五": 5,
+                    "六": 6,
+                    "七": 7,
+                    "八": 8,
+                    "九": 9,
                 }[ch]
                 current = digit
                 last_unit = 1
@@ -139,7 +181,7 @@ def _int_to_cn_num(n: int) -> str:
     return result
 
 
-def article_number_variants(article_text: str) -> List[str]:
+def article_number_variants(article_text: str) -> list[str]:
     """
     根据「第X条」原文，生成阿拉伯+中文两种变体用于 $or where。
 
@@ -171,7 +213,7 @@ def article_number_variants(article_text: str) -> List[str]:
 _ARTICLE_PATTERN = re.compile(r"第\s*[一二三四五六七八九十百千万零〇两\d]+\s*条")
 
 
-def extract_article_number(text: str) -> Optional[str]:
+def extract_article_number(text: str) -> str | None:
     """从问题中提取「第X条」编号（保留原文写法）。"""
     if not text:
         return None
@@ -179,7 +221,7 @@ def extract_article_number(text: str) -> Optional[str]:
     return match.group(0) if match else None
 
 
-def detect_law_keywords(text: str) -> List[str]:
+def detect_law_keywords(text: str) -> list[str]:
     """从问题中识别法律关键词（允许命中多个，用于 $or $contains 匹配）。"""
     if not text:
         return []
@@ -197,7 +239,7 @@ def detect_law_keywords(text: str) -> List[str]:
 # ==========================================================================
 
 # 从文档标题/文件名中提取法律名的正则（优先匹配「中华人民共和国XX法」等正式格式）
-_LAW_NAME_PATTERNS: List[re.Pattern] = [
+_LAW_NAME_PATTERNS: list[re.Pattern] = [
     re.compile(r"(中华人民共和国[\u4e00-\u9fa5]{1,20}法)"),
     re.compile(r"(最高人民法院[\u4e00-\u9fa5]{1,30}?)"),
     re.compile(r"([\u4e00-\u9fa5]{2,20}法典)"),
@@ -208,7 +250,7 @@ _LAW_NAME_PATTERNS: List[re.Pattern] = [
 ]
 
 
-def _infer_law_name(item: Dict[str, Any]) -> str:
+def _infer_law_name(item: dict[str, Any]) -> str:
     """程序化推断 law_name（用于 metadata.law_name 缺失时的兜底）。"""
     # 1) 已填充则直接返回
     existing = (item.get("law_name") or "").strip()
@@ -243,7 +285,7 @@ def _infer_law_name(item: Dict[str, Any]) -> str:
     return "未知来源"
 
 
-def _infer_authority(item: Dict[str, Any]) -> float:
+def _infer_authority(item: dict[str, Any]) -> float:
     """推断 authority（1~100，越高越权威）。"""
     try:
         existing = float(item.get("authority") or 0)
@@ -289,7 +331,7 @@ def _infer_authority(item: Dict[str, Any]) -> float:
     return float(cat_map.get(cat, 50.0))
 
 
-def _get_meta(item: Dict[str, Any], key: str, default: Any = "") -> Any:
+def _get_meta(item: dict[str, Any], key: str, default: Any = "") -> Any:
     """优先从顶层取，否则从 metadata 子字典取（补 retrieval_adapter 的字段遗漏）。"""
     top = item.get(key)
     if top not in (None, ""):
@@ -302,7 +344,7 @@ def _get_meta(item: Dict[str, Any], key: str, default: Any = "") -> Any:
     return default
 
 
-def _enrich_evidence_fields(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _enrich_evidence_fields(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     对 chroma_to_evidence_items 输出做程序化字段补齐（步骤 4 核心）。
 
@@ -335,11 +377,7 @@ def _enrich_evidence_fields(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]
             )
         # --- title（retrieval_adapter 取的是 meta.title，填充率 0%；要换成 document_title）---
         if not item.get("title"):
-            item["title"] = (
-                _get_meta(item, "document_title")
-                or _get_meta(item, "filename")
-                or ""
-            )
+            item["title"] = _get_meta(item, "document_title") or _get_meta(item, "filename") or ""
         # --- page ---
         if not item.get("page"):
             item["page"] = _get_meta(item, "page_number") or ""
@@ -363,6 +401,7 @@ def _enrich_evidence_fields(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]
 # LegalRetriever
 # ==========================================================================
 
+
 class LegalRetriever:
     """统一检索服务：Embedding → Chroma → Reranker → Evidence Items。"""
 
@@ -378,10 +417,10 @@ class LegalRetriever:
         self.embedding_model_id = embedding_model_id
         self.reranker_model_id = reranker_model_id
 
-        self._chroma_client: Optional[chromadb.PersistentClient] = None
-        self._collection: Optional[Any] = None
-        self._embedding_model: Optional[SentenceTransformer] = None
-        self._reranker: Optional[FlagReranker] = None
+        self._chroma_client: chromadb.PersistentClient | None = None
+        self._collection: Any | None = None
+        self._embedding_model: SentenceTransformer | None = None
+        self._reranker: FlagReranker | None = None
 
     # ------------------------------------------------------------------
     # Lazy init
@@ -395,7 +434,8 @@ class LegalRetriever:
             self._collection = self._chroma_client.get_collection(self.collection_name)
             logger.info(
                 "Chroma ready: collection=%s chunks=%s",
-                self.collection_name, self._collection.count(),
+                self.collection_name,
+                self._collection.count(),
             )
         return self._collection
 
@@ -405,7 +445,8 @@ class LegalRetriever:
             logger.info("Loading embedding model: %s", self.embedding_model_id)
             try:
                 local_path = snapshot_download(
-                    repo_id=self.embedding_model_id, local_files_only=False,
+                    repo_id=self.embedding_model_id,
+                    local_files_only=False,
                 )
             except Exception:
                 logger.warning("Cache miss for %s, downloading...", self.embedding_model_id)
@@ -420,7 +461,8 @@ class LegalRetriever:
             logger.info("Loading reranker model: %s", self.reranker_model_id)
             try:
                 local_path = snapshot_download(
-                    repo_id=self.reranker_model_id, local_files_only=True,
+                    repo_id=self.reranker_model_id,
+                    local_files_only=True,
                 )
             except Exception:
                 logger.warning("Cache miss for %s, downloading...", self.reranker_model_id)
@@ -446,15 +488,15 @@ class LegalRetriever:
     # Core ops
     # ------------------------------------------------------------------
 
-    def embed_query(self, query: str) -> List[float]:
+    def embed_query(self, query: str) -> list[float]:
         model = self._ensure_embedding()
         return model.encode(query).tolist()
 
     def _build_where_clause(
         self,
-        article_number: Optional[str],
-        law_keywords: List[str],
-    ) -> Optional[Dict[str, Any]]:
+        article_number: str | None,
+        law_keywords: list[str],
+    ) -> dict[str, Any] | None:
         """
         构建 Chroma where 条件（填充率友好版）。
 
@@ -464,7 +506,7 @@ class LegalRetriever:
           - 两种都命中 → $and；否则只加对应的子句。
           - 任何情况下**不再**使用 metadata.law_name 精确匹配（填充率 13%）。
         """
-        subclauses: List[Dict[str, Any]] = []
+        subclauses: list[dict[str, Any]] = []
 
         # (a) 条文号：阿中两版
         if article_number:
@@ -472,12 +514,11 @@ class LegalRetriever:
             if len(variants) == 1:
                 subclauses.append({"citation_article": variants[0]})
             else:
-                subclauses.append(
-                    {"$or": [{"citation_article": v} for v in variants]}
-                )
+                subclauses.append({"$or": [{"citation_article": v} for v in variants]})
             logger.info(
                 "Query filter (article): %r → variants=%r",
-                article_number, variants,
+                article_number,
+                variants,
             )
 
         # (b) 法律关键词：document_title / filename $contains $or
@@ -507,7 +548,7 @@ class LegalRetriever:
         *,
         top_k: int = DEFAULT_TOP_K,
         initial_candidates: int = INITIAL_CANDIDATES,
-    ) -> Tuple[List[Dict[str, Any]], Dict[str, float]]:
+    ) -> tuple[list[dict[str, Any]], dict[str, float]]:
         """
         端到端：Chroma 粗排 → Reranker 精排 → Evidence Items（字段已补全）。
 
@@ -519,7 +560,7 @@ class LegalRetriever:
             return [], {}
 
         overall = time.perf_counter()
-        timing: Dict[str, float] = {}
+        timing: dict[str, float] = {}
 
         # 0. P1-1 Query Understanding（normalize + intent + synonyms + QU扩展 queries + where_hints）
         t0 = time.perf_counter()
@@ -533,13 +574,13 @@ class LegalRetriever:
         # 保留原 API：QU 没给出时退回 extract_article_number / detect_law_keywords（legacy shim）
         legacy_art = extract_article_number(primary_query)
         legacy_laws = detect_law_keywords(primary_query)
-        article_list: List[str] = []
+        article_list: list[str] = []
         for form in QU_ARTICLES:
             if form and form not in article_list:
                 article_list.append(form)
         if legacy_art and legacy_art not in article_list:
             article_list.append(legacy_art)
-        law_list: List[str] = []
+        law_list: list[str] = []
         for lw in QU_LAWS:
             if lw not in law_list:
                 law_list.append(lw)
@@ -548,7 +589,10 @@ class LegalRetriever:
                 law_list.append(lw)
         logger.info(
             "QU | intent=%s laws=%s arts=%s | queries=%s",
-            qu.get("intent"), law_list, article_list, len(expanded_queries),
+            qu.get("intent"),
+            law_list,
+            article_list,
+            len(expanded_queries),
         )
 
         # 1. Embedding（同义替换增强版 query 做 embedding，比口语化原始问法有更紧的召回）
@@ -565,7 +609,7 @@ class LegalRetriever:
         candidate_count = min(initial_candidates, available)
 
         # where 构建：QU 多文章号 → $or；QU law_list → $contains $or；两者都有 → $and
-        subclauses: List[Dict[str, Any]] = []
+        subclauses: list[dict[str, Any]] = []
         if article_list:
             art_ors = []
             for form in article_list:
@@ -589,7 +633,7 @@ class LegalRetriever:
         else:
             where = {"$and": subclauses}
 
-        base_kwargs: Dict[str, Any] = {
+        base_kwargs: dict[str, Any] = {
             "query_embeddings": [vector],
             "n_results": candidate_count,
             "include": ["documents", "metadatas", "distances"],
@@ -634,9 +678,12 @@ class LegalRetriever:
                     for dd, mm, ddst in zip(*lst):
                         key = (
                             str(mm.get("document_title", ""))
-                            + "|" + str(mm.get("citation_article", ""))
-                            + "|" + str(mm.get("page_number", ""))
-                            + "|" + dd[:80]
+                            + "|"
+                            + str(mm.get("citation_article", ""))
+                            + "|"
+                            + str(mm.get("page_number", ""))
+                            + "|"
+                            + dd[:80]
                         )
                         if key in seen:
                             continue
@@ -658,7 +705,15 @@ class LegalRetriever:
         timing["chroma_s"] = time.perf_counter() - t0
         timing["candidates"] = float(len(docs))
         timing["queries_n"] = float(len(expanded_queries))
-        timing["intent"] = float({"article_lookup":1,"definition":2,"case_analysis":3,"procedural":4,"general":0}.get(qu.get("intent"), 0))
+        timing["intent"] = float(
+            {
+                "article_lookup": 1,
+                "definition": 2,
+                "case_analysis": 3,
+                "procedural": 4,
+                "general": 0,
+            }.get(qu.get("intent"), 0)
+        )
 
         if not docs:
             timing["total_s"] = time.perf_counter() - overall
@@ -669,16 +724,14 @@ class LegalRetriever:
         reranker = self._ensure_reranker()
         pairs = [[primary_query, doc] for doc in docs]
         scores = reranker.compute_score(pairs)
-        if isinstance(scores, (int, float)):
-            scores = [float(scores)]
-        else:
-            scores = [float(s) for s in scores]
+        scores = [float(scores)] if isinstance(scores, (int, float)) else [float(s) for s in scores]
         timing["rerank_s"] = time.perf_counter() - t0
 
         # 4. 重排排序 + top_k
         ranked = sorted(
             zip(scores, docs, metas, dists),
-            key=lambda x: x[0], reverse=True,
+            key=lambda x: x[0],
+            reverse=True,
         )
         requested = max(1, int(top_k))
         selected = ranked[:requested]
@@ -712,7 +765,11 @@ class LegalRetriever:
             auth = item.get("authority", "?")
             logger.info(
                 "Hit %2d | rerank=%.4f auth=%s | %s | %s",
-                idx + 1, rs, auth, title, art,
+                idx + 1,
+                rs,
+                auth,
+                title,
+                art,
             )
 
         timing["total_s"] = time.perf_counter() - overall
@@ -722,7 +779,7 @@ class LegalRetriever:
     # 案例检索（case_library：指导性案例等），与法条检索链路独立
     # ------------------------------------------------------------------
 
-    _case_collection: Optional[Any] = None
+    _case_collection: Any | None = None
 
     @property
     def case_collection(self):
@@ -734,14 +791,18 @@ class LegalRetriever:
             self._case_collection = self._chroma_client.get_collection("case_library")
             logger.info(
                 "Chroma ready: collection=case_library chunks=%s (%.2fs)",
-                self._case_collection.count(), time.perf_counter() - t0,
+                self._case_collection.count(),
+                time.perf_counter() - t0,
             )
         return self._case_collection
 
     def search_cases(self, query: str, top_k: int = 8):
         """检索指导性案例/案例语料。返回 (items, timing)，不做法条字段补全。"""
         return self._search_plain_collection(
-            self.case_collection, query, top_k, log_tag="CaseHit",
+            self.case_collection,
+            query,
+            top_k,
+            log_tag="CaseHit",
         )
 
     # ------------------------------------------------------------------
@@ -749,7 +810,7 @@ class LegalRetriever:
     # 链路与案例检索相同：embed → Chroma → rerank → 归一，不做法条补全
     # ------------------------------------------------------------------
 
-    _reference_collection: Optional[Any] = None
+    _reference_collection: Any | None = None
 
     @property
     def reference_collection(self):
@@ -758,30 +819,36 @@ class LegalRetriever:
                 logger.info("Chroma init: path=%s", self.chroma_path)
                 self._chroma_client = chromadb.PersistentClient(path=self.chroma_path)
             t0 = time.perf_counter()
-            self._reference_collection = self._chroma_client.get_collection(
-                "reference_library"
-            )
+            self._reference_collection = self._chroma_client.get_collection("reference_library")
             logger.info(
                 "Chroma ready: collection=reference_library chunks=%s (%.2fs)",
-                self._reference_collection.count(), time.perf_counter() - t0,
+                self._reference_collection.count(),
+                time.perf_counter() - t0,
             )
         return self._reference_collection
 
     def search_reference(self, query: str, top_k: int = 8):
         """检索工具书/业务学习/操作指引语料。返回 (items, timing)。"""
         return self._search_plain_collection(
-            self.reference_collection, query, top_k, log_tag="RefHit",
+            self.reference_collection,
+            query,
+            top_k,
+            log_tag="RefHit",
         )
 
     def _search_plain_collection(
-        self, collection: Any, query: str, top_k: int, log_tag: str = "Hit",
+        self,
+        collection: Any,
+        query: str,
+        top_k: int,
+        log_tag: str = "Hit",
     ):
         """通用向量检索链路（案例/工具书等非法条库共用）：embed → query → rerank。
 
         返回 (items, timing)；不跑法条字段补全（metadata 非法条结构）。
         """
         overall = time.perf_counter()
-        timing: Dict[str, Any] = {}
+        timing: dict[str, Any] = {}
         q = (query or "").strip()
         if not q:
             return [], timing
@@ -812,10 +879,7 @@ class LegalRetriever:
         t0 = time.perf_counter()
         reranker = self._ensure_reranker()
         scores = reranker.compute_score([[q, d] for d in docs])
-        if isinstance(scores, (int, float)):
-            scores = [float(scores)]
-        else:
-            scores = [float(s) for s in scores]
+        scores = [float(scores)] if isinstance(scores, (int, float)) else [float(s) for s in scores]
         timing["rerank_s"] = time.perf_counter() - t0
 
         # 4. 排序截断
@@ -840,7 +904,8 @@ class LegalRetriever:
             logger.info(
                 "%s %2d | rerank=%.4f | %s",
                 log_tag,
-                idx + 1, item.get("rerank_score", 0) or 0,
+                idx + 1,
+                item.get("rerank_score", 0) or 0,
                 (item.get("title") or item.get("document_title") or "未知")[:50],
             )
         timing["total_s"] = time.perf_counter() - overall
@@ -851,7 +916,7 @@ class LegalRetriever:
 # 模块级默认实例（懒加载）
 # ==========================================================================
 
-_DEFAULT_RETRIEVER: Optional[LegalRetriever] = None
+_DEFAULT_RETRIEVER: LegalRetriever | None = None
 
 
 def get_retriever() -> LegalRetriever:

@@ -4,19 +4,18 @@
 Usage:
     python scripts/poc_c/make_fixtures.py --out docs/poc/poc-c/fixtures
 """
+
 from __future__ import annotations
 
 import argparse
 import copy
 import json
-import sys
 import zipfile
 from pathlib import Path
 
-from lxml import etree
-from docx import Document
-
 import docxlib as dl
+from docx import Document
+from lxml import etree
 
 CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
 PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -147,10 +146,7 @@ def add_comment(path: Path, anchor_text: str, comment_text: str, cid: int = 1, a
     parts["word/document.xml"] = xml_bytes(doc)
 
     ct_root = dl.parse_xml(parts["[Content_Types].xml"])
-    existing = {
-        ov.get("PartName")
-        for ov in ct_root.findall(f"{{{CT_NS}}}Override")
-    }
+    existing = {ov.get("PartName") for ov in ct_root.findall(f"{{{CT_NS}}}Override")}
     if "/word/comments.xml" not in existing:
         ov = etree.SubElement(ct_root, f"{{{CT_NS}}}Override")
         ov.set("PartName", "/word/comments.xml")
@@ -483,8 +479,20 @@ def case12(out: Path) -> dict:
     return _finish("case12", path, "多处匹配冲突", edits, expect)
 
 
-CASE_BUILDERS = [case01, case02, case03, case04, case05, case06,
-                 case07, case08, case09, case10, case11, case12]
+CASE_BUILDERS = [
+    case01,
+    case02,
+    case03,
+    case04,
+    case05,
+    case06,
+    case07,
+    case08,
+    case09,
+    case10,
+    case11,
+    case12,
+]
 
 
 def build(out: Path) -> None:
@@ -497,9 +505,7 @@ def build(out: Path) -> None:
         "cases": cases,
     }
     manifest_path = out / "manifest.json"
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("manifest written:", manifest_path)
 
 
@@ -512,5 +518,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-

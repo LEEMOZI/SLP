@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 session-storage.db
 ==================
@@ -17,8 +16,8 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Generator, Optional
 
 from filelock import FileLock, Timeout
 
@@ -38,6 +37,7 @@ LOCK_TIMEOUT = 60  # 秒；会话写入都是轻量事务，60s 足够
 # ==========================================================================
 # 连接与锁
 # ==========================================================================
+
 
 def _ensure_dirs() -> None:
     os.makedirs(DATA_DIR, exist_ok=True)

@@ -43,21 +43,22 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, Optional
 
 import yaml
-from typing import Any, Callable, Dict, List, Optional
+from config import INTERNAL_GENERATION_PROVIDER
 
 from core.answer_guard import check_answer
 from core.answer_prompt import build_answer_prompt
-from config import INTERNAL_GENERATION_PROVIDER
 from core.citation_builder import build_citations
 from core.citation_formatter import format_lawyer_citations
 from core.common import wrap_law_name
 from core.evidence_context import build_evidence_context
 from core.evidence_fusion import build_evidence_pack
-from core.llm_client import DEFAULT_ROUTER, chat_completion, chat_completion_stream
-from core.retrieval_service import LegalRetriever, get_retriever
+from core.llm_client import chat_completion, chat_completion_stream, DEFAULT_ROUTER
+from core.retrieval_service import get_retriever, LegalRetriever
 from core.web_search import web_search as _web_search
 
 logger = logging.getLogger("law-search.pipeline")
@@ -67,27 +68,26 @@ logger = logging.getLogger("law-search.pipeline")
 # ------------------------------------------------------------------
 
 _WATCHLIST_PATH = Path(__file__).resolve().parent.parent / "config" / "watchlist.yaml"
-_WATCHLIST_CACHE: Optional[Dict[str, Any]] = None
+_WATCHLIST_CACHE: dict[str, Any] | None = None
 
 
-def _load_watchlist() -> Dict[str, Any]:
+def _load_watchlist() -> dict[str, Any]:
     """加载 watchlist.yaml（模块级缓存；失败 → disabled）。"""
     global _WATCHLIST_CACHE
     if _WATCHLIST_CACHE is not None:
         return _WATCHLIST_CACHE
     default = {"enabled": False, "trigger_keywords": [], "laws": [], "max_results": 4}
     try:
-        with open(_WATCHLIST_PATH, "r", encoding="utf-8") as f:
+        with open(_WATCHLIST_PATH, encoding="utf-8") as f:
             cfg = yaml.safe_load(f) or {}
         _WATCHLIST_CACHE = {**default, **cfg}
         # YAML 会把 2023/2024 等年份关键字解析为 int，统一转 str
-        _WATCHLIST_CACHE["trigger_keywords"] = [
-            str(k) for k in (_WATCHLIST_CACHE.get("trigger_keywords") or [])
-        ]
+        _WATCHLIST_CACHE["trigger_keywords"] = [str(k) for k in (_WATCHLIST_CACHE.get("trigger_keywords") or [])]
     except (OSError, yaml.YAMLError) as exc:
         logger.warning("watchlist 加载失败，L3 时效复核禁用：%s", exc)
         _WATCHLIST_CACHE = default
     return _WATCHLIST_CACHE
+
 
 # 流式增量回调：on_delta(piece: str) -> None（预览用途；最终答案以返回值为准）
 DeltaCallback = Optional[Callable[[str], None]]
@@ -98,7 +98,7 @@ class LegalPipeline:
 
     def __init__(
         self,
-        retriever: Optional[LegalRetriever] = None,
+        retriever: LegalRetriever | None = None,
         max_evidence_context: int = 5,
         max_result_chars: int = 5200,
     ) -> None:
@@ -112,7 +112,7 @@ class LegalPipeline:
 
     @staticmethod
     def _build_agent_stop_header(
-        evidence_pack: List[Dict[str, Any]],
+        evidence_pack: list[dict[str, Any]],
         max_items: int = 10,
         max_chars_per_item: int = 900,
     ) -> str:
@@ -164,18 +164,8 @@ class LegalPipeline:
             if not isinstance(ev, dict):
                 continue
 
-            law_name = str(
-                ev.get("law_name")
-                or ev.get("source_document")
-                or ev.get("title")
-                or ""
-            ).strip()
-            article = str(
-                ev.get("article")
-                or ev.get("citation_article")
-                or ev.get("article_list")
-                or ""
-            ).strip()
+            law_name = str(ev.get("law_name") or ev.get("source_document") or ev.get("title") or "").strip()
+            article = str(ev.get("article") or ev.get("citation_article") or ev.get("article_list") or "").strip()
             content = str(ev.get("content") or "").strip()
 
             if not content:
@@ -190,11 +180,7 @@ class LegalPipeline:
             seen.add(key)
 
             # 规范化条文号（便于 Agent 识别"第X条"格式）
-            if (
-                article
-                and article not in ("—", "-", "–")
-                and not (article.startswith("第") and "条" in article[:12])
-            ):
+            if article and article not in ("—", "-", "–") and not (article.startswith("第") and "条" in article[:12]):
                 article = f"第{article}条"
 
             # 单条内容截长
@@ -221,7 +207,7 @@ class LegalPipeline:
             )
 
         table_header = "| 法条名 | 条款号 | 原文内容 |"
-        table_sep    = "|---|---|---|"
+        table_sep = "|---|---|---|"
 
         header = (
             "================================================================\n"
@@ -265,7 +251,7 @@ class LegalPipeline:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _currency_recheck_query(question: str) -> Optional[str]:
+    def _currency_recheck_query(question: str) -> str | None:
         """时效敏感 + 命中观察清单 → 返回 Tavily 查询串；否则 None。
 
         触发条件（AND，控制 Tavily 免费额度消耗）：
@@ -280,7 +266,7 @@ class LegalPipeline:
         if not any(str(k) in q for k in keywords):
             return None
         # 最长名优先（"民法典合同编通则司法解释" 优先于 "民法典"）
-        best: Optional[tuple] = None
+        best: tuple | None = None
         for law in cfg.get("laws") or []:
             if not isinstance(law, dict):
                 continue
@@ -291,10 +277,7 @@ class LegalPipeline:
                     best = (n, law)
         if best:
             law = best[1]
-            return (
-                str(law.get("query") or "").strip()
-                or f"{best[0]} 最新修订 现行有效 施行日期"
-            )
+            return str(law.get("query") or "").strip() or f"{best[0]} 最新修订 现行有效 施行日期"
         return None
 
     def _phase5b_currency_recheck(self, question: str) -> str:
@@ -350,38 +333,30 @@ class LegalPipeline:
     # 内部阶段
     # ------------------------------------------------------------------
 
-    def _phase1_retrieve(
-        self, question: str, top_k: int
-    ) -> tuple[List[Dict[str, Any]], Dict[str, float]]:
+    def _phase1_retrieve(self, question: str, top_k: int) -> tuple[list[dict[str, Any]], dict[str, float]]:
         """P1: Embedding → Chroma → Rerank → Evidence Items."""
         return self._retriever.search_and_rerank(question, top_k=top_k)
 
-    def _phase2_fuse(
-        self, evidence_items: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
+    def _phase2_fuse(self, evidence_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """P2: Evidence Fusion（身份规范化 + 证据打分）。"""
         return build_evidence_pack(evidence_items)
 
     def _phase3_citations(
-        self, evidence_pack: List[Dict[str, Any]]
-    ) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+        self, evidence_pack: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """P3: build_citations → format_lawyer_citations。"""
         raw = build_citations(evidence_pack)
         formatted = format_lawyer_citations(raw)
         return raw, formatted
 
-    def _phase4_context(
-        self, evidence_pack: List[Dict[str, Any]]
-    ) -> str:
+    def _phase4_context(self, evidence_pack: list[dict[str, Any]]) -> str:
         """P4: Evidence Context。"""
-        return build_evidence_context(
-            evidence_pack, max_items=self._max_evidence_context
-        )
+        return build_evidence_context(evidence_pack, max_items=self._max_evidence_context)
 
     def _phase5_prompt(
         self,
         question: str,
-        lawyer_citations: List[Dict[str, Any]],
+        lawyer_citations: list[dict[str, Any]],
         context: str,
     ) -> str:
         """P5: Build Answer Prompt。"""
@@ -393,17 +368,13 @@ class LegalPipeline:
         evidence_text_or_list: Any,
         on_delta: DeltaCallback = None,
         quality: bool = False,
-    ) -> tuple[str, Dict[str, Any], bool, List[str], Optional[float]]:
+    ) -> tuple[str, dict[str, Any], bool, list[str], float | None]:
         """P6: LLM → Answer Guard → (answer, guard_result, passed, warnings, coverage)。
 
         on_delta 提供时走流式补全（逐段回调增量），Guard 仍基于完整文本校验。
         quality=True 时使用本地质量模型（27B），首次调用需约 10s 换驻留。
         """
-        provider_hint = (
-            None
-            if INTERNAL_GENERATION_PROVIDER in (None, "", "auto")
-            else INTERNAL_GENERATION_PROVIDER
-        )
+        provider_hint = None if INTERNAL_GENERATION_PROVIDER in (None, "", "auto") else INTERNAL_GENERATION_PROVIDER
 
         if on_delta is None:
             answer = DEFAULT_ROUTER.chat_completion(
@@ -433,7 +404,13 @@ class LegalPipeline:
             warnings = [f"Guard 返回异常类型: {type(guard).__name__}"]
             coverage = None
 
-        return answer, guard if isinstance(guard, dict) else {}, passed, warnings, coverage
+        return (
+            answer,
+            guard if isinstance(guard, dict) else {},
+            passed,
+            warnings,
+            coverage,
+        )
 
     # ------------------------------------------------------------------
     # 主入口
@@ -447,7 +424,7 @@ class LegalPipeline:
         return_prompt: bool = True,
         on_delta: DeltaCallback = None,
         quality: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         完整端到端法律问答。
 
@@ -483,7 +460,7 @@ class LegalPipeline:
         logger.info("=" * 72)
         logger.info("Pipeline.ask | top_k=%s | question=%r", top_k, clean_q)
 
-        timing: Dict[str, float] = {}
+        timing: dict[str, float] = {}
 
         # ----- Phase 1: 检索 -----
         t = time.perf_counter()
@@ -500,9 +477,7 @@ class LegalPipeline:
                 "  · 或仅在下一层兜底工具调用 1 次（不得反复）。\n\n"
                 "---\n\n"
             )
-            empty_final = empty_header + (
-                "未找到相关法律资料。当前本地法律知识库没有匹配结果。"
-            )
+            empty_final = empty_header + ("未找到相关法律资料。当前本地法律知识库没有匹配结果。")
             return {
                 "question": clean_q,
                 "evidence_items": [],
@@ -523,13 +498,21 @@ class LegalPipeline:
         t = time.perf_counter()
         evidence_pack = self._phase2_fuse(evidence_items)
         timing["phase2_fusion_s"] = time.perf_counter() - t
-        logger.info("Fusion: %s items → %s pack entries", len(evidence_items), len(evidence_pack))
+        logger.info(
+            "Fusion: %s items → %s pack entries",
+            len(evidence_items),
+            len(evidence_pack),
+        )
 
         # ----- Phase 3: Citations -----
         t = time.perf_counter()
         raw_citations, lawyer_citations = self._phase3_citations(evidence_pack)
         timing["phase3_citation_s"] = time.perf_counter() - t
-        logger.info("Citations: %s raw → %s formatted", len(raw_citations), len(lawyer_citations))
+        logger.info(
+            "Citations: %s raw → %s formatted",
+            len(raw_citations),
+            len(lawyer_citations),
+        )
 
         # ----- Phase 4: Context -----
         t = time.perf_counter()
@@ -555,15 +538,16 @@ class LegalPipeline:
 
         # ----- Phase 6: LLM + Guard -----
         t = time.perf_counter()
-        answer, _guard_obj, guard_passed, guard_warnings, guard_coverage = (
-            self._phase6_llm_and_guard(
-                prompt, evidence_pack, on_delta=on_delta, quality=quality
-            )
+        answer, _guard_obj, guard_passed, guard_warnings, guard_coverage = self._phase6_llm_and_guard(
+            prompt, evidence_pack, on_delta=on_delta, quality=quality
         )
         timing["phase6_llm_guard_s"] = time.perf_counter() - t
         logger.info(
             "LLM+Guard: passed=%s warnings=%s coverage=%s answer=%s chars",
-            guard_passed, len(guard_warnings), guard_coverage, len(answer),
+            guard_passed,
+            len(guard_warnings),
+            guard_coverage,
+            len(answer),
         )
 
         # ----- 最开头：AGENT STOP HEADER + 法条原文表格（关键架构修复）-----
@@ -574,14 +558,9 @@ class LegalPipeline:
         # ----- Guard Warning Block（接在 LLM 分析答案之后）-----
         answer = (answer or "").strip()
         if guard_warnings:
-            coverage_str = (
-                f"（证据覆盖率 {guard_coverage:.0%}）"
-                if isinstance(guard_coverage, (int, float)) else ""
-            )
-            warning_block = (
-                "\n\n---\n"
-                f"⚠️ 以下内容未在证据中完全核实{coverage_str}，仅供参考：\n"
-                + "\n".join(f"  • {w}" for w in guard_warnings)
+            coverage_str = f"（证据覆盖率 {guard_coverage:.0%}）" if isinstance(guard_coverage, (int, float)) else ""
+            warning_block = f"\n\n---\n⚠️ 以下内容未在证据中完全核实{coverage_str}，仅供参考：\n" + "\n".join(
+                f"  • {w}" for w in guard_warnings
             )
             answer_body = answer + warning_block
         else:
@@ -595,7 +574,7 @@ class LegalPipeline:
         if len(final) > max_chars:
             final = final[:max_chars] + "\n...(内容截断)"
 
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "question": clean_q,
             "evidence_items": evidence_items,
             "evidence_pack": evidence_pack,
@@ -667,7 +646,7 @@ class LegalPipeline:
         top_k: int = 8,
         on_delta: DeltaCallback = None,
         quality: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """文书起草管线：案情 → 法条检索 → 模板化 prompt → LLM 生成 → 引用校验。
 
         与 ask() 的差异：
@@ -683,7 +662,7 @@ class LegalPipeline:
         )
 
         t_overall = time.perf_counter()
-        timing: Dict[str, float] = {}
+        timing: dict[str, float] = {}
 
         key = normalize_doc_type(doc_type)
         facts = (case_facts or "").strip()
@@ -717,7 +696,9 @@ class LegalPipeline:
 
         logger.info(
             "Pipeline.write_litigation | doc_type=%s | facts=%s chars | top_k=%s",
-            key, len(facts), top_k,
+            key,
+            len(facts),
+            top_k,
         )
 
         # ----- 检索（复用 P1-P4，检索 query 由案情+诉求构建）-----
@@ -748,8 +729,11 @@ class LegalPipeline:
 
         # ----- Prompt + LLM（流式）-----
         prompt = build_litigation_prompt(
-            key, facts,
-            parties=parties, claims=claims, court=court,
+            key,
+            facts,
+            parties=parties,
+            claims=claims,
+            court=court,
             evidence_context=context,
         )
         logger.info("write_litigation prompt: %s chars", len(prompt))
@@ -758,22 +742,18 @@ class LegalPipeline:
         if on_delta is None:
             document = chat_completion(prompt, max_tokens=8000, quality=quality)
         else:
-            document = chat_completion_stream(
-                prompt, on_delta=on_delta, max_tokens=8000, quality=quality
-            )
+            document = chat_completion_stream(prompt, on_delta=on_delta, max_tokens=8000, quality=quality)
         timing["llm_s"] = time.perf_counter() - t
 
         # ----- 引用一致性校验（warning 不阻断）-----
         citation_warnings = check_citations(document, evidence_pack)
         final = (document or "").strip()
         if citation_warnings:
-            final += (
-                "\n\n---\n"
-                "⚠️ 引用校验提示（未在本次检索证据中核实，请人工复核）：\n"
-                + "\n".join(f"  • {w}" for w in citation_warnings)
+            final += "\n\n---\n⚠️ 引用校验提示（未在本次检索证据中核实，请人工复核）：\n" + "\n".join(
+                f"  • {w}" for w in citation_warnings
             )
 
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "ok": True,
             "doc_type": key,
             "doc_label": DOC_TEMPLATES[key]["label"],
@@ -786,7 +766,9 @@ class LegalPipeline:
         }
         logger.info(
             "write_litigation done | doc=%s chars | warnings=%s | total=%.2fs",
-            len(final), len(citation_warnings), result["total_s"],
+            len(final),
+            len(citation_warnings),
+            result["total_s"],
         )
         return result
 
@@ -803,7 +785,7 @@ class LegalPipeline:
         top_k: int = 6,
         on_delta: DeltaCallback = None,
         quality: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """合同审查管线：文件 → 文本提取 → 法条检索 → 风险清单 prompt → LLM → 引用校验。
 
         与 write_litigation 同构：不跑 answer_guard，引用来源 warning 不阻断。
@@ -818,7 +800,7 @@ class LegalPipeline:
         from core.litigation_builder import check_citations
 
         t_overall = time.perf_counter()
-        timing: Dict[str, float] = {}
+        timing: dict[str, float] = {}
 
         try:
             resolved_path = resolve_path(file_path)
@@ -862,7 +844,9 @@ class LegalPipeline:
 
         logger.info(
             "Pipeline.review_contract | file=%s | %s chars | top_k=%s",
-            meta["file"], meta["chars"], top_k,
+            meta["file"],
+            meta["chars"],
+            top_k,
         )
 
         # ----- 检索（复用 P1-P4）-----
@@ -890,25 +874,20 @@ class LegalPipeline:
         if on_delta is None:
             report = chat_completion(prompt, max_tokens=8000, quality=quality)
         else:
-            report = chat_completion_stream(
-                prompt, on_delta=on_delta, max_tokens=8000, quality=quality
-            )
+            report = chat_completion_stream(prompt, on_delta=on_delta, max_tokens=8000, quality=quality)
         timing["llm_s"] = time.perf_counter() - t
 
         # ----- 引用一致性校验（warning 不阻断）-----
         citation_warnings = (
-            check_citations(report, evidence_pack) if evidence_pack
-            else ["本次检索未命中法条，报告未经知识库校验。"]
+            check_citations(report, evidence_pack) if evidence_pack else ["本次检索未命中法条，报告未经知识库校验。"]
         )
         final = (report or "").strip()
         if citation_warnings:
-            final += (
-                "\n\n---\n"
-                "⚠️ 引用校验提示（未在本次检索证据中核实，请人工复核）：\n"
-                + "\n".join(f"  • {w}" for w in citation_warnings)
+            final += "\n\n---\n⚠️ 引用校验提示（未在本次检索证据中核实，请人工复核）：\n" + "\n".join(
+                f"  • {w}" for w in citation_warnings
             )
 
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "ok": True,
             "report": report,
             "final": final,
@@ -920,7 +899,9 @@ class LegalPipeline:
         }
         logger.info(
             "review_contract done | report=%s chars | warnings=%s | total=%.2fs",
-            len(final), len(citation_warnings), result["total_s"],
+            len(final),
+            len(citation_warnings),
+            result["total_s"],
         )
         return result
 
@@ -937,13 +918,13 @@ class LegalPipeline:
         top_k: int = 6,
         on_delta: DeltaCallback = None,
         quality: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """证据评估管线：证据材料 → 法条检索（证据规则）→ 评估 prompt → LLM → 引用校验。"""
         from core.evidence_eval import build_eval_prompt, build_eval_query
         from core.litigation_builder import check_citations
 
         t_overall = time.perf_counter()
-        timing: Dict[str, float] = {}
+        timing: dict[str, float] = {}
 
         ev = (evidence_text or "").strip()
         if not ev:
@@ -970,7 +951,10 @@ class LegalPipeline:
         context = self._phase4_context(evidence_pack)
 
         prompt = build_eval_prompt(
-            ev, case_facts=case_facts, claims=claims, evidence_context=context,
+            ev,
+            case_facts=case_facts,
+            claims=claims,
+            evidence_context=context,
         )
         logger.info("evaluate_evidence prompt: %s chars", len(prompt))
 
@@ -978,24 +962,19 @@ class LegalPipeline:
         if on_delta is None:
             report = chat_completion(prompt, max_tokens=8000, quality=quality)
         else:
-            report = chat_completion_stream(
-                prompt, on_delta=on_delta, max_tokens=8000, quality=quality
-            )
+            report = chat_completion_stream(prompt, on_delta=on_delta, max_tokens=8000, quality=quality)
         timing["llm_s"] = time.perf_counter() - t
 
         citation_warnings = (
-            check_citations(report, evidence_pack) if evidence_pack
-            else ["本次检索未命中法条，报告未经知识库校验。"]
+            check_citations(report, evidence_pack) if evidence_pack else ["本次检索未命中法条，报告未经知识库校验。"]
         )
         final = (report or "").strip()
         if citation_warnings:
-            final += (
-                "\n\n---\n"
-                "⚠️ 引用校验提示（未在本次检索证据中核实，请人工复核）：\n"
-                + "\n".join(f"  • {w}" for w in citation_warnings)
+            final += "\n\n---\n⚠️ 引用校验提示（未在本次检索证据中核实，请人工复核）：\n" + "\n".join(
+                f"  • {w}" for w in citation_warnings
             )
 
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "ok": True,
             "report": report,
             "final": final,
@@ -1006,7 +985,9 @@ class LegalPipeline:
         }
         logger.info(
             "evaluate_evidence done | report=%s chars | warnings=%s | total=%.2fs",
-            len(final), len(citation_warnings), result["total_s"],
+            len(final),
+            len(citation_warnings),
+            result["total_s"],
         )
         return result
 
@@ -1015,7 +996,7 @@ class LegalPipeline:
 # 模块级默认 Pipeline（懒加载）
 # ==========================================================================
 
-_DEFAULT_PIPELINE: Optional[LegalPipeline] = None
+_DEFAULT_PIPELINE: LegalPipeline | None = None
 
 
 def get_pipeline() -> LegalPipeline:

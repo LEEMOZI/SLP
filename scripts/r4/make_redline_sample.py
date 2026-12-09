@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from docx import Document  # noqa: E402
 
-from apps.workbench.backend.redline import RedlineSuggestion, apply_suggestions  # noqa: E402
+from apps.workbench.backend.redline import apply_suggestions, RedlineSuggestion  # noqa: E402
 
 
 def build_source(path: Path) -> None:

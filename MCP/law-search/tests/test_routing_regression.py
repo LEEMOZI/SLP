@@ -24,12 +24,14 @@ from config import (  # noqa: E402
     PROMPT_CHUNK_THRESHOLD_TOKENS,
     TOKEN_ESTIMATE_SAFETY_FACTOR,
 )
-from core.llm_client import BaseLLMProvider, LLMProviderRouter  # noqa: E402
-from core.llm_client import LMStudioLocalProvider  # noqa: E402
+from core.llm_client import (  # noqa: E402
+    BaseLLMProvider,
+    LLMProviderRouter,
+    LMStudioLocalProvider,  # noqa: E402
+)
 
 PDF = Path(
-    "/Users/simon/Documents/2-WorkSpace/2-DeepSeek Harness/4-案件分析梳理/"
-    "（2026）京03民终13295号债权人撤销权判决书.pdf"
+    "/Users/simon/Documents/2-WorkSpace/2-DeepSeek Harness/4-案件分析梳理/（2026）京03民终13295号债权人撤销权判决书.pdf"
 )
 
 # A/B 基准中同一组消息实测 prompt_tokens=15436（含 system + instruction）
@@ -73,9 +75,7 @@ class EstimationCalibrationTest(unittest.TestCase):
 
         doc = "\n".join(page.get_text() for page in fitz.open(PDF)).strip()
         prompt = INSTRUCTION.format(body=doc)
-        estimated = BaseLLMProvider.estimate_prompt_tokens(
-            LEGAL_SYSTEM_PROMPT + prompt
-        )
+        estimated = BaseLLMProvider.estimate_prompt_tokens(LEGAL_SYSTEM_PROMPT + prompt)
         error = (estimated - MEASURED_PROMPT_TOKENS) / MEASURED_PROMPT_TOKENS
         # 校准目标：与实测值偏差在 ±10% 以内（旧估算约 -35%）
         self.assertLess(abs(error), 0.10, f"estimated={estimated} error={error:.1%}")
@@ -84,28 +84,23 @@ class EstimationCalibrationTest(unittest.TestCase):
 class RoutingThresholdTest(unittest.TestCase):
     def test_short_prompt_local(self):
         router = _router()
-        self.assertEqual(router._auto_select(_prompt_with_tokens(10_000), None),
-                         "lm_studio_local")
+        self.assertEqual(router._auto_select(_prompt_with_tokens(10_000), None), "lm_studio_local")
 
     def test_soft_limit_local(self):
         router = _router()
-        self.assertEqual(router._auto_select(_prompt_with_tokens(45_000), None),
-                         "lm_studio_local")
+        self.assertEqual(router._auto_select(_prompt_with_tokens(45_000), None), "lm_studio_local")
 
     def test_medium_prompt_local_when_128k(self):
         router = _router()
-        self.assertEqual(router._auto_select(_prompt_with_tokens(60_000), None),
-                         "lm_studio_local")
+        self.assertEqual(router._auto_select(_prompt_with_tokens(60_000), None), "lm_studio_local")
 
     def test_hard_prompt_cloud(self):
         router = _router()
-        self.assertEqual(router._auto_select(_prompt_with_tokens(120_000), None),
-                         "deepseek_api")
+        self.assertEqual(router._auto_select(_prompt_with_tokens(120_000), None), "deepseek_api")
 
     def test_just_below_chunk_cloud(self):
         router = _router()
-        self.assertEqual(router._auto_select(_prompt_with_tokens(380_000), None),
-                         "deepseek_api")
+        self.assertEqual(router._auto_select(_prompt_with_tokens(380_000), None), "deepseek_api")
 
     def test_long_task_type_cloud(self):
         router = _router()
@@ -118,10 +113,11 @@ class RoutingThresholdTest(unittest.TestCase):
     def test_provider_hint(self):
         router = _router()
         short = _prompt_with_tokens(5_000)
-        self.assertEqual(router.select_provider(short, provider_hint="auto")[0],
-                         "lm_studio_local")
-        self.assertEqual(router.select_provider(short, provider_hint="deepseek_api")[0],
-                         "deepseek_api")
+        self.assertEqual(router.select_provider(short, provider_hint="auto")[0], "lm_studio_local")
+        self.assertEqual(
+            router.select_provider(short, provider_hint="deepseek_api")[0],
+            "deepseek_api",
+        )
 
 
 class SoftTimeoutTest(unittest.TestCase):
@@ -143,9 +139,7 @@ class LocalModelConfigTest(unittest.TestCase):
 
     def test_model_selection_primary_vs_quality(self):
         provider = LMStudioLocalProvider(dict(LLM_PROVIDERS["lm_studio_local"]))
-        self.assertEqual(
-            provider.choose_model(1_000, None), "qwen/qwen3.6-35b-a3b"
-        )
+        self.assertEqual(provider.choose_model(1_000, None), "qwen/qwen3.6-35b-a3b")
         self.assertEqual(
             provider.choose_model(1_000, "complex_legal_analysis"),
             "qwen/qwen3.8-27b",
@@ -157,8 +151,12 @@ class QualityModelTest(unittest.TestCase):
         provider = LMStudioLocalProvider(dict(LLM_PROVIDERS["lm_studio_local"]))
         provider.ensure_model_ready = lambda model: None  # 不触真实 LM Studio
         model, _ = provider._prepare_request(
-            "短问题", temperature=0, max_tokens=64,
-            task_type_hint=None, force_model=None, quality=True,
+            "短问题",
+            temperature=0,
+            max_tokens=64,
+            task_type_hint=None,
+            force_model=None,
+            quality=True,
         )
         self.assertEqual(model, "qwen/qwen3.8-27b")
 
@@ -166,23 +164,23 @@ class QualityModelTest(unittest.TestCase):
         provider = LMStudioLocalProvider(dict(LLM_PROVIDERS["lm_studio_local"]))
         provider.ensure_model_ready = lambda model: None
         model, _ = provider._prepare_request(
-            "短问题", temperature=0, max_tokens=64,
-            task_type_hint=None, force_model=None, quality=False,
+            "短问题",
+            temperature=0,
+            max_tokens=64,
+            task_type_hint=None,
+            force_model=None,
+            quality=False,
         )
         self.assertEqual(model, "qwen/qwen3.6-35b-a3b")
 
     def test_router_quality_maps_to_local_model(self):
         router = _router()
-        self.assertEqual(
-            router._resolve_quality_model(None, True), "qwen/qwen3.8-27b"
-        )
+        self.assertEqual(router._resolve_quality_model(None, True), "qwen/qwen3.8-27b")
         self.assertIsNone(router._resolve_quality_model(None, False))
 
     def test_force_model_not_leaked_to_cloud(self):
         router = _router()
-        self.assertIsNone(
-            router._local_only_model("deepseek_api", "qwen/qwen3.8-27b")
-        )
+        self.assertIsNone(router._local_only_model("deepseek_api", "qwen/qwen3.8-27b"))
         self.assertEqual(
             router._local_only_model("lm_studio_local", "qwen/qwen3.8-27b"),
             "qwen/qwen3.8-27b",
@@ -193,22 +191,26 @@ class ThinkingSwitchTest(unittest.TestCase):
     def test_local_thinking_off_appends_no_think(self):
         provider = LMStudioLocalProvider(dict(LLM_PROVIDERS["lm_studio_local"]))
         _, kwargs = provider._prepare_request(
-            "测试问题", temperature=0, max_tokens=64,
-            task_type_hint=None, force_model=None,
+            "测试问题",
+            temperature=0,
+            max_tokens=64,
+            task_type_hint=None,
+            force_model=None,
         )
         content = kwargs["messages"][1]["content"]
         self.assertTrue(content.endswith("/no_think"))
-        self.assertFalse(
-            kwargs["extra_body"]["chat_template_kwargs"]["enable_thinking"]
-        )
+        self.assertFalse(kwargs["extra_body"]["chat_template_kwargs"]["enable_thinking"])
 
     def test_local_thinking_on_does_not_append(self):
         cfg = dict(LLM_PROVIDERS["lm_studio_local"])
         cfg["enable_thinking"] = True
         provider = LMStudioLocalProvider(cfg)
         _, kwargs = provider._prepare_request(
-            "测试问题", temperature=0, max_tokens=64,
-            task_type_hint=None, force_model=None,
+            "测试问题",
+            temperature=0,
+            max_tokens=64,
+            task_type_hint=None,
+            force_model=None,
         )
         self.assertFalse(kwargs["messages"][1]["content"].endswith("/no_think"))
 
