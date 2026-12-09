@@ -50,6 +50,10 @@ jobs:
           cd apps/workbench
           pytest -v --cov=backend --cov-report=xml --cov-fail-under=30
 
+      - name: Run health checks
+        run: |
+          bash scripts/ci_health_check.sh
+
   build-macos:
     runs-on: macos-latest
     steps:
