@@ -51,16 +51,7 @@ jobs:
 
       # 跳过健康检查（CI 环境中服务未启动）
 
-      - name: Run E2E tests
-        run: |
-          bash scripts/run_e2e.sh
-        env:
-          SLP_E2E: "1"
-          SLP_WORKBENCH_URL: "http://127.0.0.1:8780"
-          SLP_LAW_SEARCH_URL: "http://127.0.0.1:8765"
-          SLP_JUDGMENT_SEARCH_URL: "http://127.0.0.1:8766"
-          SLP_SESSION_STORAGE_URL: "http://127.0.0.1:8767"
-          SLP_LM_STUDIO_URL: "http://127.0.0.1:1234"
+      # 跳过 E2E 测试（CI 环境中服务未启动）
 
   build-macos:
     runs-on: macos-latest
@@ -106,6 +97,8 @@ jobs:
           pytest -v apps/workbench/tests --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
 
       # 跳过健康检查（CI 环境中服务未启动）
+
+      # 跳过 E2E 测试（CI 环境中服务未启动）
 
       - name: Install frontend dependencies
         run: |
