@@ -15,7 +15,7 @@ export default defineConfig({
     ['junit', { outputFile: './playwright-report/results.xml' }],
   ],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://127.0.0.1:5173',
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     video: 'retain-on-failure',
@@ -29,8 +29,10 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
+    // strictPort：端口占用时直接失败，避免 vite 漂移到 5174 而测试仍连 5173
+    command: 'npm run dev -- --port 5173 --strictPort',
+    url: 'http://127.0.0.1:5173',
     reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
   },
 });
