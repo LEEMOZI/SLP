@@ -45,8 +45,5 @@ def repository(tmp_path):
 
 @pytest.fixture
 def client(repository):
-    # CI/CD 中不运行 capability_adapter，使用 None 跳过能力检查
-    with TestClient(
-        create_app(repository=repository, health_checker=StubHealthChecker(), capability_gateway=None)
-    ) as test_client:
+    with TestClient(create_app(repository=repository, health_checker=StubHealthChecker())) as test_client:
         yield test_client
