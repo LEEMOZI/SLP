@@ -21,6 +21,7 @@ import AuditView from './views/AuditView';
 import PlaybookView from './views/PlaybookView';
 import TemplatesDialog from './TemplatesDialog';
 import SidebarV2 from './SidebarV2';
+import ContextPane from './ContextPane';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
 import type {
@@ -142,6 +143,9 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [view, setView] = useState<View>('overview');
   const [remindersCount, setRemindersCount] = useState<number>(0);
+  const [contextPaneCollapsed, setContextPaneCollapsed] = useState<boolean>(() => {
+    return localStorage.getItem('slp-context-pane-collapsed') === 'true';
+  });
   const [retryTask, setRetryTask] = useState<TaskItem | null>(null);
   const [activeSummaryId, setActiveSummaryId] = useState<string | null>(null);
   const [stagedSources, setStagedSources] = useState<SourceReference[]>([]);
@@ -217,6 +221,21 @@ export default function App() {
   useEffect(() => {
     void loadReadiness();
   }, [loadReadiness]);
+
+  useEffect(() => {
+    localStorage.setItem('slp-context-pane-collapsed', String(contextPaneCollapsed));
+  }, [contextPaneCollapsed]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === '.') {
+        event.preventDefault();
+        setContextPaneCollapsed(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     void loadReminders();
@@ -500,6 +519,17 @@ export default function App() {
         subtitle={caseSubtitle}
         rightActions={
           <>
+            {contextPaneAvailable && contextPaneCollapsed && (
+              <button
+                className="topbar-action"
+                onClick={() => setContextPaneCollapsed(false)}
+                type="button"
+                title="展开上下文栏 (Ctrl+.)"
+                aria-label="展开上下文栏"
+              >
+                ◧
+              </button>
+            )}
             <button
               className="topbar-action"
               onClick={() => setCreateDialogOpen(true)}
@@ -978,8 +1008,22 @@ export default function App() {
     }
   };
 
+  // 概览与设置不使用右栏
+  const contextPaneAvailable = view !== 'overview' && view !== 'settings';
+  const showContextPane = contextPaneAvailable && !contextPaneCollapsed;
+
   return (
     <AppShell
+      rightPane={showContextPane ? (
+        <ContextPane
+          view={view}
+          caseId={selectedCase?.id}
+          caseName={selectedCase?.name}
+          caseNo={selectedCase?.case_no ?? undefined}
+          archived={Boolean(selectedCase?.archived_at)}
+          onCollapse={() => setContextPaneCollapsed(true)}
+        />
+      ) : undefined}
       sidebar={
         <SidebarV2
           primaryItems={primaryItems}

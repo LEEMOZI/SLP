@@ -1,0 +1,48 @@
+- generic [ref=f1e3]:
+  - complementary [ref=f1e4]:
+    - generic [ref=f1e5]:
+      - navigation [ref=f1e12]:
+        - button "📊" [ref=f1e13] [cursor=pointer]
+        - button "📁" [ref=f1e15] [cursor=pointer]
+        - button "🧰" [ref=f1e17] [cursor=pointer]
+        - button "🗂️" [ref=f1e19] [cursor=pointer]
+        - button "⚙️" [ref=f1e21] [cursor=pointer]
+      - generic [ref=f1e23]: 0/0
+    - navigation [ref=f1e27]:
+      - button "概览" [ref=f1e28] [cursor=pointer]
+    - button "折叠/展开二级栏 (Ctrl+\\\\)" [ref=f1e30] [cursor=pointer]
+  - generic [ref=f1e33]:
+    - banner [ref=f1e34]:
+      - generic [ref=f1e35]:
+        - heading "无案件选中" [level=1] [ref=f1e37]
+        - generic [ref=f1e38]:
+          - button "新建案件" [ref=f1e39] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e40]: ＋
+            - text: 新建案件
+          - button "⚙️" [ref=f1e41] [cursor=pointer]
+    - main [ref=f1e43]:
+      - region "工作台概览" [ref=f1e45]:
+        - generic [ref=f1e46]:
+          - generic [ref=f1e47]:
+            - generic [ref=f1e48]: WORKBENCH OVERVIEW
+            - heading "工作台概览" [level=2] [ref=f1e49]
+            - paragraph [ref=f1e50]: 汇总进行中的工作任务、待审核成果与咨询线索。
+          - generic [ref=f1e51]:
+            - button "客户与联系人" [ref=f1e52] [cursor=pointer]
+            - button "文书模板库" [ref=f1e53] [cursor=pointer]
+        - generic [ref=f1e54]:
+          - generic [ref=f1e55]:
+            - strong [ref=f1e56]: …
+            - text: 进行中任务
+          - generic [ref=f1e57]:
+            - strong [ref=f1e58]: …
+            - text: 待审核成果
+          - generic [ref=f1e59]:
+            - strong [ref=f1e60]: …
+            - text: 解析失败材料
+          - generic [ref=f1e61]:
+            - strong [ref=f1e62]: …
+            - text: 进行中咨询
+        - generic [ref=f1e63]:
+          - heading "进行中咨询" [level=3] [ref=f1e64]
+          - generic [ref=f1e65]: 正在加载…

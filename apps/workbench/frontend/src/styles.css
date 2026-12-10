@@ -1327,3 +1327,58 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .view-error-hint {
   color: #B45309;
 }
+
+/* 视图内通用按钮（limits: 期限/审计/Playbook 页使用） */
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.btn-primary {
+  border: 1px solid #176B5D;
+  background-color: #176B5D;
+  color: #FFFFFF;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: #12604F;
+  border-color: #12604F;
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  border: 1px solid #E2E8F0;
+  background-color: #FFFFFF;
+  color: #334155;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: #CBD5E1;
+  background-color: #F8FAFC;
+}
+
+.btn-danger {
+  border: 1px solid #FECACA;
+  background-color: #FFFFFF;
+  color: #B91C1C;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background-color: #FEF2F2;
+  border-color: #FCA5A5;
+}

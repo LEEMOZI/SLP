@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import type { AuditLog, CaseItem } from '../types';
+import './AuditView.css';
 
 export default function AuditView() {
   const [logs, setLogs] = useState<AuditLog[]>([]);

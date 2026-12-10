@@ -1,21 +1,11 @@
 /** 选中案件后的功能可用性：工具面板 + 期限创建闭环 */
 
 import { test, expect, type Page } from '@playwright/test';
+import { archiveCreatedCases, createCase } from './helpers';
 
-let seq = 0;
-
-/** 案件名唯一：后端有唯一约束，重复会 409 */
-function uniqueName(base: string): string {
-  seq += 1;
-  return `${base}-${Date.now()}-${seq}`;
-}
-
-async function createCase(page: Page, base: string): Promise<{ id: string; name: string }> {
-  const name = uniqueName(base);
-  const response = await page.request.post('/api/cases', { data: { name } });
-  expect(response.ok(), `创建案件失败: ${response.status()}`).toBeTruthy();
-  return { id: (await response.json()).id, name };
-}
+test.afterEach(async ({ page }, testInfo) => {
+  await archiveCreatedCases(page, testInfo);
+});
 
 async function openCase(page: Page, name: string) {
   await page.goto('/');

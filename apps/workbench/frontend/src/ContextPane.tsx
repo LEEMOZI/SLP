@@ -1,0 +1,254 @@
+/** 右栏：当前视图的上下文 + 预留助手位 */
+
+import { useEffect, useState } from 'react';
+import { api } from './api';
+import type { Deadline } from './types';
+import './ContextPane.css';
+
+export type ContextPaneView =
+  | 'overview'
+  | 'my-cases'
+  | 'materials'
+  | 'search'
+  | 'research'
+  | 'contract'
+  | 'litigation'
+  | 'tasks'
+  | 'clients'
+  | 'templates'
+  | 'deadlines'
+  | 'audit-logs'
+  | 'playbook'
+  | 'settings';
+
+interface Props {
+  view: ContextPaneView;
+  caseId?: string;
+  caseName?: string;
+  caseNo?: string;
+  archived?: boolean;
+  onCollapse: () => void;
+}
+
+type Tab = 'context' | 'assistant';
+
+const TODAY = () => new Date().toISOString().slice(0, 10);
+
+function daysBetween(from: string, to: string): number {
+  const a = new Date(`${from}T00:00:00`).getTime();
+  const b = new Date(`${to}T00:00:00`).getTime();
+  return Math.round((b - a) / 86_400_000);
+}
+
+export default function ContextPane({
+  view,
+  caseId,
+  caseName,
+  caseNo,
+  archived,
+  onCollapse,
+}: Props) {
+  const [tab, setTab] = useState<Tab>('context');
+  const [deadlines, setDeadlines] = useState<Deadline[]>([]);
+  const [counts, setCounts] = useState<{ audit?: number; playbookActive?: number }>({});
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      const nextCounts: { audit?: number; playbookActive?: number } = {};
+
+      try {
+        if (caseId) {
+          const list = await api.getReminders();
+          if (!cancelled) {
+            setDeadlines(list.filter(item => item.case_id === caseId));
+          }
+        } else if (!cancelled) {
+          setDeadlines([]);
+        }
+      } catch {
+        if (!cancelled) setDeadlines([]);
+      }
+
+      try {
+        if (view === 'audit-logs') {
+          const logs = await api.getAuditLogs(caseId, undefined, 200, 0);
+          nextCounts.audit = logs.length;
+        }
+        if (view === 'playbook') {
+          const rules = await api.getPlaybookRules();
+          nextCounts.playbookActive = rules.filter(rule => rule.active).length;
+        }
+      } catch {
+        // 统计失败不影响上下文展示
+      }
+
+      if (!cancelled) {
+        setCounts(nextCounts);
+        setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [view, caseId]);
+
+  const today = TODAY();
+  const open = deadlines.filter(item => !item.is_completed);
+  const overdue = open.filter(item => item.due_date < today);
+  const soon = open.filter(item => {
+    const gap = daysBetween(today, item.due_date);
+    return gap >= 0 && gap <= 7;
+  });
+
+  const showMatter = Boolean(caseId);
+
+  return (
+    <aside className="context-pane" aria-label="上下文栏">
+      <div className="context-pane-header">
+        <div className="context-pane-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'context'}
+            className={`context-pane-tab ${tab === 'context' ? 'active' : ''}`}
+            onClick={() => setTab('context')}
+          >
+            上下文
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'assistant'}
+            className={`context-pane-tab ${tab === 'assistant' ? 'active' : ''}`}
+            onClick={() => setTab('assistant')}
+          >
+            助手
+          </button>
+        </div>
+        <button
+          type="button"
+          className="context-pane-collapse"
+          onClick={onCollapse}
+          title="收起右栏 (Ctrl+.)"
+          aria-label="收起右栏"
+        >
+          ›
+        </button>
+      </div>
+
+      {tab === 'context' ? (
+        <div className="context-pane-body">
+          {showMatter && (
+            <section className="context-section">
+              <h3 className="context-section-title">当前案件</h3>
+              <div className="context-matter-name">{caseName || '未命名案件'}</div>
+              <div className="context-matter-meta">
+                <span>案号：{caseNo || '无'}</span>
+                {archived && <span className="context-tag">已归档</span>}
+              </div>
+            </section>
+          )}
+
+          {!showMatter && (
+            <section className="context-section">
+              <h3 className="context-section-title">当前案件</h3>
+              <div className="context-empty">
+                尚未选择案件。在「我的案件」中选中后，这里会显示案件摘要、逾期与临期期限。
+              </div>
+            </section>
+          )}
+
+          {showMatter && (
+            <section className="context-section">
+              <h3 className="context-section-title">期限</h3>
+              {loading ? (
+                <div className="context-empty">读取中…</div>
+              ) : (
+                <div className="context-stats">
+                  <div className={`context-stat ${overdue.length > 0 ? 'danger' : ''}`}>
+                    <strong>{overdue.length}</strong>
+                    <span>已逾期</span>
+                  </div>
+                  <div className={`context-stat ${soon.length > 0 ? 'warning' : ''}`}>
+                    <strong>{soon.length}</strong>
+                    <span>7 天内</span>
+                  </div>
+                  <div className="context-stat">
+                    <strong>{open.length}</strong>
+                    <span>未完成</span>
+                  </div>
+                </div>
+              )}
+              {!loading && overdue.length > 0 && (
+                <ul className="context-list">
+                  {overdue.slice(0, 5).map(item => (
+                    <li key={item.id} className="context-list-item danger">
+                      <span className="context-list-title">{item.title}</span>
+                      <span className="context-list-date">{item.due_date}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {view === 'audit-logs' && (
+            <section className="context-section">
+              <h3 className="context-section-title">日志统计</h3>
+              <div className="context-stats">
+                <div className="context-stat">
+                  <strong>{counts.audit ?? '—'}</strong>
+                  <span>本次查询条数</span>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {view === 'playbook' && (
+            <section className="context-section">
+              <h3 className="context-section-title">规则统计</h3>
+              <div className="context-stats">
+                <div className="context-stat">
+                  <strong>{counts.playbookActive ?? '—'}</strong>
+                  <span>启用中的规则</span>
+                </div>
+              </div>
+            </section>
+          )}
+
+          <section className="context-section">
+            <h3 className="context-section-title">引用来源</h3>
+            <div className="context-empty">
+              在检索结果中标记「加入研究」后，法条与判例会汇总到这里。
+            </div>
+          </section>
+        </div>
+      ) : (
+        <div className="context-pane-body">
+          <div className="context-assistant-placeholder">
+            <div className="context-assistant-icon">⌘</div>
+            <p className="context-assistant-title">助手即将接入</p>
+            <p className="context-assistant-desc">
+              下一轮将支持就当前案件提问，并在回答中回引法条与判例。
+            </p>
+            <textarea
+              className="context-assistant-input"
+              placeholder="助手接入后可在此提问…"
+              disabled
+              rows={3}
+            />
+            <button type="button" className="context-assistant-send" disabled>
+              发送
+            </button>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}

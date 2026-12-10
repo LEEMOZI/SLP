@@ -1,0 +1,268 @@
+/* 右栏：上下文 + 助手占位 */
+
+.context-pane {
+  flex: 0 0 320px;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background-color: #FFFFFF;
+  border-left: 1px solid #E2E8F0;
+}
+
+.context-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #E2E8F0;
+  flex: 0 0 auto;
+}
+
+.context-pane-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background-color: #F1F5F9;
+  border-radius: 8px;
+}
+
+.context-pane-tab {
+  padding: 5px 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748B;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.context-pane-tab:hover {
+  color: #176B5D;
+}
+
+.context-pane-tab.active {
+  background-color: #FFFFFF;
+  color: #12604F;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.context-pane-collapse {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  background-color: #FFFFFF;
+  color: #64748B;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.context-pane-collapse:hover {
+  background-color: #F4F6F9;
+  color: #176B5D;
+}
+
+.context-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.context-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.context-section-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94A3B8;
+}
+
+.context-matter-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0F172A;
+  line-height: 1.4;
+}
+
+.context-matter-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.context-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: #FEF2F2;
+  color: #991B1B;
+  font-size: 11px;
+}
+
+.context-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.context-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+}
+
+.context-stat strong {
+  font-size: 18px;
+  font-weight: 650;
+  color: #0F172A;
+  line-height: 1.1;
+}
+
+.context-stat span {
+  font-size: 11px;
+  color: #64748B;
+}
+
+.context-stat.danger {
+  border-color: #FECACA;
+  background-color: #FEF2F2;
+}
+
+.context-stat.danger strong {
+  color: #991B1B;
+}
+
+.context-stat.warning {
+  border-color: #FDE68A;
+  background-color: #FFFBEB;
+}
+
+.context-stat.warning strong {
+  color: #92400E;
+}
+
+.context-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.context-list-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background-color: #F8FAFC;
+  font-size: 12px;
+}
+
+.context-list-item.danger {
+  background-color: #FEF2F2;
+}
+
+.context-list-title {
+  color: #0F172A;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-list-date {
+  color: #991B1B;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.context-empty {
+  padding: 10px 12px;
+  border: 1px dashed #E2E8F0;
+  border-radius: 8px;
+  color: #94A3B8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 助手占位 */
+.context-assistant-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 8px;
+  text-align: center;
+}
+
+.context-assistant-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background-color: #EEF5F3;
+  color: #176B5D;
+  font-size: 16px;
+}
+
+.context-assistant-title {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.context-assistant-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #64748B;
+}
+
+.context-assistant-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background-color: #F8FAFC;
+  color: #94A3B8;
+  font-size: 12px;
+  resize: none;
+}
+
+.context-assistant-send {
+  width: 100%;
+  padding: 7px 0;
+  border: none;
+  border-radius: 8px;
+  background-color: #E2E8F0;
+  color: #94A3B8;
+  font-size: 12px;
+  font-weight: 600;
+}

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import type { Deadline, CaseItem } from '../types';
+import './DeadlinesView.css';
 
 export default function DeadlinesView() {
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);

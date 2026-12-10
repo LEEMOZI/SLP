@@ -15,10 +15,11 @@ test.describe('全白主题', () => {
     expect(await bg(page.locator('.sidebar-v2-secondary'))).toBe(WHITE);
   });
 
-  test('顶栏与内容区背景为白色', async ({ page }) => {
+  test('顶栏白、画布中性底', async ({ page }) => {
     await page.goto('/');
     expect(await bg(page.locator('.topbar'))).toBe(WHITE);
-    expect(await bg(page.locator('.app-shell-content'))).toBe(WHITE);
+    // 三区重构后画布为 #F8FAFC，纸面卡片才是纯白
+    expect(await bg(page.locator('.app-shell-content'))).toBe('rgb(248, 250, 252)');
   });
 
   test('正文主色为深色（白底可读）', async ({ page }) => {

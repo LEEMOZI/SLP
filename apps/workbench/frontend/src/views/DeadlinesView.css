@@ -95,6 +95,11 @@
 
 .deadlines-item-meta .due-date {
   color: #6b7280;
+  white-space: nowrap;
+}
+
+.deadlines-item-meta {
+  flex-wrap: wrap;
 }
 
 .deadlines-item-meta .due-date.overdue {

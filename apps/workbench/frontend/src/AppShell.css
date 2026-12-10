@@ -13,11 +13,19 @@
   overflow: hidden;
 }
 
+.app-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .app-shell-content {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
   padding: 24px;
-  background-color: #FFFFFF;
+  background-color: #F8FAFC;
 }
 
 /* Quick action grid */
