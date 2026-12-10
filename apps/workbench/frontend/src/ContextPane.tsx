@@ -13,6 +13,8 @@ export type ContextPaneView =
   | 'research'
   | 'contract'
   | 'litigation'
+  | 'facts'
+  | 'template-tasks'
   | 'tasks'
   | 'clients'
   | 'templates'

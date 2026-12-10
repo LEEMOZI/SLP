@@ -1,0 +1,62 @@
+- generic [ref=f3e3]:
+  - complementary [ref=f3e4]:
+    - generic [ref=f3e5]:
+      - navigation [ref=f3e12]:
+        - button "📊" [ref=f3e13] [cursor=pointer]
+        - button "📁" [active] [ref=f3e15] [cursor=pointer]
+        - button "🧰" [ref=f3e17] [cursor=pointer]
+        - button "🗂️ 2" [ref=f3e66] [cursor=pointer]:
+          - generic [ref=f3e20]: 🗂️
+          - generic [ref=f3e67]: "2"
+        - button "⚙️" [ref=f3e21] [cursor=pointer]
+      - generic [ref=f3e23]: 3/4
+    - navigation [ref=f3e27]:
+      - button "我的案件" [ref=f3e68] [cursor=pointer]
+    - button "折叠/展开二级栏 (Ctrl+\\\\)" [ref=f3e30] [cursor=pointer]
+  - generic [ref=f3e33]:
+    - banner [ref=f3e34]:
+      - generic [ref=f3e35]:
+        - heading "无案件选中" [level=1] [ref=f3e37]
+        - generic [ref=f3e38]:
+          - button "新建案件" [ref=f3e39] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e40]: ＋
+            - text: 新建案件
+          - button "⚙️" [ref=f3e41] [cursor=pointer]
+    - generic [ref=f3e42]:
+      - main [ref=f3e43]:
+        - complementary "我的案件" [ref=f3e71]:
+          - generic [ref=f3e72]:
+            - generic [ref=f3e73]:
+              - generic [ref=f3e74]: CASE FILES
+              - heading "我的案件" [level=2] [ref=f3e75]
+            - generic [ref=f3e76]: "4"
+          - button "新建案件" [ref=f3e77] [cursor=pointer]: ＋ 新建案件
+          - generic [ref=f3e78] [cursor=pointer]:
+            - checkbox "显示已归档案件" [ref=f3e79]
+            - text: 显示已归档案件
+          - generic [ref=f3e80]:
+            - button "李世芳劳动争议案 更新于 2026/12/10 15:10" [ref=f3e81] [cursor=pointer]:
+              - generic [ref=f3e82]: 李世芳劳动争议案
+              - generic [ref=f3e83]: 更新于 2026/12/10 15:10
+            - button "李某劳动纠纷案 更新于 2026/12/10 15:10" [ref=f3e84] [cursor=pointer]:
+              - generic [ref=f3e85]: 李某劳动纠纷案
+              - generic [ref=f3e86]: 更新于 2026/12/10 15:10
+            - button "劳动仲裁咨询 更新于 2026/12/10 07:18" [ref=f3e87] [cursor=pointer]:
+              - generic [ref=f3e88]: 劳动仲裁咨询
+              - generic [ref=f3e89]: 更新于 2026/12/10 07:18
+            - button "测试案件 更新于 2026/12/09 20:30" [ref=f3e90] [cursor=pointer]:
+              - generic [ref=f3e91]: 测试案件
+              - generic [ref=f3e92]: 更新于 2026/12/09 20:30
+      - complementary "上下文栏" [ref=f3e93]:
+        - generic [ref=f3e94]:
+          - tablist [ref=f3e95]:
+            - tab "上下文" [selected] [ref=f3e96] [cursor=pointer]
+            - tab "助手" [ref=f3e97] [cursor=pointer]
+          - button "收起右栏" [ref=f3e98] [cursor=pointer]: ›
+        - generic [ref=f3e99]:
+          - generic [ref=f3e100]:
+            - heading "当前案件" [level=3] [ref=f3e101]
+            - generic [ref=f3e102]: 尚未选择案件。在「我的案件」中选中后，这里会显示案件摘要、逾期与临期期限。
+          - generic [ref=f3e103]:
+            - heading "引用来源" [level=3] [ref=f3e104]
+            - generic [ref=f3e105]: 在检索结果中标记「加入研究」后，法条与判例会汇总到这里。

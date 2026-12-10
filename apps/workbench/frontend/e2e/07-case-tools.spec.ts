@@ -15,7 +15,7 @@ async function openCase(page: Page, name: string) {
   await expect(page.locator('.case-workspace')).toBeVisible();
 }
 
-const CASE_TOOLS = ['材料管理', '智能检索', '研究摘要', '合同审查', '诉讼文书'];
+const CASE_TOOLS = ['材料管理', '智能检索', '研究摘要', '合同审查', '诉讼文书', '案件事实', '模板任务'];
 
 test.describe('选中案件后的工具面板', () => {
   for (const tool of CASE_TOOLS) {

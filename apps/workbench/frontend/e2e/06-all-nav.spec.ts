@@ -9,7 +9,16 @@ const DOMAINS: Array<{ index: number; name: string; entries: string[] }> = [
   {
     index: 2,
     name: '案件工具',
-    entries: ['材料管理', '智能检索', '研究摘要', '合同审查', '诉讼文书', '任务中心'],
+    entries: [
+      '材料管理',
+      '智能检索',
+      '研究摘要',
+      '合同审查',
+      '诉讼文书',
+      '案件事实',
+      '模板任务',
+      '任务中心',
+    ],
   },
   {
     index: 3,

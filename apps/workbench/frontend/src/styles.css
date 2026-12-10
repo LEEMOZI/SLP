@@ -1382,3 +1382,13 @@ button:disabled { cursor: not-allowed; opacity: .58; }
   background-color: #FEF2F2;
   border-color: #FCA5A5;
 }
+
+.case-more-hint {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px dashed #E2E8F0;
+  border-radius: 10px;
+  background-color: #FFFFFF;
+  color: #64748B;
+  font-size: 12px;
+}

@@ -54,6 +54,8 @@ type View =
   | 'research'
   | 'contract'
   | 'litigation'
+  | 'facts'
+  | 'template-tasks'
   | 'tasks'
   | 'clients'
   | 'templates'
@@ -100,6 +102,8 @@ const NAV_DOMAINS: NavDomain[] = [
       { id: 'research', label: '研究摘要', needsCase: true },
       { id: 'contract', label: '合同审查', needsCase: true },
       { id: 'litigation', label: '诉讼文书', needsCase: true },
+      { id: 'facts', label: '案件事实', needsCase: true },
+      { id: 'template-tasks', label: '模板任务', needsCase: true },
       { id: 'tasks', label: '任务中心' },
     ],
   },
@@ -720,24 +724,9 @@ export default function App() {
                   </div>
                   <CaseDashboard caseId={selectedCase.id} refreshToken={researchRefreshToken} />
                   <CaseTimeline caseId={selectedCase.id} refreshToken={researchRefreshToken} />
-                  <CaseFactSheetPanel
-                    caseId={selectedCase.id}
-                    archived={Boolean(selectedCase.archived_at)}
-                    refreshToken={researchRefreshToken}
-                  />
-                  {!selectedCase.archived_at && (
-                    <TaskTemplatesPanel
-                      caseId={selectedCase.id}
-                      onCreated={(_task, template) => {
-                        setNotice(`已按模板"${template.name}"创建任务`);
-                        setError('');
-                        setResearchRefreshToken(current => current + 1);
-                      }}
-                      onExported={(_delivery, _template) => {
-                        // 导出回调暂不处理
-                      }}
-                    />
-                  )}
+                  <div className="case-more-hint">
+                    事实表与模板任务已移至左侧「案件工具」下的独立入口。
+                  </div>
                 </section>
               )}
             </div>
@@ -749,6 +738,8 @@ export default function App() {
       case 'research':
       case 'contract':
       case 'litigation':
+      case 'facts':
+      case 'template-tasks':
         return (
           <div className="view-content">
             {selectedCase ? (
@@ -817,6 +808,26 @@ export default function App() {
                       caseId={selectedCase.id}
                       archived={Boolean(selectedCase.archived_at)}
                       refreshToken={researchRefreshToken}
+                    />
+                  )}
+                  {view === 'facts' && (
+                    <CaseFactSheetPanel
+                      caseId={selectedCase.id}
+                      archived={Boolean(selectedCase.archived_at)}
+                      refreshToken={researchRefreshToken}
+                    />
+                  )}
+                  {view === 'template-tasks' && !selectedCase.archived_at && (
+                    <TaskTemplatesPanel
+                      caseId={selectedCase.id}
+                      onCreated={(_task, template) => {
+                        setNotice(`已按模板"${template.name}"创建任务`);
+                        setError('');
+                        setResearchRefreshToken(current => current + 1);
+                      }}
+                      onExported={(_delivery, _template) => {
+                        // 导出回调暂不处理
+                      }}
                     />
                   )}
                 </div>
@@ -1008,8 +1019,10 @@ export default function App() {
     }
   };
 
-  // 概览与设置不使用右栏
-  const contextPaneAvailable = view !== 'overview' && view !== 'settings';
+  // 概览、设置与「我的案件」列表页不使用右栏：
+  // 列表页是宽多列布局，被右栏挤压后会错位
+  const contextPaneAvailable =
+    view !== 'overview' && view !== 'settings' && view !== 'my-cases';
   const showContextPane = contextPaneAvailable && !contextPaneCollapsed;
 
   return (
