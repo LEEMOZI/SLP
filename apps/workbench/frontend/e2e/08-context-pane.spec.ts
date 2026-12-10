@@ -52,11 +52,11 @@ test.describe('右栏', () => {
     await expect(page.locator('.context-pane')).toHaveCount(0);
   });
 
-  test('Tab 可切换到助手占位', async ({ page }) => {
+  test('Tab 可切换到助手面板', async ({ page }) => {
     await gotoManage(page, 'Playbook 管理');
     await page.locator('.context-pane-tab', { hasText: '助手' }).click();
-    await expect(page.locator('.context-assistant-placeholder')).toBeVisible();
-    await expect(page.locator('.context-assistant-input')).toBeDisabled();
+    // 未选案件时给出选案提示，而不是空白
+    await expect(page.locator('.context-empty', { hasText: '请先选择案件' })).toBeVisible();
 
     await page.locator('.context-pane-tab', { hasText: '上下文' }).click();
     await expect(page.locator('.context-section-title').first()).toBeVisible();

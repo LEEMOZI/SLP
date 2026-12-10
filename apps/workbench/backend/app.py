@@ -1797,6 +1797,82 @@ def create_app(
         )
         return log.to_dict()
 
+    # ---------------- 案内助手 ----------------
+    @app.post("/api/cases/{case_id}/assistant")
+    async def case_assistant(case_id: str, payload: dict):
+        """基于本案研究摘要的来源作答，强制引用；无来源时不调用模型。"""
+        question = str(payload.get("question") or "").strip()
+        if not question:
+            raise HTTPException(status_code=422, detail="question 不能为空")
+
+        try:
+            summaries = summary_repository.list(case_id)
+        except Exception as error:  # 案件不存在等
+            raise HTTPException(status_code=404, detail="案件不存在") from error
+
+        ordered = sorted(summaries, key=lambda item: item.updated_at or "", reverse=True)[:3]
+        collected: list[dict] = []
+        seen: set[str] = set()
+        for summary in ordered:
+            try:
+                detail = summary_repository.detail(summary.id)
+            except Exception:
+                continue
+            for source in detail.sources:
+                key = f"{source.kind}:{source.source_id}"
+                if key in seen:
+                    continue
+                seen.add(key)
+                collected.append(
+                    {
+                        "source_id": source.source_id,
+                        "title": source.title or "",
+                        "text": (source.text or "")[:1500],
+                        "locator": source.locator or {},
+                        "source_label": source.source_label or "",
+                    }
+                )
+                if len(collected) >= 12:
+                    break
+            if len(collected) >= 12:
+                break
+
+        if not collected:
+            return {
+                "answer": "",
+                "citations": [],
+                "source_count": 0,
+                "warning": "本案暂无可引用的来源。请先在「智能检索」中加入研究并生成摘要。",
+            }
+
+        try:
+            result = await capability_gateway.assistant({"question": question, "sources": collected})
+        except CapabilityError as error:
+            raise HTTPException(status_code=503, detail=str(error)) from error
+
+        by_id = {item["source_id"]: item for item in collected}
+        citations = [
+            {
+                "source_id": source_id,
+                "title": by_id[source_id]["title"],
+                "locator": by_id[source_id]["locator"],
+                "source_label": by_id[source_id]["source_label"],
+            }
+            for source_id in result.get("citations", [])
+            if source_id in by_id
+        ]
+
+        warning = result.get("warning") or ""
+        if result.get("answer") and not citations:
+            warning = warning or "本次回答未提供可核验的引用，请谨慎采用。"
+
+        return {
+            "answer": result.get("answer", ""),
+            "citations": citations,
+            "source_count": len(collected),
+            "warning": warning,
+        }
+
     # ---------------- Playbook ----------------
     @app.get("/api/playbook/rules", response_model=list[dict])
     def list_playbook_rules(

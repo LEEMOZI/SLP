@@ -367,6 +367,22 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  // ---- 案内助手 ----
+  askAssistant: (caseId: string, question: string) =>
+    request<{
+      answer: string;
+      citations: Array<{
+        source_id: string;
+        title: string;
+        locator: Record<string, unknown>;
+        source_label: string;
+      }>;
+      source_count: number;
+      warning: string;
+    }>(`/api/cases/${caseId}/assistant`, {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    }),
   // ---- 引用溯源 ----
   getSegmentLocation: (segmentId: string) =>
     request<{

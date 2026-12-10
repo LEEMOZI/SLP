@@ -11,6 +11,11 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, constr, Field, StrictInt
 
 from . import parser as parser_module
+from .assistant import (
+    AssistantError,
+    AssistantGenerator,
+    AssistantRequest,
+)
 from .judgments import (
     InvalidSourceReference,
     JudgmentEngine,
@@ -123,6 +128,7 @@ def create_app(
     summary_generator = summary_generator or SummaryGenerator(settings.summary)
     review_generator = review_generator or ReviewGenerator(settings=settings.summary, retriever=retriever)
     litigation_generator = litigation_generator or LitigationGenerator(settings=settings.summary, retriever=retriever)
+    assistant_generator = AssistantGenerator(settings=settings.summary)
     app = FastAPI(title="SLP Capability Adapter", version=APP_VERSION)
     app.state.settings = settings
     app.state.material_parser = material_parser
@@ -131,6 +137,7 @@ def create_app(
     app.state.summary_generator = summary_generator
     app.state.review_generator = review_generator
     app.state.litigation_generator = litigation_generator
+    app.state.assistant_generator = assistant_generator
 
     @app.middleware("http")
     async def internal_token_auth(request: Request, call_next):
@@ -292,6 +299,16 @@ def create_app(
                         "message": error.message,
                     }
                 },
+            )
+
+    @app.post("/v1/assistant")
+    async def run_assistant(payload: AssistantRequest):
+        try:
+            return await assistant_generator.generate(payload)
+        except AssistantError as error:
+            return JSONResponse(
+                status_code=error.status_code,
+                content={"detail": {"code": error.code, "message": error.message}},
             )
 
     @app.post("/v1/litigation")

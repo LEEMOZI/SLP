@@ -109,6 +109,27 @@ class CapabilityGateway:
         except (httpx.HTTPError, ValueError) as error:
             raise CapabilityError("摘要生成服务暂不可用") from error
 
+    async def assistant(self, payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            response = await self.client.post("/v1/assistant", json=payload)
+            if response.status_code != 200:
+                message = "助手服务请求失败"
+                try:
+                    detail = response.json().get("detail")
+                    if isinstance(detail, dict) and isinstance(detail.get("message"), str):
+                        message = detail["message"]
+                except (ValueError, AttributeError):
+                    pass
+                raise CapabilityError(message)
+            result = response.json()
+            if not isinstance(result, dict):
+                raise CapabilityError("助手服务返回了无效结果")
+            return result
+        except CapabilityError:
+            raise
+        except (httpx.HTTPError, ValueError) as error:
+            raise CapabilityError("助手服务暂不可用") from error
+
     async def judgment_source(self, year: int, rowid: int) -> dict[str, Any]:
         try:
             response = await self.client.post("/v1/judgments/source", json={"year": year, "rowid": rowid})

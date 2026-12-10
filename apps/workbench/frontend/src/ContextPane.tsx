@@ -57,6 +57,14 @@ export default function ContextPane({
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
   const [sources, setSources] = useState<SummarySource[]>([]);
   const [sourcesLoading, setSourcesLoading] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [reply, setReply] = useState<{
+    answer: string;
+    warning: string;
+    citations: Array<{ source_id: string; title: string; locator: Record<string, unknown>; source_label: string }>;
+  } | null>(null);
+  const [askError, setAskError] = useState('');
   const [counts, setCounts] = useState<{ audit?: number; playbookActive?: number }>({});
   const [loading, setLoading] = useState(false);
 
@@ -143,6 +151,26 @@ export default function ContextPane({
     const gap = daysBetween(today, item.due_date);
     return gap >= 0 && gap <= 7;
   });
+
+  const ask = async () => {
+    const trimmed = question.trim();
+    if (!caseId || !trimmed || asking) return;
+    setAsking(true);
+    setAskError('');
+    setReply(null);
+    try {
+      const result = await api.askAssistant(caseId, trimmed);
+      setReply({
+        answer: result.answer,
+        warning: result.warning,
+        citations: result.citations,
+      });
+    } catch (error) {
+      setAskError(error instanceof Error ? error.message : '助手请求失败');
+    } finally {
+      setAsking(false);
+    }
+  };
 
   const showMatter = Boolean(caseId);
 
@@ -310,22 +338,78 @@ export default function ContextPane({
         </div>
       ) : (
         <div className="context-pane-body">
-          <div className="context-assistant-placeholder">
-            <div className="context-assistant-icon">⌘</div>
-            <p className="context-assistant-title">助手即将接入</p>
-            <p className="context-assistant-desc">
-              下一轮将支持就当前案件提问，并在回答中回引法条与判例。
-            </p>
-            <textarea
-              className="context-assistant-input"
-              placeholder="助手接入后可在此提问…"
-              disabled
-              rows={3}
-            />
-            <button type="button" className="context-assistant-send" disabled>
-              发送
-            </button>
-          </div>
+          {!caseId ? (
+            <div className="context-empty">请先选择案件，助手才能基于本案来源作答。</div>
+          ) : (
+            <div className="context-assistant">
+              <textarea
+                className="context-assistant-input"
+                placeholder="就本案提问，例如：付款节点是否明确？"
+                rows={3}
+                value={question}
+                onChange={event => setQuestion(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                    event.preventDefault();
+                    void ask();
+                  }
+                }}
+                disabled={asking}
+              />
+              <div className="context-assistant-actions">
+                <span className="context-assistant-hint">⌘/Ctrl + Enter 发送</span>
+                <button
+                  type="button"
+                  className="context-assistant-send"
+                  onClick={() => void ask()}
+                  disabled={asking || !question.trim()}
+                >
+                  {asking ? '回答中…' : '发送'}
+                </button>
+              </div>
+
+              {askError && (
+                <div className="context-assistant-error" role="alert">{askError}</div>
+              )}
+
+              {reply && (
+                <div className="context-assistant-reply">
+                  {reply.answer ? (
+                    <p className="context-assistant-answer">{reply.answer}</p>
+                  ) : (
+                    <p className="context-assistant-empty">助手未给出回答。</p>
+                  )}
+                  {reply.warning && (
+                    <div className="context-assistant-warning">{reply.warning}</div>
+                  )}
+                  {reply.citations.length > 0 && (
+                    <>
+                      <div className="context-assistant-cite-title">引用</div>
+                      <ul className="context-assistant-cites">
+                        {reply.citations.map(citation => (
+                          <li key={citation.source_id}>
+                            <button
+                              type="button"
+                              className="context-assistant-cite"
+                              onClick={() =>
+                                onOpenSource?.({
+                                  kind: 'material_segment',
+                                  source_id: citation.source_id,
+                                } as never)
+                              }
+                              title="定位到来源"
+                            >
+                              {citation.source_label || citation.title || citation.source_id}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </aside>
