@@ -1,0 +1,16 @@
+.pdf-original { display: flex; flex-direction: column; gap: 8px; }
+.pdf-original-bar { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.pdf-original-meta { color: #64748B; }
+.pdf-original-hit { padding: 1px 8px; border-radius: 999px; background: #FEF3C7; color: #92400E; font-weight: 600; }
+.pdf-original-miss { color: #B45309; }
+.pdf-original-scroll { max-height: 620px; overflow-y: auto; background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px; }
+.pdf-original-pages { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.pdf-page { position: relative; background: #FFFFFF; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
+.pdf-page-canvas { display: block; }
+.pdf-highlight {
+  position: absolute;
+  background: rgba(250, 204, 21, 0.38);
+  border: 1px solid rgba(202, 138, 4, 0.55);
+  border-radius: 2px;
+  pointer-events: none;
+}

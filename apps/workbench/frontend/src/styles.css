@@ -1414,3 +1414,11 @@ button:disabled { cursor: not-allowed; opacity: .58; }
   background-color: #EEF5F3;
   color: #12604F;
 }
+
+/* 原文视图入口 */
+.original-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+}

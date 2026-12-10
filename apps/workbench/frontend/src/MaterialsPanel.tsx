@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { ApiRequestError, api, createRequestKey } from './api';
+import PdfOriginalView from './PdfOriginalView';
 import type {
   Capabilities,
   Material,
@@ -106,6 +107,7 @@ export default function MaterialsPanel({
   const [duplicates, setDuplicates] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
   const [segmentsLoading, setSegmentsLoading] = useState(false);
+  const [showOriginal, setShowOriginal] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -529,6 +531,33 @@ export default function MaterialsPanel({
                       <pre>{JSON.stringify(selectedVersion.coverage, null, 2)}</pre>
                     </details>
                   )}
+                  {detail.material.format === 'pdf' && (
+                    <div className="original-block">
+                      <button
+                        className="btn-secondary"
+                        type="button"
+                        onClick={() => setShowOriginal(value => !value)}
+                      >
+                        {showOriginal ? '收起原文' : '查看原文'}
+                      </button>
+                      {showOriginal && (
+                        <PdfOriginalView
+                          materialId={detail.material.id}
+                          focusText={
+                            segments.find(segment => segment.id === focusSegmentId)?.text || undefined
+                          }
+                          focusPage={
+                            Number(
+                              (segments.find(segment => segment.id === focusSegmentId)?.locator as
+                                | Record<string, unknown>
+                                | undefined)?.page ?? 0,
+                            ) || undefined
+                          }
+                        />
+                      )}
+                    </div>
+                  )}
+
                   <div className="segment-list">
                     {segmentsLoading && segments.length === 0 ? (
                       <div className="empty-state compact">正在读取解析段落…</div>
