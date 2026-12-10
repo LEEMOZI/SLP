@@ -17,21 +17,21 @@ test.describe('应用外壳', () => {
     await expect(page.locator('aside.sidebar')).toHaveCount(0);
   });
 
-  test('一级栏 5 个域、二级栏随当前视图切换', async ({ page }) => {
+  test('一级栏 6 个域、二级栏随当前视图切换', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(5);
+    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(6);
 
     // 概览域：二级栏只有「概览」
     await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(1);
 
-    // 切到「管理」域：二级栏应有 7 个条目
-    await page.locator('.sidebar-v2-nav-item').nth(3).click();
-    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(7);
+    // 切到「管理」域：二级栏应有 5 个条目
+    await page.locator('.sidebar-v2-nav-item[title="管理"]').click();
+    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(5);
   });
 
   test('未选案件时案件工具仍可进入，并给出选案引导', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item').nth(2).click(); // 案件工具域
+    await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click(); // 案件工具域
     await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
     // 不再禁用入口，而是展示"请选择案件"引导
     await expect(page.locator('.guide-card')).toBeVisible();

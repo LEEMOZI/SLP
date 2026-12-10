@@ -59,11 +59,11 @@ test.describe('引用来源', () => {
 
     const { name } = await createCase(page, '引用来源验收');
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item').nth(1).click();
+    await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
 
-    await page.locator('.sidebar-v2-nav-item').nth(2).click();
+    await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
 
     const items = page.locator('.context-source-item');
@@ -86,11 +86,11 @@ test.describe('引用来源', () => {
 
     const { name } = await createCase(page, '引用来源空态');
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item').nth(1).click();
+    await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
 
-    await page.locator('.sidebar-v2-nav-item').nth(2).click();
+    await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
 
     await expect(page.locator('.context-source-item')).toHaveCount(0);
@@ -108,11 +108,11 @@ test('点击材料来源跳转到材料管理', async ({ page }) => {
 
   const { name } = await createCase(page, '引用跳转验收');
   await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item').nth(1).click();
+  await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
   await page.locator('.case-list-item', { hasText: name }).first().click();
 
-  await page.locator('.sidebar-v2-nav-item').nth(2).click();
+  await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: '合同审查' }).click();
 
   const materialSource = page.locator('.context-source-item', { hasText: '劳动合同（扫描件）' });

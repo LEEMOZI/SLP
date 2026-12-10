@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 test.describe('客户与联系人页', () => {
   test('从菜单进入后呈现页面而非遮罩弹窗', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item').nth(3).click(); // 管理域
+    await page.locator('.sidebar-v2-nav-item[title="管理"]').click(); // 管理域
     await page.locator('.sidebar-v2-secondary-item', { hasText: '客户与联系人' }).click();
 
     await expect(page.locator('.page-panel')).toBeVisible();
@@ -17,7 +17,7 @@ test.describe('客户与联系人页', () => {
 
   test('页面内标题正确且可继续操作其它菜单', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item').nth(3).click();
+    await page.locator('.sidebar-v2-nav-item[title="管理"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '客户与联系人' }).click();
     await expect(page.locator('#clients-title')).toHaveText('客户与联系人');
 

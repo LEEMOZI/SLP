@@ -3,31 +3,22 @@
 import { test, expect, type Page } from '@playwright/test';
 
 /** 域名索引 → 条目文案（与 App.tsx 的 NAV_DOMAINS 对应） */
-const DOMAINS: Array<{ index: number; name: string; entries: string[] }> = [
-  { index: 0, name: '概览', entries: ['概览'] },
-  { index: 1, name: '案件', entries: ['我的案件'] },
+const DOMAINS: Array<{ name: string; entries: string[] }> = [
+  { name: '概览', entries: ['概览'] },
+  { name: '案件', entries: ['我的案件'] },
   {
-    index: 2,
     name: '案件工具',
-    entries: [
-      '材料管理',
-      '智能检索',
-      '研究摘要',
-      '合同审查',
-      '诉讼文书',
-      '案件事实',
-      '模板任务',
-      '审查表',
-      '工作流',
-      '任务中心',
-    ],
+    entries: ['材料管理', '智能检索', '研究摘要', '合同审查', '诉讼文书', '案件事实', '模板任务', '任务中心'],
   },
   {
-    index: 3,
+    name: '高级工具',
+    entries: ['审查表', '工作流', '跨案知识库', '案件包'],
+  },
+  {
     name: '管理',
     entries: ['客户与联系人', '文书模板库', '期限中心', '审计日志', 'Playbook 管理'],
   },
-  { index: 4, name: '设置', entries: ['设置'] },
+  { name: '设置', entries: ['设置'] },
 ];
 
 /** 忽略与业务无关的噪声：浏览器里没有 Tauri 运行时、favicon */
@@ -61,7 +52,7 @@ test.describe('全菜单可用性', () => {
         const errors = await collectErrors(page);
         await page.goto('/');
 
-        await page.locator('.sidebar-v2-nav-item').nth(domain.index).click();
+        await page.locator(`.sidebar-v2-nav-item[title="${domain.name}"]`).click();
         await page
           .locator('.sidebar-v2-secondary-item', { hasText: entry })
           .first()

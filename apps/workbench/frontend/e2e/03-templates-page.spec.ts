@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 test.describe('文书模板库页', () => {
   test('呈现页面而非遮罩弹窗，且无关闭按钮', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item').nth(3).click(); // 管理域
+    await page.locator('.sidebar-v2-nav-item[title="管理"]').click(); // 管理域
     await page.locator('.sidebar-v2-secondary-item', { hasText: '文书模板库' }).click();
 
     await expect(page.locator('.page-panel')).toBeVisible();

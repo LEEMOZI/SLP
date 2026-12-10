@@ -113,9 +113,18 @@ const NAV_DOMAINS: NavDomain[] = [
       { id: 'litigation', label: '诉讼文书', needsCase: true },
       { id: 'facts', label: '案件事实', needsCase: true },
       { id: 'template-tasks', label: '模板任务', needsCase: true },
+      { id: 'tasks', label: '任务中心' },
+    ],
+  },
+  {
+    id: 'domain-advanced',
+    label: '高级工具',
+    icon: '🧩',
+    entries: [
       { id: 'extraction-tables', label: '审查表', needsCase: true },
       { id: 'workflow', label: '工作流', needsCase: true },
-      { id: 'tasks', label: '任务中心' },
+      { id: 'knowledge', label: '跨案知识库' },
+      { id: 'case-package', label: '案件包' },
     ],
   },
   {
@@ -128,8 +137,6 @@ const NAV_DOMAINS: NavDomain[] = [
       { id: 'deadlines', label: '期限中心' },
       { id: 'audit-logs', label: '审计日志' },
       { id: 'playbook', label: 'Playbook 管理' },
-      { id: 'knowledge', label: '跨案知识库' },
-      { id: 'case-package', label: '案件包' },
     ],
   },
   {

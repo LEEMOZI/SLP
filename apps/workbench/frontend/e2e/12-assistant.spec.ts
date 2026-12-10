@@ -23,10 +23,10 @@ const ANSWER = {
 
 async function openAssistantTab(page: import('@playwright/test').Page, caseName: string) {
   await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item').nth(1).click();
+  await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
   await page.locator('.case-list-item', { hasText: caseName }).first().click();
-  await page.locator('.sidebar-v2-nav-item').nth(2).click();
+  await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
   await page.locator('.context-pane-tab', { hasText: '助手' }).click();
 }
@@ -95,7 +95,7 @@ test.describe('案内助手', () => {
 
   test('未选案件时提示先选案件', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item').nth(3).click();
+    await page.locator('.sidebar-v2-nav-item[title="管理"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '期限中心' }).click();
     await page.locator('.context-pane-tab', { hasText: '助手' }).click();
     await expect(page.locator('.context-empty', { hasText: '请先选择案件' })).toBeVisible();

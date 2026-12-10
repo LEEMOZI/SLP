@@ -9,7 +9,7 @@ test.afterEach(async ({ page }, testInfo) => {
 
 async function gotoManage(page: Page, entry: string) {
   await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item').nth(3).click(); // 管理域
+  await page.locator('.sidebar-v2-nav-item[title="管理"]').click(); // 管理域
   await page.locator('.sidebar-v2-secondary-item', { hasText: entry }).first().click();
 }
 
@@ -18,7 +18,7 @@ test.describe('右栏', () => {
     await page.goto('/');
     await expect(page.locator('.context-pane')).toHaveCount(0);
 
-    await page.locator('.sidebar-v2-nav-item').nth(1).click();
+    await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await expect(page.locator('.context-pane')).toHaveCount(0);
     await expect(page.locator('.app-shell-content')).toBeVisible();
@@ -66,13 +66,13 @@ test.describe('右栏', () => {
     const { name } = await createCase(page, '右栏验收');
 
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item').nth(1).click();
+    await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
     await expect(page.locator('.case-workspace')).toBeVisible();
 
     // 右栏在案件工具页出现
-    await page.locator('.sidebar-v2-nav-item').nth(2).click();
+    await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
     await expect(page.locator('.context-matter-name')).toHaveText(name);
     await expect(page.locator('.context-stat').first()).toBeVisible();
