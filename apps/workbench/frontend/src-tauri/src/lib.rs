@@ -10,8 +10,6 @@ use tauri::{
     Emitter, Manager, RunEvent, WindowEvent,
 };
 
-mod reminders;
-
 /// 管理所有子进程（sidecar + workbench）
 struct Services(Mutex<Vec<Child>>);
 
@@ -128,7 +126,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(reminders::init_reminder_plugin())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Services(Mutex::new(Vec::new())))
