@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import PlaybookCheck from './PlaybookCheck';
 import type {
   ContractReview,
   ContractReviewDetail,
@@ -397,6 +398,11 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
           </div>
         ) : (
           <>
+            <PlaybookCheck
+              caseId={caseId}
+              materialId={detail.review.material_id}
+              archived={archived}
+            />
             <header className="panel-section-heading">
               <h4>{detail.review.title}</h4>
               <span>

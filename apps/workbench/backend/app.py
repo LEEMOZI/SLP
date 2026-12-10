@@ -140,6 +140,7 @@ from .materials import (
     SegmentList,
 )
 from .playbook import PlaybookRepository
+from .playbook_check import PlaybookChecker
 from .redline import (
     apply_suggestions,
     RedlineExportResult,
@@ -278,6 +279,7 @@ def create_app(
     extraction_repository = ExtractionTableRepository(repository.db_path)
     audit_repository = AuditLogRepository(repository.db_path)
     playbook_repository = PlaybookRepository(repository.db_path)
+    playbook_checker = PlaybookChecker(repository.db_path)
     consultation_repository = ConsultationRepository(repository.db_path)
     review_decision_repository = ReviewDecisionRepository(repository.db_path)
     fact_sheet_repository = FactSheetRepository(repository)
@@ -1855,6 +1857,22 @@ def create_app(
         if not extraction_repository.delete(table_id):
             raise HTTPException(status_code=404, detail="审查表不存在")
         return None
+
+    # ---------------- Playbook 检查 ----------------
+    @app.post("/api/cases/{case_id}/playbook/check")
+    def run_playbook_check(case_id: str, payload: dict):
+        """用启用中的规则逐条比对合同条款，返回 matched / missing。"""
+        material_id = str(payload.get("material_id") or "").strip()
+        if not material_id:
+            raise HTTPException(status_code=422, detail="material_id 为必填")
+        try:
+            return playbook_checker.check(
+                case_id=case_id,
+                material_id=material_id,
+                our_role=payload.get("our_role"),
+            )
+        except LookupError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
 
     # ---------------- 案内助手 ----------------
     @app.post("/api/cases/{case_id}/assistant")

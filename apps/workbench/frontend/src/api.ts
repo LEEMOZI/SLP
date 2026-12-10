@@ -369,6 +369,34 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  // ---- Playbook 检查 ----
+  runPlaybookCheck: (caseId: string, materialId: string, ourRole?: string) =>
+    request<{
+      material_id: string;
+      clause_count: number;
+      rule_count: number;
+      missing_count: number;
+      matched_count: number;
+      findings: Array<{
+        rule_id: string;
+        rule_name: string;
+        category: string;
+        severity: string;
+        clause_topic: string;
+        rule_text: string;
+        status: 'matched' | 'missing';
+        matches: Array<{
+          clause_id: string;
+          number: string | null;
+          title: string | null;
+          locator: Record<string, unknown>;
+          snippet: string;
+        }>;
+      }>;
+    }>(`/api/cases/${caseId}/playbook/check`, {
+      method: "POST",
+      body: JSON.stringify({ material_id: materialId, our_role: ourRole }),
+    }),
   // ---- 审查表 ----
   listExtractionTables: (caseId: string) =>
     request<ExtractionTable[]>(`/api/cases/${caseId}/extraction-tables`),
