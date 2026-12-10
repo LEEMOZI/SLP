@@ -22,6 +22,7 @@ import PlaybookView from './views/PlaybookView';
 import TemplatesDialog from './TemplatesDialog';
 import SidebarV2 from './SidebarV2';
 import ContextPane from './ContextPane';
+import LegalCommandPalette from './LegalCommandPalette';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
 import type {
@@ -147,6 +148,9 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [view, setView] = useState<View>('overview');
   const [remindersCount, setRemindersCount] = useState<number>(0);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [focusSegmentId, setFocusSegmentId] = useState<string | null>(null);
+
   const [contextPaneCollapsed, setContextPaneCollapsed] = useState<boolean>(() => {
     return localStorage.getItem('slp-context-pane-collapsed') === 'true';
   });
@@ -239,6 +243,17 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const onCommandKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandPaletteOpen(open => !open);
+      }
+    };
+    window.addEventListener('keydown', onCommandKey);
+    return () => window.removeEventListener('keydown', onCommandKey);
   }, []);
 
   useEffect(() => {
@@ -771,6 +786,8 @@ export default function App() {
                       onRetryHandled={clearRetryRequest}
                       addingResearch={addingResearch}
                       onAddResearchSource={(source) => handleAddResearchSources([source])}
+                      focusSegmentId={focusSegmentId}
+                      onFocusHandled={() => setFocusSegmentId(null)}
                     />
                   )}
                   {view === 'search' && selectedCase && !selectedCase.archived_at && (
@@ -1019,6 +1036,54 @@ export default function App() {
     }
   };
 
+  // 引用溯源：材料片段 → 材料管理并定位；检索证据 → 智能检索
+  const handleOpenSource = (source: { kind: string; source_id: string }) => {
+    if (!selectedCase) return;
+    if (source.kind === 'material_segment') {
+      setFocusSegmentId(source.source_id);
+      setView('materials');
+      return;
+    }
+    setView('search');
+    setNotice('该来源为检索结果，请在智能检索列表中查看。');
+    setError('');
+  };
+
+  // 命令面板动作：跳转全部 16 个入口 + 常用操作
+  const paletteCommands = [
+    ...NAV_DOMAINS.flatMap(domain =>
+      domain.entries.map(entry => ({
+        id: `nav-${entry.id}`,
+        label: entry.label,
+        description: `${domain.label} › ${entry.label}`,
+        action: () => {
+          setView(entry.id);
+          setCommandPaletteOpen(false);
+        },
+      })),
+    ),
+    {
+      id: 'action-new-case',
+      label: '新建案件',
+      description: '打开新建案件对话框',
+      shortcut: '⌘N',
+      action: () => {
+        setCreateDialogOpen(true);
+        setCommandPaletteOpen(false);
+      },
+    },
+    {
+      id: 'action-toggle-context',
+      label: '切换右栏',
+      description: '显示或隐藏右侧上下文栏',
+      shortcut: '⌃.',
+      action: () => {
+        setContextPaneCollapsed(value => !value);
+        setCommandPaletteOpen(false);
+      },
+    },
+  ];
+
   // 概览、设置与「我的案件」列表页不使用右栏：
   // 列表页是宽多列布局，被右栏挤压后会错位
   const contextPaneAvailable =
@@ -1035,6 +1100,7 @@ export default function App() {
           caseNo={selectedCase?.case_no ?? undefined}
           archived={Boolean(selectedCase?.archived_at)}
           onCollapse={() => setContextPaneCollapsed(true)}
+          onOpenSource={handleOpenSource}
         />
       ) : undefined}
       sidebar={
@@ -1070,6 +1136,11 @@ export default function App() {
         </div>
       ) : null}
       {renderViewContent()}
+      <LegalCommandPalette
+        isOpen={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        commands={paletteCommands}
+      />
     </AppShell>
   );
 }

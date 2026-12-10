@@ -41,16 +41,12 @@ class TestDeadlines:
 
     def test_missing_fields_rejected(self, client):
         case_id = _create_case(client)
-        response = client.post(
-            f"/api/cases/{case_id}/deadlines", json={"title": "缺少日期"}
-        )
+        response = client.post(f"/api/cases/{case_id}/deadlines", json={"title": "缺少日期"})
         assert response.status_code == 422
 
     def test_update_missing_deadline_returns_404(self, client):
         case_id = _create_case(client)
-        response = client.patch(
-            f"/api/cases/{case_id}/deadlines/not-exist", json={"title": "x"}
-        )
+        response = client.patch(f"/api/cases/{case_id}/deadlines/not-exist", json={"title": "x"})
         assert response.status_code == 404
 
 
@@ -133,9 +129,7 @@ class TestPlaybook:
         assert active.status_code == 200
         assert any(item["id"] == rule["id"] for item in active.json())
 
-        paused = client.patch(
-            f"/api/playbook/rules/{rule['id']}", json={"active": False}
-        )
+        paused = client.patch(f"/api/playbook/rules/{rule['id']}", json={"active": False})
         assert paused.status_code == 200
         assert paused.json()["active"] is False
 
@@ -147,3 +141,16 @@ class TestPlaybook:
     def test_missing_required_fields(self, client):
         response = client.post("/api/playbook/rules", json={"name": "只有名字"})
         assert response.status_code == 422
+
+
+class TestSegmentLookup:
+    """引用溯源：片段反查接口"""
+
+    def test_unknown_segment_returns_404(self, client):
+        response = client.get("/api/material-segments/does-not-exist")
+        assert response.status_code == 404
+
+    def test_query_is_valid_sql(self, client):
+        """回归：曾因引用不存在的 material_id 列导致 500"""
+        response = client.get("/api/material-segments/any-id")
+        assert response.status_code in (200, 404)

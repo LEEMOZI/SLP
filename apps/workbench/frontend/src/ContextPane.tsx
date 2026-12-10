@@ -30,6 +30,8 @@ interface Props {
   caseNo?: string;
   archived?: boolean;
   onCollapse: () => void;
+  /** 点击某条引用：由父级负责跳转到对应视图并定位 */
+  onOpenSource?: (source: SummarySource) => void;
 }
 
 type Tab = 'context' | 'assistant';
@@ -49,6 +51,7 @@ export default function ContextPane({
   caseNo,
   archived,
   onCollapse,
+  onOpenSource,
 }: Props) {
   const [tab, setTab] = useState<Tab>('context');
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
@@ -278,21 +281,26 @@ export default function ContextPane({
                     (typeof locator.paragraph === 'string' && `第 ${locator.paragraph} 段`) ||
                     '';
                   return (
-                    <li key={`${source.kind}:${source.source_id}`} className="context-source-item">
-                      <div className="context-source-title" title={source.title}>
-                        {source.title || '未命名来源'}
-                      </div>
-                      <div className="context-source-meta">
-                        <span className="context-source-kind">
-                          {source.kind === 'evidence' ? '检索' : '材料'}
-                        </span>
-                        {source.source_label && (
-                          <span className="context-source-label" title={source.source_label}>
-                            {source.source_label}
+                    <li key={`${source.kind}:${source.source_id}`}>
+                      <button
+                        type="button"
+                        className="context-source-item"
+                        onClick={() => onOpenSource?.(source)}
+                        title={`定位到来源：${source.title || source.source_id}`}
+                      >
+                        <div className="context-source-title">{source.title || '未命名来源'}</div>
+                        <div className="context-source-meta">
+                          <span className="context-source-kind">
+                            {source.kind === 'evidence' ? '检索' : '材料'}
                           </span>
-                        )}
-                        {locatorText && <span className="context-source-locator">{locatorText}</span>}
-                      </div>
+                          {source.source_label && (
+                            <span className="context-source-label" title={source.source_label}>
+                              {source.source_label}
+                            </span>
+                          )}
+                          {locatorText && <span className="context-source-locator">{locatorText}</span>}
+                        </div>
+                      </button>
                     </li>
                   );
                 })}

@@ -367,6 +367,17 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  // ---- 引用溯源 ----
+  getSegmentLocation: (segmentId: string) =>
+    request<{
+      segment_id: string;
+      material_id: string;
+      parse_version_id: string;
+      sequence: number;
+      locator: Record<string, unknown>;
+      text: string;
+      status: string;
+    }>(`/api/material-segments/${segmentId}`),
   // ---- 审计日志 ----
   getAuditLogs: (caseId?: string, actionType?: string, limit = 50, offset = 0) => {
     const params = new URLSearchParams({

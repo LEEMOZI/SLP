@@ -337,3 +337,20 @@
   color: #94A3B8;
   font-variant-numeric: tabular-nums;
 }
+
+.context-source-item {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.context-source-item:hover {
+  border-color: #CBD5E1;
+  background-color: #F8FAFC;
+}
+
+.context-source-item:focus-visible {
+  outline: 2px solid #C7D2FE;
+  outline-offset: 1px;
+}

@@ -77,6 +77,10 @@ interface MaterialsPanelProps {
   onRetryHandled: () => void;
   addingResearch: boolean;
   onAddResearchSource: (source: SourceReference) => void;
+  /** 从引用来源跳转过来时要定位的片段 id */
+  focusSegmentId?: string | null;
+  /** 定位完成后通知父级清空，避免重复滚动 */
+  onFocusHandled?: () => void;
 }
 
 export default function MaterialsPanel({
@@ -86,6 +90,8 @@ export default function MaterialsPanel({
   onRetryHandled,
   addingResearch,
   onAddResearchSource,
+  focusSegmentId,
+  onFocusHandled,
 }: MaterialsPanelProps) {
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [capabilityError, setCapabilityError] = useState('');
@@ -225,6 +231,35 @@ export default function MaterialsPanel({
       segmentRequestRef.current += 1;
     }
   }, [selectedMaterialId, selectedVersionId, loadSegments]);
+
+  // 引用溯源：根据片段 id 反查所属材料与版本并切换过去
+  useEffect(() => {
+    if (!focusSegmentId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const location = await api.getSegmentLocation(focusSegmentId);
+        if (cancelled) return;
+        setSelectedMaterialId(location.material_id);
+        setSelectedVersionId(location.parse_version_id);
+      } catch {
+        // 片段可能随重新解析失效，静默放弃定位
+        if (!cancelled) onFocusHandled?.();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [focusSegmentId, onFocusHandled]);
+
+  // 片段渲染出来后滚动并高亮
+  useEffect(() => {
+    if (!focusSegmentId) return;
+    const element = document.getElementById(`segment-${focusSegmentId}`);
+    if (!element) return;
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    onFocusHandled?.();
+  }, [focusSegmentId, segments, onFocusHandled]);
 
   const hasActiveMaterials = materials.some(
     material => material.status === 'queued' || material.status === 'running'
@@ -502,7 +537,8 @@ export default function MaterialsPanel({
                     ) : (
                       segments.map(segment => (
                         <article
-                          className={`segment-card ${segment.status !== 'ok' ? 'segment-warning' : ''}`}
+                          id={`segment-${segment.id}`}
+                          className={`segment-card ${segment.status !== 'ok' ? 'segment-warning' : ''} ${focusSegmentId === segment.id ? 'segment-focused' : ''}`}
                           key={segment.id}
                         >
                           <div className="segment-meta">

@@ -1392,3 +1392,10 @@ button:disabled { cursor: not-allowed; opacity: .58; }
   color: #64748B;
   font-size: 12px;
 }
+
+/* 引用溯源定位高亮 */
+.segment-focused {
+  border-color: #176B5D !important;
+  box-shadow: 0 0 0 2px rgba(23, 107, 93, 0.18);
+  background-color: #F3FAF7;
+}

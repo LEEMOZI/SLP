@@ -763,6 +763,14 @@ def create_app(
         except MaterialNotFoundError as error:
             raise HTTPException(status_code=404, detail="材料解析版本不存在") from error
 
+    @app.get("/api/material-segments/{segment_id}")
+    def get_material_segment(segment_id: str):
+        """引用溯源：按片段 id 反查所属材料与版本。"""
+        found = material_repository.find_segment(segment_id)
+        if found is None:
+            raise HTTPException(status_code=404, detail="片段不存在")
+        return found
+
     @app.post("/api/cases/{case_id}/searches", response_model=Task, status_code=201)
     async def create_search(
         case_id: str,

@@ -97,3 +97,29 @@ test.describe('引用来源', () => {
     await expect(page.locator('.context-empty', { hasText: '暂无来源' })).toBeVisible();
   });
 });
+
+test('点击材料来源跳转到材料管理', async ({ page }) => {
+  await page.route('**/api/cases/*/summaries', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SUMMARY_LIST) }),
+  );
+  await page.route('**/api/summaries/s1', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SUMMARY_DETAIL) }),
+  );
+
+  const { name } = await createCase(page, '引用跳转验收');
+  await page.goto('/');
+  await page.locator('.sidebar-v2-nav-item').nth(1).click();
+  await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
+  await page.locator('.case-list-item', { hasText: name }).first().click();
+
+  await page.locator('.sidebar-v2-nav-item').nth(2).click();
+  await page.locator('.sidebar-v2-secondary-item', { hasText: '合同审查' }).click();
+
+  const materialSource = page.locator('.context-source-item', { hasText: '劳动合同（扫描件）' });
+  await expect(materialSource).toBeVisible();
+  await materialSource.click();
+
+  // 跳到材料管理视图（有案件上下文条即说明已在该视图）
+  await expect(page.locator('.case-context-bar')).toBeVisible();
+  await expect(page.locator('.case-context-bar')).toContainText(name);
+});

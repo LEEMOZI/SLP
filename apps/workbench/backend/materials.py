@@ -457,6 +457,39 @@ class MaterialRepository:
             raise MaterialNotFoundError(version_id)
         return self._version(row)
 
+    def find_segment(self, segment_id: str) -> dict | None:
+        """按片段 id 反查所属材料与解析版本（供引用溯源跳转用）。"""
+        with self.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT s.id, v.material_id, s.parse_version_id, s.sequence,
+                       s.locator, s.text, s.status
+                FROM material_segments s
+                JOIN material_parse_versions v ON v.id = s.parse_version_id
+                WHERE s.id = ?
+                """,
+                (segment_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        import json as _json
+
+        locator = row["locator"]
+        if isinstance(locator, str):
+            try:
+                locator = _json.loads(locator)
+            except ValueError:
+                locator = {}
+        return {
+            "segment_id": row["id"],
+            "material_id": row["material_id"],
+            "parse_version_id": row["parse_version_id"],
+            "sequence": row["sequence"],
+            "locator": locator or {},
+            "text": row["text"],
+            "status": row["status"],
+        }
+
     def get_search_segments(self, version_id: str) -> builtins.list[MaterialSegment]:
         with self.connect() as connection:
             rows = connection.execute(

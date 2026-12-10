@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-
 import uuid
 from pathlib import Path
 from typing import Any
@@ -71,7 +70,6 @@ class DeadlineRepository:
 
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
-
 
     def connect(self):
         return db_connect(self.db_path)

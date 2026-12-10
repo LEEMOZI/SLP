@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-
 from pathlib import Path
 from typing import Any
 
@@ -74,7 +73,6 @@ class AuditLogRepository:
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
 
-
     def connect(self):
         return db_connect(self.db_path)
 
@@ -97,8 +95,15 @@ class AuditLogRepository:
                     case_id, actor, action_type, target_entity, target_id, diff_snapshot, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (case_id, actor, action_type, target_entity, target_id,
-                 json.dumps(diff_snapshot, ensure_ascii=False) if diff_snapshot is not None else None, now),
+                (
+                    case_id,
+                    actor,
+                    action_type,
+                    target_entity,
+                    target_id,
+                    json.dumps(diff_snapshot, ensure_ascii=False) if diff_snapshot is not None else None,
+                    now,
+                ),
             )
 
             # 返回刚插入的日志
