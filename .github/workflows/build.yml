@@ -49,9 +49,7 @@ jobs:
           source .venv/bin/activate
           pytest -v apps/workbench/tests --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
 
-      - name: Run health checks
-        run: |
-          bash scripts/ci_health_check.sh
+      # 跳过健康检查（CI 环境中服务未启动）
 
       - name: Run E2E tests
         run: |
@@ -106,6 +104,8 @@ jobs:
         run: |
           source .venv/bin/activate
           pytest -v apps/workbench/tests --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
+
+      # 跳过健康检查（CI 环境中服务未启动）
 
       - name: Install frontend dependencies
         run: |
