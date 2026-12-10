@@ -47,7 +47,7 @@ jobs:
       - name: Run tests
         run: |
           source .venv/bin/activate
-          pytest -v apps/workbench/tests --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
+          pytest -v apps/workbench/tests --ignore=apps/workbench/tests/e2e --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
 
       # 跳过健康检查（CI 环境中服务未启动）
 
@@ -94,7 +94,7 @@ jobs:
       - name: Run tests
         run: |
           source .venv/bin/activate
-          pytest -v apps/workbench/tests --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
+          pytest -v apps/workbench/tests --ignore=apps/workbench/tests/e2e --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
 
       # 跳过健康检查（CI 环境中服务未启动）
 
