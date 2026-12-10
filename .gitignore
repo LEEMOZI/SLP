@@ -75,3 +75,9 @@ docs/poc/poc-b/real-samples/manifest.json
 
 # Obsidian vault metadata
 .obsidian/
+
+# Playwright / 调试产物
+.playwright-mcp/
+playwright-report/
+test-results/
+slp-*.png
