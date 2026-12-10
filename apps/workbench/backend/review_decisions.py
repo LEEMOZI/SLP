@@ -19,6 +19,28 @@ def _normalize(value):
     return value
 
 
+def _update_review_issue_status(
+    connection: sqlite3.Connection, version_id: str, risk_index: int, decision: DecisionKind
+) -> None:
+    """同步更新 review_issues 的 resolution_status"""
+    # 将 decision 映射到 resolution_status
+    status_map = {
+        "accept": "ACCEPTED",
+        "edit": "MODIFIED",
+        "reject": "REJECTED",
+    }
+    resolution_status = status_map.get(decision, "OPEN")
+
+    connection.execute(
+        """
+        UPDATE review_issues
+        SET resolution_status = ?
+        WHERE version_id = ? AND risk_index = ?
+        """,
+        (resolution_status, version_id, risk_index),
+    )
+
+
 class RiskDecisionUpsert(BaseModel):
     decision: DecisionKind
     revision: str = Field(default="", max_length=4000)
@@ -126,4 +148,8 @@ class ReviewDecisionRepository:
                     ),
                 )
             row = connection.execute("SELECT * FROM review_risk_decisions WHERE id = ?", (decision_id,)).fetchone()
+
+            # 同步更新 review_issues 的 resolution_status（在连接关闭前）
+            _update_review_issue_status(connection, version_id, risk_index, payload.decision)
+
         return self.to_decision(row)

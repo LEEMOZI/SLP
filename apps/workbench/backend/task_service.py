@@ -20,6 +20,12 @@ class TaskCancelled(Exception):
     pass
 
 
+class TaskConcurrencyLimitExceeded(Exception):
+    """任务并发上限 exceeded"""
+
+    pass
+
+
 class TaskExecutionContext:
     def __init__(self, repository: TaskRepository, task_id: str, attempt_id: str):
         self.repository = repository
@@ -81,6 +87,9 @@ class TaskService:
         self.repository = repository
         self.handlers: dict[str, TaskHandler] = {}
         self.running: dict[str, asyncio.Task] = {}
+        # 任务并发上限：最多同时运行 2 个任务
+        self._max_concurrent_tasks = 2
+        self._concurrent_semaphore = asyncio.Semaphore(self._max_concurrent_tasks)
 
     def register_handler(self, task_type: str, handler: TaskHandler) -> None:
         self.handlers[task_type] = handler
@@ -149,8 +158,16 @@ class TaskService:
         return self.repository.recover_interrupted()
 
     def _schedule(self, task_id: str, attempt_id: str) -> None:
-        runner = asyncio.create_task(self._run(task_id, attempt_id))
+        # 使用信号量控制并发上限
+        runner = asyncio.create_task(self._run_with_semaphore(task_id, attempt_id))
         self.running[attempt_id] = runner
+
+    async def _run_with_semaphore(self, task_id: str, attempt_id: str) -> None:
+        """在获取信号量后执行任务，确保并发上限"""
+        logger.info("任务排队等待执行: task_id=%s attempt_id=%s", task_id, attempt_id)
+        async with self._concurrent_semaphore:
+            logger.info("任务开始执行: task_id=%s attempt_id=%s", task_id, attempt_id)
+            await self._run(task_id, attempt_id)
 
     async def _run(self, task_id: str, attempt_id: str) -> None:
         try:

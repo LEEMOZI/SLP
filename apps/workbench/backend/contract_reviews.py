@@ -493,6 +493,45 @@ class ContractReviewRepository:
                 """,
                 (version_id, new_number, task_id, now, review_id),
             )
+
+            # 双写：将 risks 写入 review_issues 表
+            if risks:
+                for risk_index, risk in enumerate(risks):
+                    clause_id = risk.get("clause_id")
+                    risk_level = risk.get("risk_level", "MEDIUM")
+                    issue_category = risk.get("issue_category")
+                    issue_title = risk.get("issue_title")
+                    rationale = risk.get("rationale")
+                    legal_basis = risk.get("legal_basis")
+                    original_text = risk.get("original_text", "")
+                    suggested_text = risk.get("suggested_text")
+
+                    connection.execute(
+                        """
+                        INSERT INTO review_issues(
+                            id, review_id, version_id, risk_index, clause_id,
+                            risk_level, issue_category, issue_title, rationale,
+                            legal_basis, original_text, suggested_text,
+                            resolution_status, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            new_id(),
+                            review_id,
+                            version_id,
+                            risk_index,
+                            clause_id,
+                            risk_level,
+                            issue_category,
+                            issue_title,
+                            rationale,
+                            legal_basis,
+                            original_text,
+                            suggested_text,
+                            "OPEN",
+                            now,
+                        ),
+                    )
         return self._fetch_version(version_id)
 
     def save_manual_version(

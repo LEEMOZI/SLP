@@ -1,4 +1,4 @@
-import type { ConsultationItem, HomeData } from "./types";
+import type { ConsultationItem, HomeData } from './types';
 
 interface Props {
   home: HomeData | null;
@@ -11,15 +11,23 @@ interface Props {
 }
 
 function formatTime(value: string) {
-  return new Date(value).toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
+  return new Date(value).toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
-export default function HomeOverview({ home, loading, convertingId, onOpenCase, onConvert, onOpenClients, onOpenTemplates }: Props) {
+export default function HomeOverview({
+  home,
+  loading,
+  convertingId,
+  onOpenCase,
+  onConvert,
+  onOpenClients,
+  onOpenTemplates,
+}: Props) {
   return (
     <section className="home-overview" aria-labelledby="home-title">
       <div className="section-heading">
@@ -40,19 +48,23 @@ export default function HomeOverview({ home, loading, convertingId, onOpenCase, 
 
       <div className="home-counts">
         <div className="home-count-card">
-          <strong>{loading ? "…" : home?.counts.active_tasks ?? 0}</strong>
+          <strong>{loading ? '…' : (home?.counts.active_tasks ?? 0)}</strong>
           <span>进行中任务</span>
         </div>
-        <div className={`home-count-card ${home && home.counts.unconfirmed_outputs > 0 ? "attention" : ""}`}>
-          <strong>{loading ? "…" : home?.counts.unconfirmed_outputs ?? 0}</strong>
+        <div
+          className={`home-count-card ${home && home.counts.unconfirmed_outputs > 0 ? 'attention' : ''}`}
+        >
+          <strong>{loading ? '…' : (home?.counts.unconfirmed_outputs ?? 0)}</strong>
           <span>待审核成果</span>
         </div>
-        <div className={`home-count-card ${home && home.counts.failed_materials > 0 ? "danger" : ""}`}>
-          <strong>{loading ? "…" : home?.counts.failed_materials ?? 0}</strong>
+        <div
+          className={`home-count-card ${home && home.counts.failed_materials > 0 ? 'danger' : ''}`}
+        >
+          <strong>{loading ? '…' : (home?.counts.failed_materials ?? 0)}</strong>
           <span>解析失败材料</span>
         </div>
         <div className="home-count-card">
-          <strong>{loading ? "…" : home?.open_consultations.length ?? 0}</strong>
+          <strong>{loading ? '…' : (home?.open_consultations.length ?? 0)}</strong>
           <span>进行中咨询</span>
         </div>
       </div>
@@ -61,7 +73,7 @@ export default function HomeOverview({ home, loading, convertingId, onOpenCase, 
         <div className="home-block">
           <h3>最近案件</h3>
           <div className="home-case-chips">
-            {home.recent_cases.slice(0, 6).map((item) => (
+            {home.recent_cases.slice(0, 6).map(item => (
               <button
                 type="button"
                 key={item.id}
@@ -85,12 +97,13 @@ export default function HomeOverview({ home, loading, convertingId, onOpenCase, 
           <div className="empty-state compact">暂无进行中的咨询。</div>
         ) : (
           <ul className="consultation-list">
-            {home.open_consultations.map((item) => (
+            {home.open_consultations.map(item => (
               <li key={item.id} className="consultation-item">
                 <div>
                   <strong>{item.title}</strong>
                   <span>
-                    {item.client_id ? "已关联客户" : "未关联客户"} · 更新于 {formatTime(item.updated_at)}
+                    {item.client_id ? '已关联客户' : '未关联客户'} · 更新于{' '}
+                    {formatTime(item.updated_at)}
                   </span>
                 </div>
                 <button
@@ -99,7 +112,7 @@ export default function HomeOverview({ home, loading, convertingId, onOpenCase, 
                   disabled={convertingId === item.id}
                   onClick={() => onConvert(item)}
                 >
-                  {convertingId === item.id ? "转换中…" : "转为案件"}
+                  {convertingId === item.id ? '转换中…' : '转为案件'}
                 </button>
               </li>
             ))}

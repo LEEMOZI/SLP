@@ -1,22 +1,24 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
 export function locatorText(locator: Record<string, unknown>) {
   const labels: Record<string, string> = {
-    article: "条文",
-    page: "页码",
-    year: "年份",
-    rowid: "文书定位",
-    paragraph: "段落",
-    table: "表格",
-    row: "行",
-    line_start: "起始行",
-    line_end: "结束行",
-    char_start: "起始字符",
-    char_end: "结束字符",
+    article: '条文',
+    page: '页码',
+    year: '年份',
+    rowid: '文书定位',
+    paragraph: '段落',
+    table: '表格',
+    row: '行',
+    line_start: '起始行',
+    line_end: '结束行',
+    char_start: '起始字符',
+    char_end: '结束字符',
   };
-  return Object.entries(locator)
-    .map(([key, value]) => `${labels[key] || key} ${String(value)}`)
-    .join(" · ") || "无定位信息";
+  return (
+    Object.entries(locator)
+      .map(([key, value]) => `${labels[key] || key} ${String(value)}`)
+      .join(' · ') || '无定位信息'
+  );
 }
 
 interface SourcePreviewProps {
@@ -43,7 +45,7 @@ export default function SourcePreview({
   locator,
   text,
   handle,
-  contentLabel = "来源原文",
+  contentLabel = '来源原文',
   cached = false,
   sourceError,
   hitReason,
@@ -59,9 +61,14 @@ export default function SourcePreview({
       <div className="evidence-detail-heading">
         <div>
           <span className="eyebrow">SOURCE VERIFICATION</span>
-          <h4 id="source-preview-title">{handle ? `${handle} · ` : ""}{title}</h4>
+          <h4 id="source-preview-title">
+            {handle ? `${handle} · ` : ''}
+            {title}
+          </h4>
         </div>
-        <button className="icon-button" type="button" onClick={onClose} aria-label="关闭来源原文">×</button>
+        <button className="icon-button" type="button" onClick={onClose} aria-label="关闭来源原文">
+          ×
+        </button>
       </div>
       <div className="evidence-detail-meta">
         <span>{sourceLabel}</span>
@@ -72,13 +79,17 @@ export default function SourcePreview({
         <div className="hit-reason">
           <strong>命中原因</strong>
           <p>{hitReason}</p>
-          <span>{matchType || "来源命中"}{partialMatch ? " · 部分匹配" : " · 完整匹配"}{score !== null && score !== undefined ? ` · 分数 ${score}` : ""}</span>
+          <span>
+            {matchType || '来源命中'}
+            {partialMatch ? ' · 部分匹配' : ' · 完整匹配'}
+            {score !== null && score !== undefined ? ` · 分数 ${score}` : ''}
+          </span>
         </div>
       )}
       {sourceError && <p className="coverage-warning">{sourceError}</p>}
       <div className="document-content">
         <strong>{contentLabel}</strong>
-        <pre>{text || "来源未返回正文"}</pre>
+        <pre>{text || '来源未返回正文'}</pre>
       </div>
       {details !== undefined && (
         <details className="coverage-details">

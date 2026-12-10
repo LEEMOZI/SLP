@@ -1,3 +1,4 @@
+import os
 import sys
 import threading
 from pathlib import Path
@@ -6,18 +7,54 @@ from typing import Any
 _DEFAULT_RETRIEVER = None
 _RETRIEVER_LOCK = threading.Lock()
 
+# HTTP 检索配置
+_LAW_SEARCH_URL = os.environ.get("SLP_LAW_SEARCH_URL", "http://127.0.0.1:8765/search")
+_JUDGMENT_SEARCH_URL = os.environ.get("SLP_JUDGMENT_SEARCH_URL", "http://127.0.0.1:8766/search")
+_LAW_SEARCH_TOKEN_FILE = os.environ.get(
+    "SLP_LAW_SEARCH_TOKEN_FILE", str(Path.home() / ".slp" / "tokens" / "law-search.token")
+)
+_JUDGMENT_SEARCH_TOKEN_FILE = os.environ.get(
+    "SLP_JUDGMENT_SEARCH_TOKEN_FILE", str(Path.home() / ".slp" / "tokens" / "judgment-search.token")
+)
+
+
+def _load_token(token_file: str) -> str | None:
+    """从文件加载 token，失败返回 None。"""
+    try:
+        return Path(token_file).read_text().strip()
+    except Exception:
+        return None
+
 
 def get_default_retriever() -> Any:
     global _DEFAULT_RETRIEVER
     if _DEFAULT_RETRIEVER is None:
         with _RETRIEVER_LOCK:
             if _DEFAULT_RETRIEVER is None:
-                law_root = str(Path(__file__).resolve().parents[2] / "MCP" / "law-search")
-                if law_root not in sys.path:
-                    sys.path.insert(0, law_root)
-                from core.retrieval_service import get_retriever
+                # 检查是否使用 HTTP 模式（通过环境变量）
+                law_url = os.environ.get("SLP_LAW_SEARCH_URL")
+                if law_url:
+                    # HTTP 模式：返回 HTTP retriever
+                    try:
+                        from .http_retriever import HTTPRetriever
+                    except ImportError:
+                        import sys as sys_import
 
-                _DEFAULT_RETRIEVER = get_retriever()
+                        # 尝试从 apps 目录导入
+                        if "apps" not in sys_import.path:
+                            sys_import.path.insert(0, str(Path(__file__).resolve().parents[1]))
+                        import capability_adapter.http_retriever
+
+                        HTTPRetriever = capability_adapter.http_retriever.HTTPRetriever
+                    _DEFAULT_RETRIEVER = HTTPRetriever()
+                else:
+                    # 本地模式：进程内 import
+                    law_root = str(Path(__file__).resolve().parents[2] / "MCP" / "law-search")
+                    if law_root not in sys.path:
+                        sys.path.insert(0, law_root)
+                    from core.retrieval_service import get_retriever
+
+                    _DEFAULT_RETRIEVER = get_retriever()
     return _DEFAULT_RETRIEVER
 
 
@@ -157,14 +194,47 @@ def search(
     executed = [{"query": query, "kind": "primary", "status": "submitted"}]
     try:
         engine = retriever if retriever is not None else get_default_retriever()
-        if source == "law":
-            items, _timing = engine.search_and_rerank(query, top_k=limit)
-        elif source == "guiding_cases":
-            items, _timing = engine.search_cases(query, top_k=limit)
-        elif source == "reference":
-            items, _timing = engine.search_reference(query, top_k=limit)
+        # 如果 engine 是 HTTPRetriever，需要使用 asyncio 运行异步方法
+        import asyncio
+        import sys as sys_module
+
+        try:
+            from .http_retriever import HTTPRetriever
+        except ImportError:
+            if "apps" not in sys_module.path:
+                sys_module.path.insert(0, str(Path(__file__).resolve().parents[1]))
+            import capability_adapter.http_retriever
+
+            HTTPRetriever = capability_adapter.http_retriever.HTTPRetriever
+
+        if isinstance(engine, HTTPRetriever):
+            # HTTPRetriever 是异步的，需要运行协程
+            loop = asyncio.new_event_loop()
+            try:
+                asyncio.set_event_loop(loop)
+                # 每次创建新的 HTTPRetriever 实例，避免 loop 关闭后的问题
+                http_retriever = HTTPRetriever()
+                if source == "law":
+                    items, _timing = loop.run_until_complete(http_retriever.search_and_rerank(query, top_k=limit))
+                elif source == "guiding_cases":
+                    items, _timing = loop.run_until_complete(http_retriever.search_cases(query, top_k=limit))
+                elif source == "reference":
+                    items, _timing = loop.run_until_complete(http_retriever.search_reference(query, top_k=limit))
+                else:
+                    raise ValueError("unknown source")
+            finally:
+                asyncio.set_event_loop(None)
+                loop.close()
         else:
-            raise ValueError("unknown source")
+            # 本地检索器是同步的
+            if source == "law":
+                items, _timing = engine.search_and_rerank(query, top_k=limit)
+            elif source == "guiding_cases":
+                items, _timing = engine.search_cases(query, top_k=limit)
+            elif source == "reference":
+                items, _timing = engine.search_reference(query, top_k=limit)
+            else:
+                raise ValueError("unknown source")
         normalized = [
             _normalize_result(item, rank, source) for rank, item in enumerate(items, 1) if isinstance(item, dict)
         ]
@@ -186,6 +256,9 @@ def search(
             )
         return _response(source, query, filters, executed, coverage, normalized)
     except Exception:
+        import logging
+
+        logging.exception(f"Retrieval failed for source={source}, query={query}")
         return _response(
             source,
             query,

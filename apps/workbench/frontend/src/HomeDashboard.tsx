@@ -1,5 +1,5 @@
-import type { HomeData } from "./types";
-import HomeOverview from "./HomeOverview";
+import type { HomeData } from './types';
+import HomeOverview from './HomeOverview';
 
 interface Props {
   home: HomeData | null;
@@ -11,7 +11,15 @@ interface Props {
   onOpenTemplates: () => void;
 }
 
-export default function HomeDashboard({ home, loading, convertingId, onOpenCase, onConvert, onOpenClients, onOpenTemplates }: Props) {
+export default function HomeDashboard({
+  home,
+  loading,
+  convertingId,
+  onOpenCase,
+  onConvert,
+  onOpenClients,
+  onOpenTemplates,
+}: Props) {
   return (
     <div className="home-dashboard">
       {/* 首页头部 - macOS 风格 */}
@@ -37,28 +45,34 @@ export default function HomeDashboard({ home, loading, convertingId, onOpenCase,
         <div className="stat-card">
           <div className="stat-icon">⚡</div>
           <div className="stat-content">
-            <div className="stat-value">{loading ? "…" : home?.counts.active_tasks ?? 0}</div>
+            <div className="stat-value">{loading ? '…' : (home?.counts.active_tasks ?? 0)}</div>
             <div className="stat-label">进行中任务</div>
           </div>
         </div>
-        <div className={`stat-card ${home && home.counts.unconfirmed_outputs > 0 ? "attention" : ""}`}>
+        <div
+          className={`stat-card ${home && home.counts.unconfirmed_outputs > 0 ? 'attention' : ''}`}
+        >
           <div className="stat-icon">📝</div>
           <div className="stat-content">
-            <div className="stat-value">{loading ? "…" : home?.counts.unconfirmed_outputs ?? 0}</div>
+            <div className="stat-value">
+              {loading ? '…' : (home?.counts.unconfirmed_outputs ?? 0)}
+            </div>
             <div className="stat-label">待审核成果</div>
           </div>
         </div>
-        <div className={`stat-card ${home && home.counts.failed_materials > 0 ? "danger" : ""}`}>
+        <div className={`stat-card ${home && home.counts.failed_materials > 0 ? 'danger' : ''}`}>
           <div className="stat-icon">⚠️</div>
           <div className="stat-content">
-            <div className="stat-value">{loading ? "…" : home?.counts.failed_materials ?? 0}</div>
+            <div className="stat-value">{loading ? '…' : (home?.counts.failed_materials ?? 0)}</div>
             <div className="stat-label">解析失败材料</div>
           </div>
         </div>
         <div className="stat-card">
           <div className="stat-icon">💬</div>
           <div className="stat-content">
-            <div className="stat-value">{loading ? "…" : home?.open_consultations.length ?? 0}</div>
+            <div className="stat-value">
+              {loading ? '…' : (home?.open_consultations.length ?? 0)}
+            </div>
             <div className="stat-label">进行中咨询</div>
           </div>
         </div>
@@ -97,7 +111,7 @@ export default function HomeDashboard({ home, loading, convertingId, onOpenCase,
             </button>
           </div>
           <div className="recent-cases-grid">
-            {home.recent_cases.slice(0, 6).map((item) => (
+            {home.recent_cases.slice(0, 6).map(item => (
               <button
                 type="button"
                 key={item.id}
@@ -110,7 +124,7 @@ export default function HomeDashboard({ home, loading, convertingId, onOpenCase,
                 </div>
                 {item.case_no && <p className="case-card-subtitle">{item.case_no}</p>}
                 <p className="case-card-meta">
-                  {item.updated_at && new Date(item.updated_at).toLocaleDateString("zh-CN")}
+                  {item.updated_at && new Date(item.updated_at).toLocaleDateString('zh-CN')}
                 </p>
               </button>
             ))}
@@ -132,12 +146,13 @@ export default function HomeDashboard({ home, loading, convertingId, onOpenCase,
           <div className="empty-state compact">暂无进行中的咨询。</div>
         ) : (
           <div className="consultation-list">
-            {home.open_consultations.map((item) => (
+            {home.open_consultations.map(item => (
               <div key={item.id} className="consultation-card">
                 <div className="consultation-card-content">
                   <h3 className="consultation-card-title">{item.title}</h3>
                   <p className="consultation-card-meta">
-                    {item.client_id ? "已关联客户" : "未关联客户"} · {new Date(item.updated_at).toLocaleDateString("zh-CN")}
+                    {item.client_id ? '已关联客户' : '未关联客户'} ·{' '}
+                    {new Date(item.updated_at).toLocaleDateString('zh-CN')}
                   </p>
                 </div>
                 <button
@@ -146,7 +161,7 @@ export default function HomeDashboard({ home, loading, convertingId, onOpenCase,
                   disabled={convertingId === item.id}
                   onClick={() => onConvert(item)}
                 >
-                  {convertingId === item.id ? "转换中…" : "转为案件"}
+                  {convertingId === item.id ? '转换中…' : '转为案件'}
                 </button>
               </div>
             ))}

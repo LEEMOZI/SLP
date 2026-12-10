@@ -1,6 +1,6 @@
 # SLP 项目状态（自动生成）
 
-> 本文件由 `scripts/generate_status.py` 于 2026-12-09 09:19 UTC 生成——**勿手工编辑**；
+> 本文件由 `scripts/generate_status.py` 于 2026-12-10 06:41 UTC 生成——**勿手工编辑**；
 > 叙述性内容见 `DEVELOPMENT_PLAN.md`（路线与执行状态）、`THIRD_PARTY_COMPONENTS.md`（合规）、
 > `MCP_PERMISSIONS.md`（MCP 权限台账）、`docs/reports/PROJECT_STATUS_2026-10-12_archived.md`（历史存档）。
 
@@ -8,10 +8,10 @@
 
 | 组件 | 版本 |
 |---|---|
-| 桌面 APP（Tauri） | 0.2.5 |
-| workbench 后端（FastAPI） | 0.1.0 |
-| capability_adapter（sidecar） | 1.0.0 |
-| 生成基线提交 | main · b53ef23 2026-12-09 |
+| 桌面 APP（Tauri） | 0.3.1 |
+| workbench 后端（FastAPI） | 0.3.1 |
+| capability_adapter（sidecar） | 0.3.1 |
+| 生成基线提交 | main · 35791ec 2026-12-10 |
 
 ## 2. 服务拓扑（来自 mcp_registry.json）
 

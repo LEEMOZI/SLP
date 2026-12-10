@@ -1,6 +1,6 @@
-import { FormEvent, useEffect, useState } from "react";
-import { api } from "./api";
-import type { TemplateDetail, TemplateItem, TemplateVariable } from "./types";
+import { FormEvent, useEffect, useState } from 'react';
+import { api } from './api';
+import type { TemplateDetail, TemplateItem, TemplateVariable } from './types';
 
 interface Props {
   onClose: () => void;
@@ -8,37 +8,37 @@ interface Props {
 
 function parseVariables(text: string): TemplateVariable[] {
   return text
-    .split("\n")
-    .map((line) => line.trim())
+    .split('\n')
+    .map(line => line.trim())
     .filter(Boolean)
-    .map((line) => {
-      const [key, label, required] = line.split("|").map((part) => part.trim());
-      return { key, label: label || key, required: (required || "").toLowerCase() === "true" };
+    .map(line => {
+      const [key, label, required] = line.split('|').map(part => part.trim());
+      return { key, label: label || key, required: (required || '').toLowerCase() === 'true' };
     });
 }
 
-const EMPTY_VARIABLES = "客户名称|客户名称|true\n合同名称|合同名称|true";
+const EMPTY_VARIABLES = '客户名称|客户名称|true\n合同名称|合同名称|true';
 
 export default function TemplatesDialog({ onClose }: Props) {
   const [templates, setTemplates] = useState<TemplateItem[]>([]);
   const [detail, setDetail] = useState<TemplateDetail | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [busy, setBusy] = useState<null | "create" | "version" | "approve">(null);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState<null | 'create' | 'version' | 'approve'>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [showVersion, setShowVersion] = useState(false);
 
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState("合同");
-  const [maintainer, setMaintainer] = useState("");
-  const [conditions, setConditions] = useState("");
-  const [body, setBody] = useState("");
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState('合同');
+  const [maintainer, setMaintainer] = useState('');
+  const [conditions, setConditions] = useState('');
+  const [body, setBody] = useState('');
   const [variablesText, setVariablesText] = useState(EMPTY_VARIABLES);
 
-  const [versionBody, setVersionBody] = useState("");
-  const [versionMaintainer, setVersionMaintainer] = useState("");
-  const [versionConditions, setVersionConditions] = useState("");
+  const [versionBody, setVersionBody] = useState('');
+  const [versionMaintainer, setVersionMaintainer] = useState('');
+  const [versionConditions, setVersionConditions] = useState('');
   const [versionVariables, setVersionVariables] = useState(EMPTY_VARIABLES);
 
   async function loadList(preferId?: string | null) {
@@ -52,15 +52,14 @@ export default function TemplatesDialog({ onClose }: Props) {
       } else {
         setDetail(null);
       }
-      setError("");
+      setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "模板列表加载失败");
+      setError(cause instanceof Error ? cause.message : '模板列表加载失败');
     }
   }
 
   useEffect(() => {
     void loadList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleSelect(templateId: string) {
@@ -68,35 +67,35 @@ export default function TemplatesDialog({ onClose }: Props) {
     try {
       setDetail(await api.getDocumentTemplate(templateId));
       setShowVersion(false);
-      setError("");
+      setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "模板详情加载失败");
+      setError(cause instanceof Error ? cause.message : '模板详情加载失败');
     }
   }
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
     if (!name.trim() || !body.trim()) return;
-    setBusy("create");
-    setError("");
+    setBusy('create');
+    setError('');
     try {
       const created = await api.createDocumentTemplate({
         name: name.trim(),
-        category: category.trim() || "其他",
+        category: category.trim() || '其他',
         body,
         variables: parseVariables(variablesText),
         applicable_conditions: conditions.trim(),
         maintainer: maintainer.trim(),
       });
-      setName("");
-      setBody("");
-      setConditions("");
-      setMaintainer("");
+      setName('');
+      setBody('');
+      setConditions('');
+      setMaintainer('');
       setShowCreate(false);
       setNotice(`模板“${created.template.name}”已创建（v1 草稿）`);
       await loadList(created.template.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "模板创建失败");
+      setError(cause instanceof Error ? cause.message : '模板创建失败');
     } finally {
       setBusy(null);
     }
@@ -105,8 +104,8 @@ export default function TemplatesDialog({ onClose }: Props) {
   async function handleAddVersion(event: FormEvent) {
     event.preventDefault();
     if (!detail || !versionBody.trim()) return;
-    setBusy("version");
-    setError("");
+    setBusy('version');
+    setError('');
     try {
       const version = await api.addDocumentTemplateVersion(detail.template.id, {
         body: versionBody,
@@ -115,11 +114,11 @@ export default function TemplatesDialog({ onClose }: Props) {
         maintainer: versionMaintainer.trim(),
       });
       setShowVersion(false);
-      setVersionBody("");
+      setVersionBody('');
       setNotice(`已新增 v${version.version_number}（草稿）`);
       await loadList(detail.template.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "新增版本失败");
+      setError(cause instanceof Error ? cause.message : '新增版本失败');
     } finally {
       setBusy(null);
     }
@@ -127,14 +126,16 @@ export default function TemplatesDialog({ onClose }: Props) {
 
   async function handleApprove() {
     if (!detail) return;
-    setBusy("approve");
-    setError("");
+    setBusy('approve');
+    setError('');
     try {
       const version = await api.approveDocumentTemplate(detail.template.id);
-      setNotice(`v${version.version_number} 已审核（${new Date(version.reviewed_at || "").toLocaleString("zh-CN")}）`);
+      setNotice(
+        `v${version.version_number} 已审核（${new Date(version.reviewed_at || '').toLocaleString('zh-CN')}）`
+      );
       await loadList(detail.template.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "审核失败");
+      setError(cause instanceof Error ? cause.message : '审核失败');
     } finally {
       setBusy(null);
     }
@@ -143,57 +144,130 @@ export default function TemplatesDialog({ onClose }: Props) {
   const current = detail?.template.current_version ?? null;
 
   return (
-    <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !busy) onClose();
-    }}>
-      <section className="dialog dialog-wide" role="dialog" aria-modal="true" aria-labelledby="templates-title">
+    <div
+      className="dialog-backdrop"
+      role="presentation"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
+      <section
+        className="dialog dialog-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="templates-title"
+      >
         <div className="dialog-heading">
           <div>
             <span className="eyebrow">DOCUMENT TEMPLATES</span>
             <h2 id="templates-title">文书模板库</h2>
           </div>
-          <button className="icon-button" type="button" onClick={onClose} disabled={busy !== null} aria-label="关闭">×</button>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={onClose}
+            disabled={busy !== null}
+            aria-label="关闭"
+          >
+            ×
+          </button>
         </div>
 
         {(error || notice) && (
-          <div className={`message ${error ? "error" : "success"}`} role={error ? "alert" : "status"}>
+          <div
+            className={`message ${error ? 'error' : 'success'}`}
+            role={error ? 'alert' : 'status'}
+          >
             <span>{error || notice}</span>
           </div>
         )}
 
         <div className="clients-layout">
           <div className="clients-column">
-            <button className="button secondary" type="button" onClick={() => setShowCreate((value) => !value)}>
-              {showCreate ? "收起新建" : "新建模板"}
+            <button
+              className="button secondary"
+              type="button"
+              onClick={() => setShowCreate(value => !value)}
+            >
+              {showCreate ? '收起新建' : '新建模板'}
             </button>
             {showCreate && (
-              <form className="inline-form template-create-form" onSubmit={(event) => void handleCreate(event)}>
-                <input className="text-input" placeholder="模板名称" value={name} maxLength={120}
-                       onChange={(event) => setName(event.target.value)} disabled={busy !== null} />
-                <input className="text-input" placeholder="分类（如 合同/诉讼）" value={category} maxLength={40}
-                       onChange={(event) => setCategory(event.target.value)} disabled={busy !== null} />
-                <input className="text-input" placeholder="维护人" value={maintainer} maxLength={80}
-                       onChange={(event) => setMaintainer(event.target.value)} disabled={busy !== null} />
-                <input className="text-input" placeholder="适用条件" value={conditions} maxLength={1000}
-                       onChange={(event) => setConditions(event.target.value)} disabled={busy !== null} />
-                <textarea className="text-input" rows={4} placeholder="模板正文（用 {{变量}} 占位）" value={body}
-                          onChange={(event) => setBody(event.target.value)} disabled={busy !== null} />
-                <textarea className="text-input" rows={3} placeholder="变量：key|标签|必填（每行一个）" value={variablesText}
-                          onChange={(event) => setVariablesText(event.target.value)} disabled={busy !== null} />
-                <button className="button primary" type="submit" disabled={busy !== null || !name.trim() || !body.trim()}>
-                  {busy === "create" ? "创建中…" : "创建模板"}
+              <form
+                className="inline-form template-create-form"
+                onSubmit={event => void handleCreate(event)}
+              >
+                <input
+                  className="text-input"
+                  placeholder="模板名称"
+                  value={name}
+                  maxLength={120}
+                  onChange={event => setName(event.target.value)}
+                  disabled={busy !== null}
+                />
+                <input
+                  className="text-input"
+                  placeholder="分类（如 合同/诉讼）"
+                  value={category}
+                  maxLength={40}
+                  onChange={event => setCategory(event.target.value)}
+                  disabled={busy !== null}
+                />
+                <input
+                  className="text-input"
+                  placeholder="维护人"
+                  value={maintainer}
+                  maxLength={80}
+                  onChange={event => setMaintainer(event.target.value)}
+                  disabled={busy !== null}
+                />
+                <input
+                  className="text-input"
+                  placeholder="适用条件"
+                  value={conditions}
+                  maxLength={1000}
+                  onChange={event => setConditions(event.target.value)}
+                  disabled={busy !== null}
+                />
+                <textarea
+                  className="text-input"
+                  rows={4}
+                  placeholder="模板正文（用 {{变量}} 占位）"
+                  value={body}
+                  onChange={event => setBody(event.target.value)}
+                  disabled={busy !== null}
+                />
+                <textarea
+                  className="text-input"
+                  rows={3}
+                  placeholder="变量：key|标签|必填（每行一个）"
+                  value={variablesText}
+                  onChange={event => setVariablesText(event.target.value)}
+                  disabled={busy !== null}
+                />
+                <button
+                  className="button primary"
+                  type="submit"
+                  disabled={busy !== null || !name.trim() || !body.trim()}
+                >
+                  {busy === 'create' ? '创建中…' : '创建模板'}
                 </button>
               </form>
             )}
 
             <div className="client-list">
               {templates.length === 0 && <div className="empty-state compact">暂无模板。</div>}
-              {templates.map((template) => (
-                <button type="button" key={template.id}
-                        className={`client-list-item ${selectedId === template.id ? "selected" : ""}`}
-                        onClick={() => void handleSelect(template.id)}>
+              {templates.map(template => (
+                <button
+                  type="button"
+                  key={template.id}
+                  className={`client-list-item ${selectedId === template.id ? 'selected' : ''}`}
+                  onClick={() => void handleSelect(template.id)}
+                >
                   <strong>{template.name}</strong>
-                  <span>{template.category} · v{template.current_version_number ?? "?"} · {template.current_version?.status === "approved" ? "已审核" : "草稿"}</span>
+                  <span>
+                    {template.category} · v{template.current_version_number ?? '?'} ·{' '}
+                    {template.current_version?.status === 'approved' ? '已审核' : '草稿'}
+                  </span>
                 </button>
               ))}
             </div>
@@ -204,19 +278,27 @@ export default function TemplatesDialog({ onClose }: Props) {
               <div className="empty-state compact">选择或新建一个模板。</div>
             ) : (
               <>
-                <h3>{detail.template.name} <small>{detail.template.category}</small></h3>
+                <h3>
+                  {detail.template.name} <small>{detail.template.category}</small>
+                </h3>
                 {current && (
                   <div className="template-preview">
                     <div className="template-meta">
-                      v{current.version_number} · {current.status === "approved" ? "已审核" : "草稿"}
-                      {current.maintainer ? ` · 维护人：${current.maintainer}` : ""}
-                      {current.reviewed_at ? ` · 审核于 ${new Date(current.reviewed_at).toLocaleString("zh-CN")}` : ""}
+                      v{current.version_number} ·{' '}
+                      {current.status === 'approved' ? '已审核' : '草稿'}
+                      {current.maintainer ? ` · 维护人：${current.maintainer}` : ''}
+                      {current.reviewed_at
+                        ? ` · 审核于 ${new Date(current.reviewed_at).toLocaleString('zh-CN')}`
+                        : ''}
                     </div>
-                    {current.applicable_conditions && <p className="field-help">适用条件：{current.applicable_conditions}</p>}
+                    {current.applicable_conditions && (
+                      <p className="field-help">适用条件：{current.applicable_conditions}</p>
+                    )}
                     <div className="template-variables">
-                      {current.variables.map((variable) => (
+                      {current.variables.map(variable => (
                         <span key={variable.key} className="case-tag">
-                          {variable.key}{variable.required ? "（必填）" : ""}
+                          {variable.key}
+                          {variable.required ? '（必填）' : ''}
                         </span>
                       ))}
                     </div>
@@ -225,37 +307,72 @@ export default function TemplatesDialog({ onClose }: Props) {
                 )}
 
                 <div className="decision-actions">
-                  <button className="button secondary" type="button" disabled={busy !== null}
-                          onClick={() => {
-                            setShowVersion((value) => !value);
-                            setVersionBody(current?.body ?? "");
-                            setVersionMaintainer(current?.maintainer ?? "");
-                            setVersionConditions(current?.applicable_conditions ?? "");
-                            setVersionVariables(
-                              (current?.variables ?? []).map((variable) => `${variable.key}|${variable.label}|${variable.required}`).join("\n") || EMPTY_VARIABLES
-                            );
-                          }}>
-                    {showVersion ? "收起新版本" : "新增版本"}
+                  <button
+                    className="button secondary"
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      setShowVersion(value => !value);
+                      setVersionBody(current?.body ?? '');
+                      setVersionMaintainer(current?.maintainer ?? '');
+                      setVersionConditions(current?.applicable_conditions ?? '');
+                      setVersionVariables(
+                        (current?.variables ?? [])
+                          .map(variable => `${variable.key}|${variable.label}|${variable.required}`)
+                          .join('\n') || EMPTY_VARIABLES
+                      );
+                    }}
+                  >
+                    {showVersion ? '收起新版本' : '新增版本'}
                   </button>
-                  <button className="button primary" type="button"
-                          disabled={busy !== null || !current || current.status === "approved"}
-                          onClick={() => void handleApprove()}>
-                    {busy === "approve" ? "审核中…" : "审核当前版本"}
+                  <button
+                    className="button primary"
+                    type="button"
+                    disabled={busy !== null || !current || current.status === 'approved'}
+                    onClick={() => void handleApprove()}
+                  >
+                    {busy === 'approve' ? '审核中…' : '审核当前版本'}
                   </button>
                 </div>
 
                 {showVersion && (
-                  <form className="inline-form" onSubmit={(event) => void handleAddVersion(event)}>
-                    <textarea className="text-input" rows={5} value={versionBody}
-                              onChange={(event) => setVersionBody(event.target.value)} disabled={busy !== null} />
-                    <input className="text-input" placeholder="维护人" value={versionMaintainer} maxLength={80}
-                           onChange={(event) => setVersionMaintainer(event.target.value)} disabled={busy !== null} />
-                    <input className="text-input" placeholder="适用条件" value={versionConditions} maxLength={1000}
-                           onChange={(event) => setVersionConditions(event.target.value)} disabled={busy !== null} />
-                    <textarea className="text-input" rows={3} value={versionVariables}
-                              onChange={(event) => setVersionVariables(event.target.value)} disabled={busy !== null} />
-                    <button className="button primary" type="submit" disabled={busy !== null || !versionBody.trim()}>
-                      {busy === "version" ? "保存中…" : "保存为新版本"}
+                  <form className="inline-form" onSubmit={event => void handleAddVersion(event)}>
+                    <textarea
+                      className="text-input"
+                      rows={5}
+                      value={versionBody}
+                      onChange={event => setVersionBody(event.target.value)}
+                      disabled={busy !== null}
+                    />
+                    <input
+                      className="text-input"
+                      placeholder="维护人"
+                      value={versionMaintainer}
+                      maxLength={80}
+                      onChange={event => setVersionMaintainer(event.target.value)}
+                      disabled={busy !== null}
+                    />
+                    <input
+                      className="text-input"
+                      placeholder="适用条件"
+                      value={versionConditions}
+                      maxLength={1000}
+                      onChange={event => setVersionConditions(event.target.value)}
+                      disabled={busy !== null}
+                    />
+                    <textarea
+                      className="text-input"
+                      rows={3}
+                      value={versionVariables}
+                      onChange={event => setVersionVariables(event.target.value)}
+                      disabled={busy !== null}
+                    />
+                    <button
+                      className="button primary"
+                      type="submit"
+                      disabled={busy !== null || !versionBody.trim()}
+                    >
+                      {busy === 'version' ? '保存中…' : '保存为新版本'}
                     </button>
                   </form>
                 )}
@@ -263,10 +380,11 @@ export default function TemplatesDialog({ onClose }: Props) {
                 <details className="fact-history">
                   <summary>版本历史（{detail.versions.length}）</summary>
                   <ul>
-                    {detail.versions.map((version) => (
+                    {detail.versions.map(version => (
                       <li key={version.id}>
-                        v{version.version_number} · {version.status === "approved" ? "已审核" : "草稿"} ·{" "}
-                        {new Date(version.created_at).toLocaleString("zh-CN")}
+                        v{version.version_number} ·{' '}
+                        {version.status === 'approved' ? '已审核' : '草稿'} ·{' '}
+                        {new Date(version.created_at).toLocaleString('zh-CN')}
                       </li>
                     ))}
                   </ul>

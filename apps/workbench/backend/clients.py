@@ -30,6 +30,8 @@ class Client(BaseModel):
     notes: str
     created_at: str
     updated_at: str
+    case_count: int = 0
+    consultation_count: int = 0
 
 
 class ClientList(BaseModel):

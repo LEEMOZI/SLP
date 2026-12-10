@@ -1,5 +1,7 @@
 import sqlite3
 
+from .cases import utc_now
+
 MIGRATION_VERSIONS = {
     1: "task_creation_idempotency",
     2: "material_parse_versions",
@@ -15,6 +17,9 @@ MIGRATION_VERSIONS = {
     12: "document_template_library",
     13: "delivery_document_id",
     14: "delivery_version_id_drop_fk",
+    15: "material_clauses_review_issues",
+    16: "deadlines_audit_logs_playbook",
+    17: "review_issues_add_created_at",
 }
 
 
@@ -628,4 +633,144 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (14, MIGRATION_VERSIONS[14]),
+        )
+
+    if 15 not in applied:
+        # 阶段 F1/F2：新增 material_clauses 和 review_issues 表
+        # v13: material_clauses - 条款树
+        # v14: review_issues - 风险记录外置
+        connection.executescript(
+            """
+            -- material_clauses: 条款树结构
+            CREATE TABLE IF NOT EXISTS material_clauses (
+                id TEXT PRIMARY KEY,
+                parse_version_id TEXT NOT NULL REFERENCES material_parse_versions(id),
+                sequence INTEGER NOT NULL,
+                clause_id TEXT NOT NULL,            -- 稳定锚点，如 'clause-4'
+                number TEXT,                        -- '第四条'
+                title TEXT,
+                level INTEGER NOT NULL DEFAULT 1,
+                content TEXT NOT NULL,
+                has_table INTEGER NOT NULL DEFAULT 0,
+                locator TEXT NOT NULL DEFAULT '{}', -- {page, table_id, row}
+                UNIQUE(parse_version_id, clause_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_material_clauses_version
+            ON material_clauses(parse_version_id, sequence);
+
+            -- review_issues: 风险记录外置（JSON 兼容保留）
+            CREATE TABLE IF NOT EXISTS review_issues (
+                id TEXT PRIMARY KEY,
+                review_id TEXT NOT NULL REFERENCES contract_reviews(id),
+                version_id TEXT NOT NULL REFERENCES contract_review_versions(id),
+                risk_index INTEGER NOT NULL,        -- 与版本内 risks JSON 对齐
+                clause_id TEXT,
+                risk_level TEXT NOT NULL,           -- HIGH/MEDIUM/LOW/COMPLIANT
+                issue_category TEXT,
+                issue_title TEXT,
+                rationale TEXT,
+                legal_basis TEXT,
+                original_text TEXT NOT NULL,
+                suggested_text TEXT,
+                resolution_status TEXT NOT NULL DEFAULT 'OPEN', -- OPEN/ACCEPTED/REJECTED/MODIFIED
+                created_at TEXT NOT NULL,
+                UNIQUE(version_id, risk_index)
+            );
+            CREATE INDEX IF NOT EXISTS idx_review_issues_version
+            ON review_issues(review_id, version_id);
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (15, MIGRATION_VERSIONS[15]),
+        )
+
+    if 16 not in applied:
+        # 阶段 F2: 新增 deadlines, audit_logs, playbook_rules 表
+        connection.executescript(
+            """
+            -- deadlines: 期限中心
+            CREATE TABLE IF NOT EXISTS deadlines (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(id),
+                source_material_id TEXT REFERENCES materials(id),
+                title TEXT NOT NULL,
+                deadline_type TEXT NOT NULL DEFAULT 'CONTRACTUAL', -- STATUTORY/CONTRACTUAL
+                due_date TEXT NOT NULL,             -- ISO 8601
+                reminder_rules TEXT NOT NULL DEFAULT '["30d","7d","1d"]',
+                is_completed INTEGER NOT NULL DEFAULT 0,
+                assignee TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_deadlines_case
+            ON deadlines(case_id, due_date DESC);
+            CREATE INDEX IF NOT EXISTS idx_deadlines_completed
+            ON deadlines(is_completed);
+
+            -- audit_logs: 审计日志（仅 INSERT）
+            CREATE TABLE IF NOT EXISTS audit_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                case_id TEXT,
+                actor TEXT NOT NULL,
+                action_type TEXT NOT NULL,          -- ISSUE_ACCEPTED/DOC_EXPORTED/STATUS_APPROVED...
+                target_entity TEXT NOT NULL,
+                target_id TEXT NOT NULL,
+                diff_snapshot TEXT,                 -- JSON
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_audit_logs_case
+            ON audit_logs(case_id, created_at DESC);
+
+            -- Playbook 规则库
+            CREATE TABLE IF NOT EXISTS playbook_rules (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,             -- PAYMENT_TERMS / LIABILITY...（同蓝图枚举）
+                our_role TEXT,                      -- BUYER/SELLER/... 空=通用
+                clause_topic TEXT NOT NULL,
+                rule_text TEXT NOT NULL,
+                severity TEXT NOT NULL DEFAULT 'MEDIUM',
+                active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_playbook_rules_active
+            ON playbook_rules(active);
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (16, MIGRATION_VERSIONS[16]),
+        )
+
+    if 17 not in applied:
+        # 阶段 F3: 为 review_issues 添加 created_at 列
+        # SQLite 不支持直接添加带 NOT NULL 的列（如果没有默认值）
+        # 这里先检测列是否存在，再添加
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(review_issues)").fetchall()}
+        if "created_at" not in columns:
+            connection.execute("ALTER TABLE review_issues ADD COLUMN created_at TEXT")
+            # 更新现有行的 created_at
+            connection.execute(
+                """
+                UPDATE review_issues
+                SET created_at = (
+                    SELECT cv.confirmed_at
+                    FROM contract_review_versions cv
+                    WHERE cv.id = review_issues.version_id
+                )
+                WHERE created_at IS NULL
+                """
+            )
+            # 将 NULL 值设为当前时间
+            connection.execute(
+                """
+                UPDATE review_issues
+                SET created_at = ?
+                WHERE created_at IS NULL
+                """,
+                (utc_now(),),
+            )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (17, MIGRATION_VERSIONS[17]),
         )

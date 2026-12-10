@@ -424,34 +424,67 @@ class MaterialParser:
             document = Document(str(path))
         except Exception as error:
             raise ParseFailure("invalid_docx", "DOCX 文件已损坏、加密或格式无效") from error
-        blocks = []
-        for index, paragraph in enumerate(document.paragraphs, 1):
-            if paragraph.text.strip():
-                blocks.append((paragraph.text, {"paragraph": index}))
-        for table_index, table in enumerate(document.tables, 1):
-            for row_index, row in enumerate(table.rows, 1):
-                cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
-                if cells:
-                    blocks.append((" | ".join(cells), {"table": table_index, "row": row_index}))
+
+        # 使用 element.body.iterchildren() 交替处理段落和表格，保持原文顺序
         char_count = 0
         emitted = 0
         truncated = False
-        for text, locator in blocks:
-            remaining = self.limits.max_text_chars - char_count
-            fitted, truncated = _fit_text(text, remaining)
-            char_count += len(fitted)
-            emitted += 1
-            yield _segment(
-                material_id,
-                parse_version_id,
-                emitted,
-                fitted,
-                locator,
-                status="partial" if truncated else "ok",
-                extraction_method="docx_paragraph" if "paragraph" in locator else "docx_table_row",
-            )
-            if truncated:
-                break
+        block_index = 0
+        table_count = 0
+
+        # 遍历文档元素，交替处理段落和表格
+        for element in document.element.body.iterchildren():
+            tag_name = element.tag.split("}")[-1]  # 移除命名空间
+
+            if tag_name == "p":
+                # 这是一个段落
+                block_index += 1
+                paragraph_text = element.text.strip() if element.text else ""
+                if paragraph_text:
+                    remaining = self.limits.max_text_chars - char_count
+                    fitted, truncated = _fit_text(paragraph_text, remaining)
+                    char_count += len(fitted)
+                    emitted += 1
+                    yield _segment(
+                        material_id,
+                        parse_version_id,
+                        emitted,
+                        fitted,
+                        {"paragraph": block_index},
+                        status="partial" if truncated else "ok",
+                        extraction_method="docx_paragraph",
+                    )
+            elif tag_name == "tbl":
+                # 这是一个表格
+                table_count += 1
+
+                # 使用 python-docx 的 table.rows 属性遍历行
+                # 注意：不能直接用 xpath 访问 cell.text，它会返回 None
+                from docx.table import Table
+
+                table = Table(element, document)
+
+                for row_index, row in enumerate(table.rows, 1):
+                    cells = [cell.text.strip() for cell in row.cells if cell.text and cell.text.strip()]
+                    if cells:
+                        remaining = self.limits.max_text_chars - char_count
+                        table_text = " | ".join(cells)
+                        fitted, truncated = _fit_text(table_text, remaining)
+                        char_count += len(fitted)
+                        emitted += 1
+                        yield _segment(
+                            material_id,
+                            parse_version_id,
+                            emitted,
+                            fitted,
+                            {"table": table_count, "row": row_index},
+                            status="partial" if truncated else "ok",
+                            extraction_method="docx_table_row",
+                        )
+            elif tag_name == "sectPr":
+                # 部分分节符，跳过
+                continue
+
         done = _base_event("done", material_id, parse_version_id)
         done.update(
             {
@@ -460,9 +493,9 @@ class MaterialParser:
                 "segment_count": emitted,
                 "char_count": char_count,
                 "coverage": {
-                    "total_blocks": len(blocks),
+                    "total_blocks": emitted,
                     "parsed_blocks": emitted,
-                    "uncovered_blocks": len(blocks) - emitted,
+                    "uncovered_blocks": 0,
                     "text_truncated": truncated,
                 },
             }

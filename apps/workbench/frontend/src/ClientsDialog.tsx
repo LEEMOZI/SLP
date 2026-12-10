@@ -1,6 +1,6 @@
-import { FormEvent, useEffect, useState } from "react";
-import { api } from "./api";
-import type { ClientItem, ContactItem } from "./types";
+import { FormEvent, useEffect, useState } from 'react';
+import { api } from './api';
+import type { ClientItem, ContactItem } from './types';
 
 interface Props {
   onClose: () => void;
@@ -11,15 +11,15 @@ export default function ClientsDialog({ onClose, onChanged }: Props) {
   const [clients, setClients] = useState<ClientItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [contacts, setContacts] = useState<ContactItem[]>([]);
-  const [newName, setNewName] = useState("");
-  const [newNotes, setNewNotes] = useState("");
-  const [contactName, setContactName] = useState("");
-  const [contactRole, setContactRole] = useState("");
-  const [contactPhone, setContactPhone] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
+  const [newName, setNewName] = useState('');
+  const [newNotes, setNewNotes] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactRole, setContactRole] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   async function loadClients(preferId?: string | null) {
     try {
@@ -33,15 +33,14 @@ export default function ClientsDialog({ onClose, onChanged }: Props) {
       } else {
         setContacts([]);
       }
-      setError("");
+      setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "客户列表加载失败");
+      setError(cause instanceof Error ? cause.message : '客户列表加载失败');
     }
   }
 
   useEffect(() => {
     void loadClients();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleSelect(clientId: string) {
@@ -49,9 +48,9 @@ export default function ClientsDialog({ onClose, onChanged }: Props) {
     try {
       const loaded = await api.listContacts(clientId);
       setContacts(loaded.items);
-      setError("");
+      setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "联系人加载失败");
+      setError(cause instanceof Error ? cause.message : '联系人加载失败');
     }
   }
 
@@ -61,13 +60,13 @@ export default function ClientsDialog({ onClose, onChanged }: Props) {
     setBusy(true);
     try {
       const created = await api.createClient(newName, newNotes);
-      setNewName("");
-      setNewNotes("");
+      setNewName('');
+      setNewNotes('');
       setNotice(`客户“${created.name}”已创建`);
       onChanged();
       await loadClients(created.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "客户创建失败");
+      setError(cause instanceof Error ? cause.message : '客户创建失败');
     } finally {
       setBusy(false);
     }
@@ -84,86 +83,170 @@ export default function ClientsDialog({ onClose, onChanged }: Props) {
         phone: contactPhone,
         email: contactEmail,
       });
-      setContactName("");
-      setContactRole("");
-      setContactPhone("");
-      setContactEmail("");
-      setNotice("联系人已添加");
+      setContactName('');
+      setContactRole('');
+      setContactPhone('');
+      setContactEmail('');
+      setNotice('联系人已添加');
       const loaded = await api.listContacts(selectedId);
       setContacts(loaded.items);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "联系人添加失败");
+      setError(cause instanceof Error ? cause.message : '联系人添加失败');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !busy) onClose();
-    }}>
-      <section className="dialog dialog-wide" role="dialog" aria-modal="true" aria-labelledby="clients-title">
+    <div
+      className="dialog-backdrop"
+      role="presentation"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
+      <section
+        className="dialog dialog-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="clients-title"
+      >
         <div className="dialog-heading">
           <div>
             <span className="eyebrow">CLIENTS & CONTACTS</span>
             <h2 id="clients-title">客户与联系人</h2>
           </div>
-          <button className="icon-button" type="button" onClick={onClose} disabled={busy} aria-label="关闭">×</button>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            aria-label="关闭"
+          >
+            ×
+          </button>
         </div>
 
         {(error || notice) && (
-          <div className={`message ${error ? "error" : "success"}`} role={error ? "alert" : "status"}>
+          <div
+            className={`message ${error ? 'error' : 'success'}`}
+            role={error ? 'alert' : 'status'}
+          >
             <span>{error || notice}</span>
-            <button type="button" onClick={() => { setError(""); setNotice(""); }} aria-label="关闭提示">×</button>
+            <button
+              type="button"
+              onClick={() => {
+                setError('');
+                setNotice('');
+              }}
+              aria-label="关闭提示"
+            >
+              ×
+            </button>
           </div>
         )}
 
         <div className="clients-layout">
           <div className="clients-column">
-            <form onSubmit={(event) => void handleCreateClient(event)} className="inline-form">
-              <input className="text-input" placeholder="新客户名称" value={newName} maxLength={160}
-                     onChange={(event) => setNewName(event.target.value)} disabled={busy} />
-              <input className="text-input" placeholder="备注（可选）" value={newNotes} maxLength={2000}
-                     onChange={(event) => setNewNotes(event.target.value)} disabled={busy} />
-              <button className="button primary" type="submit" disabled={busy || !newName.trim()}>添加客户</button>
+            <form onSubmit={event => void handleCreateClient(event)} className="inline-form">
+              <input
+                className="text-input"
+                placeholder="新客户名称"
+                value={newName}
+                maxLength={160}
+                onChange={event => setNewName(event.target.value)}
+                disabled={busy}
+              />
+              <input
+                className="text-input"
+                placeholder="备注（可选）"
+                value={newNotes}
+                maxLength={2000}
+                onChange={event => setNewNotes(event.target.value)}
+                disabled={busy}
+              />
+              <button className="button primary" type="submit" disabled={busy || !newName.trim()}>
+                添加客户
+              </button>
             </form>
             <div className="client-list">
               {clients.length === 0 ? (
                 <div className="empty-state compact">暂无客户。</div>
-              ) : clients.map((client) => (
-                <button type="button" key={client.id}
-                        className={`client-list-item ${selectedId === client.id ? "selected" : ""}`}
-                        onClick={() => void handleSelect(client.id)}>
-                  <strong>{client.name}</strong>
-                  {client.notes && <span>{client.notes}</span>}
-                </button>
-              ))}
+              ) : (
+                clients.map(client => (
+                  <button
+                    type="button"
+                    key={client.id}
+                    className={`client-list-item ${selectedId === client.id ? 'selected' : ''}`}
+                    onClick={() => void handleSelect(client.id)}
+                  >
+                    <strong>{client.name}</strong>
+                    {client.notes && <span>{client.notes}</span>}
+                  </button>
+                ))
+              )}
             </div>
           </div>
 
           <div className="contacts-column">
-            <h3>联系人{selectedId ? `（${clients.find((item) => item.id === selectedId)?.name ?? ""}）` : ""}</h3>
+            <h3>
+              联系人
+              {selectedId ? `（${clients.find(item => item.id === selectedId)?.name ?? ''}）` : ''}
+            </h3>
             {selectedId ? (
               <>
                 <ul className="contact-list">
                   {contacts.length === 0 && <li className="empty-state compact">暂无联系人。</li>}
-                  {contacts.map((contact) => (
+                  {contacts.map(contact => (
                     <li key={contact.id} className="contact-item">
                       <strong>{contact.name}</strong>
-                      <span>{[contact.role, contact.phone, contact.email].filter(Boolean).join(" · ") || "—"}</span>
+                      <span>
+                        {[contact.role, contact.phone, contact.email].filter(Boolean).join(' · ') ||
+                          '—'}
+                      </span>
                     </li>
                   ))}
                 </ul>
-                <form onSubmit={(event) => void handleCreateContact(event)} className="inline-form">
-                  <input className="text-input" placeholder="姓名" value={contactName} maxLength={80}
-                         onChange={(event) => setContactName(event.target.value)} disabled={busy} />
-                  <input className="text-input" placeholder="职务" value={contactRole} maxLength={80}
-                         onChange={(event) => setContactRole(event.target.value)} disabled={busy} />
-                  <input className="text-input" placeholder="电话" value={contactPhone} maxLength={40}
-                         onChange={(event) => setContactPhone(event.target.value)} disabled={busy} />
-                  <input className="text-input" placeholder="邮箱" value={contactEmail} maxLength={160}
-                         onChange={(event) => setContactEmail(event.target.value)} disabled={busy} />
-                  <button className="button secondary" type="submit" disabled={busy || !contactName.trim()}>添加联系人</button>
+                <form onSubmit={event => void handleCreateContact(event)} className="inline-form">
+                  <input
+                    className="text-input"
+                    placeholder="姓名"
+                    value={contactName}
+                    maxLength={80}
+                    onChange={event => setContactName(event.target.value)}
+                    disabled={busy}
+                  />
+                  <input
+                    className="text-input"
+                    placeholder="职务"
+                    value={contactRole}
+                    maxLength={80}
+                    onChange={event => setContactRole(event.target.value)}
+                    disabled={busy}
+                  />
+                  <input
+                    className="text-input"
+                    placeholder="电话"
+                    value={contactPhone}
+                    maxLength={40}
+                    onChange={event => setContactPhone(event.target.value)}
+                    disabled={busy}
+                  />
+                  <input
+                    className="text-input"
+                    placeholder="邮箱"
+                    value={contactEmail}
+                    maxLength={160}
+                    onChange={event => setContactEmail(event.target.value)}
+                    disabled={busy}
+                  />
+                  <button
+                    className="button secondary"
+                    type="submit"
+                    disabled={busy || !contactName.trim()}
+                  >
+                    添加联系人
+                  </button>
                 </form>
               </>
             ) : (

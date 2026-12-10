@@ -1731,6 +1731,100 @@ if __name__ == "__main__":
                 payload["data"] = data_signal
             return JSONResponse(payload)
 
+        async def _search_law_structured(request):
+            """结构化检索端点（B1）。
+
+            Body: {question, limit?}
+            Returns: {source, status, query, results: [{title, source_label, excerpt, content, ...}]}
+            """
+            try:
+                body = await request.json()
+            except Exception:
+                return JSONResponse(
+                    {"error": "Invalid JSON body"},
+                    status_code=400,
+                )
+
+            question = body.get("question")
+            if not question or not isinstance(question, str) or not question.strip():
+                return JSONResponse(
+                    {"error": "Missing or empty 'question' field"},
+                    status_code=400,
+                )
+
+            limit = body.get("limit", 8)
+
+            if not isinstance(limit, int) or limit < 1 or limit > 20:
+                return JSONResponse(
+                    {"error": "Invalid 'limit' field (must be integer 1-20)"},
+                    status_code=400,
+                )
+
+            try:
+                pipeline = _get_pipeline()
+                # 使用 _phase1_retrieve 获取原始检索结果，而不是 search_law（它返回字符串）
+                items, timing = await asyncio.to_thread(
+                    pipeline._phase1_retrieve,
+                    question.strip(),
+                    top_k=limit,
+                )
+
+                # 解析 search_law 返回值，提取法条表格
+                results = []
+                # 尝试从返回值中提取结构化数据
+                if isinstance(items, dict):
+                    # 如果返回的是结构化结果
+                    if "results" in items:
+                        results = items["results"]
+                    elif "hits" in items:
+                        results = items["hits"]
+                    else:
+                        # 尝试解析文本格式
+                        text = str(items)
+                        # 简单解析：提取 "【" 开头的条目
+                        import re
+
+                        entries = re.findall(r"【(.*?)】(.*?)(?=【|$)", text, re.DOTALL)
+                        for i, (title, content) in enumerate(entries, 1):
+                            results.append(
+                                {
+                                    "title": title.strip(),
+                                    "content": content.strip(),
+                                    "rank": i,
+                                    "source_label": "法律法规库",
+                                }
+                            )
+                else:
+                    # 如果是列表，包装成标准格式
+                    for i, item in enumerate(items, 1):
+                        results.append(
+                            {
+                                "title": str(item.get("title", f"结果 {i}")),
+                                "content": str(item.get("content", "")),
+                                "rank": i,
+                                "source_label": "法律法规库",
+                            }
+                        )
+
+                return JSONResponse(
+                    {
+                        "source": "law",
+                        "status": "success",
+                        "query": question,
+                        "results": results,
+                        "filters": {},
+                        "executed_queries": [{"query": question, "kind": "primary", "status": "submitted"}],
+                        "coverage": {"status": "completed", "returned": len(results)},
+                    }
+                )
+
+            except Exception as e:
+                logger.exception("search_law_structured failed")
+                return JSONResponse(
+                    {"error": f"Retrieval failed: {str(e)}"},
+                    status_code=500,
+                )
+
         async def _root(_request):
             msg = (
                 "law-search MCP server\n"
@@ -1786,8 +1880,12 @@ if __name__ == "__main__":
                 Route("/healthz", endpoint=_health),
                 # 静态文件服务：交付文件下载（无需鉴权，/files/ 前缀在中间件层放行）
                 Mount("/files", app=StaticFiles(directory=str(_delivery_path), html=False)),
+                # /search 必须在 Mount("/") 之前，否则会被拦截
+                Route("/search", endpoint=_search_law_structured, methods=["POST"]),
                 # fastmcp http_app 内部已经路由了 /mcp /sse 等，这里挂载成 /
-                Mount("/", app=asgi_app),
+                # 注意：Mount("/") 会拦截所有未匹配的路径，所以 /search 必须在它之前
+                Mount("/mcp", app=asgi_app),
+                Mount("/sse", app=asgi_app),
             ],
         )
         wrapped.add_middleware(BearerTokenAuthMiddleware)

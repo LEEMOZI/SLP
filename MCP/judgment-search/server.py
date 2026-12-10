@@ -867,6 +867,95 @@ def _build_http_app():
             }
         )
 
+    async def judgment_search_structured(request):
+        """结构化检索端点（B3）。
+
+        Body: {question, court?, cause?, case_type?, date_from?, date_to?, limit?}
+        Returns: {source, status, query, results: [{title, source_label, excerpt, content, ...}]}
+        """
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse(
+                {"error": "Invalid JSON body"},
+                status_code=400,
+            )
+
+        question = body.get("question")
+        if not question or not isinstance(question, str) or not question.strip():
+            return JSONResponse(
+                {"error": "Missing or empty 'question' field"},
+                status_code=400,
+            )
+
+        court = body.get("court", "")
+        cause = body.get("cause", "")
+        case_type = body.get("case_type", "")
+        date_from = body.get("date_from", "")
+        date_to = body.get("date_to", "")
+        limit = body.get("limit", 10)
+
+        if not isinstance(limit, int) or limit < 1 or limit > 50:
+            return JSONResponse(
+                {"error": "Invalid 'limit' field (must be integer 1-50)"},
+                status_code=400,
+            )
+
+        try:
+            # 调用现有的 search_judgment 工具
+            result_text = search_judgment(
+                query=question,
+                court=str(court),
+                cause=str(cause),
+                case_type=str(case_type),
+                date_from=str(date_from),
+                date_to=str(date_to),
+                limit=limit,
+            )
+
+            # 解析返回结果
+            results = []
+            # 尝试从返回值中提取结构化数据
+            if isinstance(result_text, str):
+                # 简单解析：提取 "【" 开头的条目
+                import re
+
+                entries = re.findall(r"【(.*?)】(.*?)(?=【|$)", result_text, re.DOTALL)
+                for i, (title, content) in enumerate(entries, 1):
+                    results.append(
+                        {
+                            "title": title.strip(),
+                            "content": content.strip(),
+                            "rank": i,
+                            "source_label": "裁判文书库",
+                        }
+                    )
+
+            return JSONResponse(
+                {
+                    "source": "judgment",
+                    "status": "success",
+                    "query": question,
+                    "results": results,
+                    "filters": {
+                        "court": court,
+                        "cause": cause,
+                        "case_type": case_type,
+                        "date_from": date_from,
+                        "date_to": date_to,
+                    },
+                    "executed_queries": [{"query": question, "kind": "primary", "status": "submitted"}],
+                    "coverage": {"status": "completed", "returned": len(results)},
+                }
+            )
+
+        except Exception as e:
+            logger.exception("judgment_search_structured failed")
+            return JSONResponse(
+                {"error": f"Retrieval failed: {str(e)}"},
+                status_code=500,
+            )
+
     async def root(_r):
         return PlainTextResponse(
             "judgment-search MCP server\n"
@@ -887,6 +976,7 @@ def _build_http_app():
             Route("/", root),
             Route("/health", health),
             Route("/healthz", health),
+            Route("/search", judgment_search_structured, methods=["POST"]),
             Mount("/files", app=StaticFiles(directory=str(delivery), html=False)),
             Mount("/", app=mcp_asgi),
         ],

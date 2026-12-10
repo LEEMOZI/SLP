@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import type { CaseDashboardData, RecentTask } from "./types";
-import { api } from "./api";
+import { useEffect, useState } from 'react';
+import type { CaseDashboardData, RecentTask } from './types';
+import { api } from './api';
 
 interface Props {
   caseId: string;
@@ -9,18 +9,33 @@ interface Props {
 
 export default function CaseDashboard({ caseId, refreshToken }: Props) {
   const [data, setData] = useState<CaseDashboardData | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (!caseId) return;
     let current = true;
-    api.caseDashboard(caseId)
-      .then((r) => { if (current) { setData(r); setError(""); } })
-      .catch((e) => { if (current) setError(e instanceof Error ? e.message : "加载失败"); });
-    return () => { current = false; };
+    api
+      .caseDashboard(caseId)
+      .then(r => {
+        if (current) {
+          setData(r);
+          setError('');
+        }
+      })
+      .catch(e => {
+        if (current) setError(e instanceof Error ? e.message : '加载失败');
+      });
+    return () => {
+      current = false;
+    };
   }, [caseId, refreshToken]);
 
-  if (error) return <div className="notice error" role="alert">{error}</div>;
+  if (error)
+    return (
+      <div className="notice error" role="alert">
+        {error}
+      </div>
+    );
   if (!data) return <div className="empty-state">加载中…</div>;
 
   const { stats } = data;
@@ -59,14 +74,32 @@ export default function CaseDashboard({ caseId, refreshToken }: Props) {
       <div className="dashboard-tasks">
         <h4>任务状态</h4>
         <div className="task-status-bar">
-          <div className="task-segment completed" style={{ flex: stats.tasks_completed || 1 }} title={`${stats.tasks_completed} 已完成`} />
-          <div className="task-segment running" style={{ flex: stats.tasks_running || 0.5 }} title={`${stats.tasks_running} 进行中`} />
-          <div className="task-segment failed" style={{ flex: stats.tasks_failed || 0.5 }} title={`${stats.tasks_failed} 失败`} />
+          <div
+            className="task-segment completed"
+            style={{ flex: stats.tasks_completed || 1 }}
+            title={`${stats.tasks_completed} 已完成`}
+          />
+          <div
+            className="task-segment running"
+            style={{ flex: stats.tasks_running || 0.5 }}
+            title={`${stats.tasks_running} 进行中`}
+          />
+          <div
+            className="task-segment failed"
+            style={{ flex: stats.tasks_failed || 0.5 }}
+            title={`${stats.tasks_failed} 失败`}
+          />
         </div>
         <div className="task-status-legend">
-          <span><i className="dot completed" /> 完成 {stats.tasks_completed}</span>
-          <span><i className="dot running" /> 进行中 {stats.tasks_running}</span>
-          <span><i className="dot failed" /> 失败 {stats.tasks_failed}</span>
+          <span>
+            <i className="dot completed" /> 完成 {stats.tasks_completed}
+          </span>
+          <span>
+            <i className="dot running" /> 进行中 {stats.tasks_running}
+          </span>
+          <span>
+            <i className="dot failed" /> 失败 {stats.tasks_failed}
+          </span>
           <span className="task-total">共 {stats.tasks_total} 个任务</span>
         </div>
       </div>
@@ -86,7 +119,9 @@ export default function CaseDashboard({ caseId, refreshToken }: Props) {
           </div>
           <div className="task-type-legend">
             {Object.entries(data.task_types).map(([type, count]) => (
-              <span key={type}><i className={`dot type-${type}`} /> {type} {count}</span>
+              <span key={type}>
+                <i className={`dot type-${type}`} /> {type} {count}
+              </span>
             ))}
           </div>
         </div>
@@ -96,7 +131,7 @@ export default function CaseDashboard({ caseId, refreshToken }: Props) {
         <div className="dashboard-recent">
           <h4>最近活动</h4>
           <ul className="recent-timeline">
-            {data.recent_tasks.map((task) => (
+            {data.recent_tasks.map(task => (
               <RecentTaskItem key={task.id} task={task} />
             ))}
           </ul>
@@ -106,10 +141,22 @@ export default function CaseDashboard({ caseId, refreshToken }: Props) {
   );
 }
 
-function StatCard({ label, value, sub, icon }: { label: string; value: number; sub?: string; icon: string }) {
+function StatCard({
+  label,
+  value,
+  sub,
+  icon,
+}: {
+  label: string;
+  value: number;
+  sub?: string;
+  icon: string;
+}) {
   return (
     <div className="stat-card">
-      <span className="stat-icon" aria-hidden>{icon}</span>
+      <span className="stat-icon" aria-hidden>
+        {icon}
+      </span>
       <div className="stat-body">
         <strong className="stat-value">{value}</strong>
         <span className="stat-label">{label}</span>
@@ -120,22 +167,27 @@ function StatCard({ label, value, sub, icon }: { label: string; value: number; s
 }
 
 const STATUS_ICONS: Record<string, string> = {
-  completed: "✓",
-  running: "▶",
-  queued: "⏳",
-  failed: "✗",
-  partial: "◐",
-  cancelled: "⊘",
+  completed: '✓',
+  running: '▶',
+  queued: '⏳',
+  failed: '✗',
+  partial: '◐',
+  cancelled: '⊘',
 };
 
 function RecentTaskItem({ task }: { task: RecentTask }) {
-  const icon = STATUS_ICONS[task.status] || "•";
-  const time = new Date(task.updated_at).toLocaleString("zh-CN", {
-    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  const icon = STATUS_ICONS[task.status] || '•';
+  const time = new Date(task.updated_at).toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
   });
   return (
     <li className={`recent-item status-${task.status}`}>
-      <span className="recent-status-icon" aria-hidden>{icon}</span>
+      <span className="recent-status-icon" aria-hidden>
+        {icon}
+      </span>
       <span className="recent-title">{task.title}</span>
       <span className="recent-time">{time}</span>
     </li>
