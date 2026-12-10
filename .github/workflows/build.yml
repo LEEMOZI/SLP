@@ -61,6 +61,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Verify tauri.conf.json version matches tag
+        # 打包进 .app 的 CFBundleShortVersionString 取自 tauri.conf.json；
+        # 若与 tag 不一致，updater 会把"自称 0.2.6 的包"当成 0.3.0 发出去。
+        if: startsWith(env.INPUT_TAG, 'v')
+        run: |
+          CONF_VERSION=$(python3 -c "import json;print(json.load(open('apps/workbench/frontend/src-tauri/tauri.conf.json'))['version'])")
+          TAG_VERSION="${INPUT_TAG#v}"
+          echo "tauri.conf.json: $CONF_VERSION / tag: $TAG_VERSION"
+          if [ "$CONF_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::tauri.conf.json 版本 ($CONF_VERSION) 与发布 tag ($TAG_VERSION) 不一致，拒绝发布"
+            exit 1
+          fi
+
       - name: Secret scan (gitleaks)
         uses: gitleaks/gitleaks-action@v2
         env:
@@ -208,7 +221,9 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
-          VERSION="${RELEASE_TAG#v}"
+          # 版本号以 tauri.conf.json 为准（前端"发现新版本"比对的就是 .app 的 Info.plist）
+          VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          echo "updater version: $VERSION (tag: ${RELEASE_TAG})"
           OUT_DIR="src-tauri/target/release/bundle/macos"
           cd "$OUT_DIR"
           tar -czf "slp-workbench_${VERSION}_aarch64-apple-darwin.app.tar.gz" "SLP 法律工作台.app"

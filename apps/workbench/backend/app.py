@@ -334,7 +334,7 @@ def create_app(
             await task_service.shutdown()
             await capability_gateway.close()
 
-    app = FastAPI(title="SLP 法律工作台", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="SLP 法律工作台", version="0.3.0", lifespan=lifespan)
     app.state.task_service = task_service
     app.state.material_repository = material_repository
     app.state.evidence_repository = evidence_repository
