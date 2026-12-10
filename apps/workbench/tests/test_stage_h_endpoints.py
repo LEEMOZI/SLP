@@ -1,0 +1,149 @@
+"""阶段 H 回归：期限中心 / 提醒 / 审计日志 / Playbook 端点真实可用"""
+
+from __future__ import annotations
+
+
+def _create_case(client, name: str = "期限测试案件") -> str:
+    response = client.post("/api/cases", json={"name": name})
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+class TestDeadlines:
+    def test_crud_roundtrip(self, client):
+        case_id = _create_case(client)
+
+        created = client.post(
+            f"/api/cases/{case_id}/deadlines",
+            json={"title": "举证期限", "due_date": "2099-01-01"},
+        )
+        assert created.status_code == 201, created.text
+        deadline = created.json()
+        assert deadline["title"] == "举证期限"
+        assert deadline["is_completed"] is False
+        # reminder_rules 必须是列表（写入时 JSON 序列化，读回反序列化）
+        assert isinstance(deadline["reminder_rules"], list)
+
+        listed = client.get(f"/api/cases/{case_id}/deadlines")
+        assert listed.status_code == 200
+        assert len(listed.json()) == 1
+
+        updated = client.patch(
+            f"/api/cases/{case_id}/deadlines/{deadline['id']}",
+            json={"is_completed": True},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["is_completed"] is True
+
+        deleted = client.delete(f"/api/cases/{case_id}/deadlines/{deadline['id']}")
+        assert deleted.status_code == 204
+        assert client.get(f"/api/cases/{case_id}/deadlines").json() == []
+
+    def test_missing_fields_rejected(self, client):
+        case_id = _create_case(client)
+        response = client.post(
+            f"/api/cases/{case_id}/deadlines", json={"title": "缺少日期"}
+        )
+        assert response.status_code == 422
+
+    def test_update_missing_deadline_returns_404(self, client):
+        case_id = _create_case(client)
+        response = client.patch(
+            f"/api/cases/{case_id}/deadlines/not-exist", json={"title": "x"}
+        )
+        assert response.status_code == 404
+
+
+class TestReminders:
+    def test_unread_count_follows_completion(self, client):
+        case_id = _create_case(client)
+        assert client.get("/api/reminders/unread-count").json()["count"] == 0
+
+        deadline_id = client.post(
+            f"/api/cases/{case_id}/deadlines",
+            json={"title": "开庭", "due_date": "2099-06-01"},
+        ).json()["id"]
+
+        assert client.get("/api/reminders/unread-count").json()["count"] == 1
+
+        client.patch(
+            f"/api/cases/{case_id}/deadlines/{deadline_id}",
+            json={"is_completed": True},
+        )
+        assert client.get("/api/reminders/unread-count").json()["count"] == 0
+
+    def test_reminders_list_returns_joined_case_name(self, client):
+        case_id = _create_case(client, name="带案件名的期限")
+        client.post(
+            f"/api/cases/{case_id}/deadlines",
+            json={"title": "鉴定结论", "due_date": "2099-03-01"},
+        )
+        items = client.get("/api/reminders/reminders").json()
+        assert items and items[0]["case_name"] == "带案件名的期限"
+
+
+class TestAuditLogs:
+    def test_insert_and_query(self, client):
+        case_id = _create_case(client)
+
+        created = client.post(
+            "/api/audit-logs",
+            json={
+                "action_type": "DEADLINE_COMPLETED",
+                "target_entity": "deadline",
+                "target_id": "d-1",
+                "case_id": case_id,
+                "diff_snapshot": {"before": False, "after": True},
+            },
+        )
+        assert created.status_code == 201, created.text
+        assert created.json()["diff_snapshot"] == {"before": False, "after": True}
+
+        by_case = client.get(f"/api/audit-logs?case_id={case_id}")
+        assert by_case.status_code == 200
+        assert len(by_case.json()) == 1
+
+        # 不传 case_id 时应能跨案件查询（此前该分支不存在）
+        recent = client.get("/api/audit-logs")
+        assert recent.status_code == 200
+        assert len(recent.json()) >= 1
+
+    def test_required_fields(self, client):
+        response = client.post("/api/audit-logs", json={"action_type": "X"})
+        assert response.status_code == 422
+
+
+class TestPlaybook:
+    def test_crud_and_active_filter(self, client):
+        created = client.post(
+            "/api/playbook/rules",
+            json={
+                "name": "付款节点须明确",
+                "category": "PAYMENT_TERMS",
+                "clause_topic": "付款",
+                "rule_text": "必须约定明确的付款节点与逾期利息",
+                "severity": "HIGH",
+            },
+        )
+        assert created.status_code == 201, created.text
+        rule = created.json()
+        assert rule["active"] is True
+
+        active = client.get("/api/playbook/rules/active")
+        assert active.status_code == 200
+        assert any(item["id"] == rule["id"] for item in active.json())
+
+        paused = client.patch(
+            f"/api/playbook/rules/{rule['id']}", json={"active": False}
+        )
+        assert paused.status_code == 200
+        assert paused.json()["active"] is False
+
+        active_after = client.get("/api/playbook/rules/active")
+        assert all(item["id"] != rule["id"] for item in active_after.json())
+
+        assert client.delete(f"/api/playbook/rules/{rule['id']}").status_code == 204
+
+    def test_missing_required_fields(self, client):
+        response = client.post("/api/playbook/rules", json={"name": "只有名字"})
+        assert response.status_code == 422

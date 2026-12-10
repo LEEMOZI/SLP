@@ -3,7 +3,10 @@ import { api } from './api';
 import type { TemplateDetail, TemplateItem, TemplateVariable } from './types';
 
 interface Props {
-  onClose: () => void;
+  /** 作为弹窗被关闭时调用；页面模式下不需要 */
+  onClose?: () => void;
+  /** 页面模式：去掉遮罩与关闭按钮，按独立页面渲染 */
+  asPage?: boolean;
 }
 
 function parseVariables(text: string): TemplateVariable[] {
@@ -19,7 +22,7 @@ function parseVariables(text: string): TemplateVariable[] {
 
 const EMPTY_VARIABLES = '客户名称|客户名称|true\n合同名称|合同名称|true';
 
-export default function TemplatesDialog({ onClose }: Props) {
+export default function TemplatesDialog({ onClose, asPage = false }: Props) {
   const [templates, setTemplates] = useState<TemplateItem[]>([]);
   const [detail, setDetail] = useState<TemplateDetail | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -143,18 +146,11 @@ export default function TemplatesDialog({ onClose }: Props) {
 
   const current = detail?.template.current_version ?? null;
 
-  return (
-    <div
-      className="dialog-backdrop"
-      role="presentation"
-      onMouseDown={event => {
-        if (event.target === event.currentTarget && !busy) onClose();
-      }}
-    >
+  const panel = (
       <section
-        className="dialog dialog-wide"
-        role="dialog"
-        aria-modal="true"
+        className={asPage ? 'page-panel' : 'dialog dialog-wide'}
+        role={asPage ? undefined : 'dialog'}
+        aria-modal={asPage ? undefined : true}
         aria-labelledby="templates-title"
       >
         <div className="dialog-heading">
@@ -162,15 +158,17 @@ export default function TemplatesDialog({ onClose }: Props) {
             <span className="eyebrow">DOCUMENT TEMPLATES</span>
             <h2 id="templates-title">文书模板库</h2>
           </div>
-          <button
-            className="icon-button"
-            type="button"
-            onClick={onClose}
-            disabled={busy !== null}
-            aria-label="关闭"
-          >
-            ×
-          </button>
+          {!asPage && (
+            <button
+              className="icon-button"
+              type="button"
+              onClick={onClose}
+              disabled={busy !== null}
+              aria-label="关闭"
+            >
+              ×
+            </button>
+          )}
         </div>
 
         {(error || notice) && (
@@ -394,6 +392,21 @@ export default function TemplatesDialog({ onClose }: Props) {
           </div>
         </div>
       </section>
+  );
+
+  if (asPage) {
+    return panel;
+  }
+
+  return (
+    <div
+      className="dialog-backdrop"
+      role="presentation"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget && !busy) onClose?.();
+      }}
+    >
+      {panel}
     </div>
   );
 }

@@ -10,6 +10,23 @@ use tauri::{
     Emitter, Manager, RunEvent, WindowEvent,
 };
 
+/// 控制 Dock 图标显隐：
+/// 关闭窗口后切到 Accessory（Dock 里消失，托盘常驻）；
+/// 从托盘/程序坞唤回时切回 Regular（Dock 重新出现）。
+#[cfg(target_os = "macos")]
+fn set_dock_visible<R: tauri::Runtime>(app: &tauri::AppHandle<R>, visible: bool) {
+    use tauri::ActivationPolicy;
+    let policy = if visible {
+        ActivationPolicy::Regular
+    } else {
+        ActivationPolicy::Accessory
+    };
+    let _ = app.set_activation_policy(policy);
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_dock_visible<R: tauri::Runtime>(_app: &tauri::AppHandle<R>, _visible: bool) {}
+
 /// 管理所有子进程（sidecar + workbench）
 struct Services(Mutex<Vec<Child>>);
 
@@ -165,7 +182,7 @@ pub fn run() {
                 };
                 let _ = window.show();
                 std::thread::sleep(Duration::from_millis(600));
-                let placeholder = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#101a2c;color:#d9c9a3;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center}em{display:block;font-size:13px;color:#8fa0bd;margin-top:10px;font-style:normal}</style></head><body><main><h2>SLP 法律工作台</h2><em>正在启动本地服务，请稍候…</em></main></body></html>"#;
+                let placeholder = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#FFFFFF;color:#0F172A;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center}h2{font-size:18px;font-weight:600;margin:0}em{display:block;font-size:13px;color:#64748B;margin-top:10px;font-style:normal}</style></head><body><main><h2>SLP 法律工作台</h2><em>正在启动本地服务，请稍候…</em></main></body></html>"#;
                 if !port_open("127.0.0.1:8780") {
                     if let Ok(lit) = serde_json::to_string(placeholder) {
                         let _ = window.eval(&format!(
@@ -207,6 +224,7 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" => {
+                        set_dock_visible(app, true);
                         if let Some(w) = app.get_webview_window("main") {
                             let _ = w.show();
                             let _ = w.unminimize();
@@ -228,10 +246,13 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        if let Some(w) = tray.app_handle().get_webview_window("main") {
+                        let app = tray.app_handle();
+                        if let Some(w) = app.get_webview_window("main") {
                             if w.is_visible().unwrap_or(false) {
                                 let _ = w.hide();
+                                set_dock_visible(app, false);
                             } else {
+                                set_dock_visible(app, true);
                                 let _ = w.show();
                                 let _ = w.set_focus();
                             }
@@ -244,14 +265,27 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                // 关闭窗口 = 收进菜单栏，而不是退出应用
                 api.prevent_close();
                 let _ = window.hide();
+                set_dock_visible(window.app_handle(), false);
             }
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 
     app.run(|app_handle, event| {
+        // macOS：应用无窗口时点击程序坞图标 → 唤回主窗口
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen { .. } = event {
+            set_dock_visible(app_handle, true);
+            if let Some(w) = app_handle.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }
+
         if let RunEvent::Exit = event {
             if let Some(state) = app_handle.try_state::<Services>() {
                 for mut child in state.0.lock().unwrap().drain(..) {

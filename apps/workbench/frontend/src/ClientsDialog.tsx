@@ -3,11 +3,14 @@ import { api } from './api';
 import type { ClientItem, ContactItem } from './types';
 
 interface Props {
-  onClose: () => void;
+  /** 作为弹窗被关闭时调用；页面模式下不需要 */
+  onClose?: () => void;
   onChanged: () => void;
+  /** 页面模式：去掉遮罩与关闭按钮，按独立页面渲染 */
+  asPage?: boolean;
 }
 
-export default function ClientsDialog({ onClose, onChanged }: Props) {
+export default function ClientsDialog({ onClose, onChanged, asPage = false }: Props) {
   const [clients, setClients] = useState<ClientItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [contacts, setContacts] = useState<ContactItem[]>([]);
@@ -97,18 +100,11 @@ export default function ClientsDialog({ onClose, onChanged }: Props) {
     }
   }
 
-  return (
-    <div
-      className="dialog-backdrop"
-      role="presentation"
-      onMouseDown={event => {
-        if (event.target === event.currentTarget && !busy) onClose();
-      }}
-    >
+  const body = (
       <section
-        className="dialog dialog-wide"
-        role="dialog"
-        aria-modal="true"
+        className={asPage ? 'page-panel' : 'dialog dialog-wide'}
+        role={asPage ? undefined : 'dialog'}
+        aria-modal={asPage ? undefined : true}
         aria-labelledby="clients-title"
       >
         <div className="dialog-heading">
@@ -116,15 +112,17 @@ export default function ClientsDialog({ onClose, onChanged }: Props) {
             <span className="eyebrow">CLIENTS & CONTACTS</span>
             <h2 id="clients-title">客户与联系人</h2>
           </div>
-          <button
-            className="icon-button"
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            aria-label="关闭"
-          >
-            ×
-          </button>
+          {!asPage && (
+            <button
+              className="icon-button"
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+              aria-label="关闭"
+            >
+              ×
+            </button>
+          )}
         </div>
 
         {(error || notice) && (
@@ -255,6 +253,21 @@ export default function ClientsDialog({ onClose, onChanged }: Props) {
           </div>
         </div>
       </section>
+  );
+
+  if (asPage) {
+    return body;
+  }
+
+  return (
+    <div
+      className="dialog-backdrop"
+      role="presentation"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget && !busy) onClose?.();
+      }}
+    >
+      {body}
     </div>
   );
 }

@@ -1,9 +1,6 @@
 /** H1 期限中心：前端页面 */
 
 import React, { useState, useEffect } from 'react';
-import Sidebar from '../Sidebar';
-import TopBar from '../TopBar';
-import AppShell from '../AppShell';
 import { api } from '../api';
 import type { Deadline, CaseItem } from '../types';
 
@@ -51,11 +48,10 @@ export default function DeadlinesView() {
     }
 
     try {
-      // TODO: 实现 createDeadline API
-      // await api.createDeadline(newDeadline.case_id, {
-      //   title: newDeadline.title,
-      //   due_date: newDeadline.due_date,
-      // });
+      await api.createDeadline(newDeadline.case_id, {
+        title: newDeadline.title,
+        due_date: newDeadline.due_date,
+      });
       setShowCreateModal(false);
       setNewDeadline({ case_id: '', title: '', due_date: '' });
       loadDeadlines();
@@ -66,9 +62,10 @@ export default function DeadlinesView() {
   };
 
   const handleComplete = async (deadlineId: string) => {
+    const target = deadlines.find(d => d.id === deadlineId);
+    if (!target) return;
     try {
-      // TODO: 实现 updateDeadline API
-      // await api.updateDeadline(deadlineId, { completed: true });
+      await api.updateDeadline(target.case_id, deadlineId, { is_completed: true });
       loadDeadlines();
     } catch (error) {
       console.error('Failed to complete deadline:', error);
@@ -78,9 +75,10 @@ export default function DeadlinesView() {
 
   const handleDelete = async (deadlineId: string) => {
     if (!confirm('确定要删除这个期限吗？')) return;
+    const target = deadlines.find(d => d.id === deadlineId);
+    if (!target) return;
     try {
-      // TODO: 实现 deleteDeadline API
-      // await api.deleteDeadline(deadlineId);
+      await api.deleteDeadline(target.case_id, deadlineId);
       loadDeadlines();
     } catch (error) {
       console.error('Failed to delete deadline:', error);
@@ -99,11 +97,10 @@ export default function DeadlinesView() {
     if (newDueDate === null) return;
 
     try {
-      // TODO: 实现 updateDeadline API
-      // await api.updateDeadline(deadlineId, {
-      //   title: newTitle,
-      //   due_date: newDueDate,
-      // });
+      await api.updateDeadline(deadline.case_id, deadlineId, {
+        title: newTitle,
+        due_date: newDueDate,
+      });
       loadDeadlines();
     } catch (error) {
       console.error('Failed to update deadline:', error);
@@ -121,16 +118,11 @@ export default function DeadlinesView() {
     : deadlines;
 
   if (loading) {
-    return (
-      <AppShell sidebar={<Sidebar></Sidebar>} topbar={<TopBar title="加载中..." />}>
-        <div className="deadlines-loading">加载中...</div>
-      </AppShell>
-    );
+    return <div className="deadlines-loading">加载中...</div>;
   }
 
   return (
-    <AppShell sidebar={<Sidebar></Sidebar>} topbar={<TopBar title="期限中心" />}>
-      <main className="deadlines-main">
+    <main className="deadlines-main">
         <div className="deadlines-header">
           <h1>期限中心</h1>
           <button
@@ -162,22 +154,22 @@ export default function DeadlinesView() {
             filteredDeadlines.map((deadline) => (
               <div
                 key={deadline.id}
-                className={`deadlines-item ${deadline.completed ? 'completed' : ''}`}
+                className={`deadlines-item ${deadline.is_completed ? 'completed' : ''}`}
               >
                 <div className="deadlines-item-content">
                   <div className="deadlines-item-title">
                     {deadline.title}
-                    {deadline.completed && <span className="badge completed">已完成</span>}
+                    {deadline.is_completed && <span className="badge completed">已完成</span>}
                   </div>
                   <div className="deadlines-item-meta">
                     <span className="case-name">{deadline.case_name}</span>
-                    <span className={`due-date ${isOverdue(deadline.due_date, deadline.completed) ? 'overdue' : ''}`}>
+                    <span className={`due-date ${isOverdue(deadline.due_date, deadline.is_completed) ? 'overdue' : ''}`}>
                       {deadline.due_date}
                     </span>
                   </div>
                 </div>
                 <div className="deadlines-item-actions">
-                  {!deadline.completed && (
+                  {!deadline.is_completed && (
                     <>
                       <button
                         className="btn-secondary"
@@ -252,6 +244,5 @@ export default function DeadlinesView() {
           </div>
         )}
       </main>
-    </AppShell>
   );
 }

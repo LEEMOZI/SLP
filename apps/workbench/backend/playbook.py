@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 from typing import Any
 
 from .cases import utc_now
-from .database import get_connection
+from .db import connect as db_connect
+
+
+def _val(row, key, default=None):
+    """sqlite3.Row 没有 .get()，缺失列时返回默认值。"""
+    try:
+        value = row[key]
+    except (IndexError, KeyError):
+        return default
+    return default if value is None else value
 
 
 class PlaybookRule:
@@ -51,8 +61,12 @@ class PlaybookRule:
 class PlaybookRepository:
     """Playbook 规则仓储"""
 
+    def __init__(self, db_path: Path) -> None:
+        self.db_path = db_path
+
+
     def connect(self):
-        return get_connection()
+        return db_connect(self.db_path)
 
     def get(self, rule_id: str) -> PlaybookRule | None:
         with self.connect() as connection:
@@ -172,7 +186,7 @@ class PlaybookRepository:
             id=row["id"],
             name=row["name"],
             category=row["category"],
-            our_role=row.get("our_role"),
+            our_role=_val(row, "our_role"),
             clause_topic=row["clause_topic"],
             rule_text=row["rule_text"],
             severity=row["severity"],

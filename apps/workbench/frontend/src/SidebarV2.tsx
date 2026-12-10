@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './SidebarV2.css';
 
-interface NavItem {
+export interface NavItem {
   id: string;
   label: string;
   icon: React.ReactNode;
@@ -9,11 +9,13 @@ interface NavItem {
   badge?: number;
 }
 
-interface SecondaryItem {
+export interface SecondaryItem {
   id: string;
   label: string;
   route?: string;
-  active?: boolean;
+  disabled?: boolean;
+  disabledHint?: string;
+  badge?: number;
 }
 
 interface SidebarV2Props {
@@ -32,9 +34,7 @@ export default function SidebarV2({
   serviceStatus,
 }: SidebarV2Props) {
   const [isSecondaryCollapsed, setIsSecondaryCollapsed] = useState(false);
-  const [activeSecondary, setActiveSecondary] = useState<string | null>(null);
 
-  // Load collapsed state from localStorage
   useEffect(() => {
     const saved = localStorage.getItem('sidebar-secondary-collapsed');
     if (saved !== null) {
@@ -42,12 +42,10 @@ export default function SidebarV2({
     }
   }, []);
 
-  // Save collapsed state to localStorage
   useEffect(() => {
     localStorage.setItem('sidebar-secondary-collapsed', String(isSecondaryCollapsed));
   }, [isSecondaryCollapsed]);
 
-  // Handle Ctrl+\ shortcut
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
@@ -55,20 +53,16 @@ export default function SidebarV2({
         setIsSecondaryCollapsed(prev => !prev);
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const toggleSecondary = () => {
-    setIsSecondaryCollapsed(prev => !prev);
-  };
+  const toggleSecondary = () => setIsSecondaryCollapsed(prev => !prev);
 
   return (
     <aside className="sidebar-v2">
-      {/* Primary Icon Rail (52px) */}
+      {/* 一级 Icon 栏 (52px) */}
       <div className="sidebar-v2-primary">
-        {/* Brand Logo */}
         <div className="sidebar-v2-brand">
           <div className="sidebar-v2-logo">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -82,68 +76,80 @@ export default function SidebarV2({
                 </linearGradient>
               </defs>
             </svg>
-            <span className="sidebar-v2-brand-text">SLP</span>
           </div>
         </div>
 
-        {/* Navigation Items */}
         <nav className="sidebar-v2-nav">
-          {primaryItems.map((item) => (
+          {primaryItems.map(item => (
             <div
               key={item.id}
               className={`sidebar-v2-nav-item ${currentView === item.id ? 'active' : ''}`}
               onClick={() => item.route && onNavigate(item.route)}
               title={item.label}
+              role="button"
+              tabIndex={0}
             >
-              <div className="sidebar-v2-nav-icon">
-                {item.icon}
-              </div>
-              {item.badge && (
-                <span className="sidebar-v2-badge">
-                  {item.badge}
-                </span>
-              )}
+              <div className="sidebar-v2-nav-icon">{item.icon}</div>
+              {item.badge ? <span className="sidebar-v2-badge">{item.badge}</span> : null}
             </div>
           ))}
         </nav>
 
-        {/* Service Status */}
         <div className="sidebar-v2-service">
-          <div className="sidebar-v2-service-dot" style={{
-            backgroundColor: serviceStatus.healthy === serviceStatus.total ? '#3D927A' : 
-                           serviceStatus.healthy > 0 ? '#C49B4A' : '#BB5D53'
-          }} />
+          <div
+            className="sidebar-v2-service-dot"
+            style={{
+              backgroundColor:
+                serviceStatus.healthy === serviceStatus.total
+                  ? '#3D927A'
+                  : serviceStatus.healthy > 0
+                    ? '#C49B4A'
+                    : '#BB5D53',
+            }}
+          />
           <span className="sidebar-v2-service-text">
             {serviceStatus.healthy}/{serviceStatus.total}
           </span>
         </div>
       </div>
 
-      {/* Secondary Rail (230px, collapsible) */}
+      {/* 二级栏 (230px，可折叠) */}
       <div
         className={`sidebar-v2-secondary ${isSecondaryCollapsed ? 'collapsed' : ''}`}
         style={{ width: isSecondaryCollapsed ? 0 : '230px' }}
       >
-        {secondaryItems && (
+        {secondaryItems && secondaryItems.length > 0 && (
           <nav className="sidebar-v2-secondary-nav">
-            {secondaryItems.map((item) => (
-              <div
-                key={item.id}
-                className={`sidebar-v2-secondary-item ${activeSecondary === item.id ? 'active' : ''}`}
-                onClick={() => {
-                  setActiveSecondary(item.id);
-                  if (item.route) onNavigate(item.route);
-                }}
-              >
-                <span className="sidebar-v2-secondary-label">{item.label}</span>
-              </div>
-            ))}
+            {secondaryItems.map(item => {
+              const active = item.route === currentView;
+              return (
+                <div
+                  key={item.id}
+                  className={`sidebar-v2-secondary-item ${active ? 'active' : ''} ${item.disabled ? 'disabled' : ''}`}
+                  onClick={() => {
+                    if (item.disabled) return;
+                    if (item.route) onNavigate(item.route);
+                  }}
+                  title={item.disabled ? item.disabledHint : item.label}
+                  role="button"
+                  tabIndex={item.disabled ? -1 : 0}
+                >
+                  <span className="sidebar-v2-secondary-label">{item.label}</span>
+                  {item.badge ? <span className="sidebar-v2-secondary-badge">{item.badge}</span> : null}
+                </div>
+              );
+            })}
           </nav>
         )}
       </div>
 
-      {/* Toggle Button */}
-      <div className="sidebar-v2-toggle" onClick={toggleSecondary} title="折叠/展开二级栏 (Ctrl+\\)">
+      <div
+        className="sidebar-v2-toggle"
+        onClick={toggleSecondary}
+        title="折叠/展开二级栏 (Ctrl+\\)"
+        role="button"
+        tabIndex={0}
+      >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2">
           <path d="M15 19L8 12L15 5" strokeLinecap="round" strokeLinejoin="round"/>
           <path d="M20 19H4" strokeLinecap="round" strokeLinejoin="round"/>

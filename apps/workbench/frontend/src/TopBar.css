@@ -1,13 +1,13 @@
 /* TopBar styles */
 .topbar {
   height: 48px;
-  background-color: #173d3a;
-  color: #e0e0e0;
+  background-color: #FFFFFF;
+  color: #0F172A;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
-  border-bottom: 1px solid #1a4a46;
+  border-bottom: 1px solid #E2E8F0;
   flex-shrink: 0;
 }
 
@@ -29,7 +29,7 @@
 .topbar-title {
   font-size: 16px;
   font-weight: 600;
-  color: #e6d5ae;
+  color: #176B5D;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -38,7 +38,7 @@
 
 .topbar-subtitle {
   font-size: 12px;
-  color: #6b8c88;
+  color: #64748B;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -57,8 +57,8 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  background-color: #1e5c56;
-  color: #e0e0e0;
+  background-color: #F1F5F9;
+  color: #0F172A;
   border: none;
   border-radius: 4px;
   font-size: 13px;
@@ -67,11 +67,11 @@
 }
 
 .topbar-action:hover {
-  background-color: #2a6b66;
+  background-color: #CBD5E1;
 }
 
 .topbar-action:active {
-  background-color: #154e4a;
+  background-color: #E2E8F0;
 }
 
 /* Case selector dropdown */
@@ -80,8 +80,8 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  background-color: #1e5c56;
-  color: #e0e0e0;
+  background-color: #F1F5F9;
+  color: #0F172A;
   border: none;
   border-radius: 4px;
   font-size: 13px;
@@ -90,11 +90,11 @@
 }
 
 .topbar-case-selector:hover {
-  background-color: #2a6b66;
+  background-color: #CBD5E1;
 }
 
 .topbar-case-selector:active {
-  background-color: #154e4a;
+  background-color: #E2E8F0;
 }
 
 .topbar-case-name {
@@ -106,8 +106,8 @@
 
 .topbar-case-archived {
   font-size: 10px;
-  background-color: #6b8c88;
-  color: #0f2b29;
+  background-color: #64748B;
+  color: #FFFFFF;
   padding: 2px 6px;
   border-radius: 4px;
   white-space: nowrap;

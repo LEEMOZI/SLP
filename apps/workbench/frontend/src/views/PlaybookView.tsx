@@ -1,9 +1,6 @@
 /** H4 Playbook 管理：前端页面 */
 
 import React, { useState, useEffect } from 'react';
-import Sidebar from '../Sidebar';
-import TopBar from '../TopBar';
-import AppShell from '../AppShell';
 import { api } from '../api';
 import type { PlaybookRule } from '../types';
 
@@ -15,6 +12,14 @@ export default function PlaybookView() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedRule, setSelectedRule] = useState<PlaybookRule | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  const [draft, setDraft] = useState({
+    name: '',
+    category: 'PAYMENT_TERMS',
+    clause_topic: '',
+    rule_text: '',
+    severity: 'MEDIUM',
+  });
+  const [saving, setSaving] = useState(false);
 
   const categories = [
     { value: 'PAYMENT_TERMS', label: '付款条款' },
@@ -33,10 +38,8 @@ export default function PlaybookView() {
 
   const loadRules = async () => {
     try {
-      // TODO: 实现 getPlaybookRules API
-      // const result = await api.getPlaybookRules();
-      // setRules(result);
-      setRules([]);
+      const result = await api.getPlaybookRules();
+      setRules(result);
     } catch (error) {
       console.error('Failed to load playbook rules:', error);
     } finally {
@@ -46,8 +49,7 @@ export default function PlaybookView() {
 
   const handleToggleActive = async (ruleId: string, currentActive: boolean) => {
     try {
-      // TODO: 实现 updatePlaybookRule API
-      // await api.updatePlaybookRule(ruleId, { active: !currentActive });
+      await api.updatePlaybookRule(ruleId, { active: !currentActive });
       loadRules();
     } catch (error) {
       console.error('Failed to toggle rule:', error);
@@ -58,12 +60,36 @@ export default function PlaybookView() {
   const handleDelete = async (ruleId: string) => {
     if (!confirm('确定要删除这个规则吗？')) return;
     try {
-      // TODO: 实现 deletePlaybookRule API
-      // await api.deletePlaybookRule(ruleId);
+      await api.deletePlaybookRule(ruleId);
       loadRules();
     } catch (error) {
       console.error('Failed to delete rule:', error);
       alert('删除失败');
+    }
+  };
+
+  const handleCreate = async () => {
+    if (!draft.name.trim() || !draft.clause_topic.trim() || !draft.rule_text.trim()) {
+      alert('请填写规则名称、条款主题与规则文本');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.createPlaybookRule({
+        name: draft.name.trim(),
+        category: draft.category,
+        clause_topic: draft.clause_topic.trim(),
+        rule_text: draft.rule_text.trim(),
+        severity: draft.severity,
+      });
+      setShowCreateModal(false);
+      setDraft({ name: '', category: 'PAYMENT_TERMS', clause_topic: '', rule_text: '', severity: 'MEDIUM' });
+      loadRules();
+    } catch (error) {
+      console.error('Failed to create rule:', error);
+      alert('创建失败');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -88,16 +114,11 @@ export default function PlaybookView() {
   });
 
   if (loading) {
-    return (
-      <AppShell sidebar={<Sidebar></Sidebar>} topbar={<TopBar title="加载中..." />}>
-        <div className="playbook-loading">加载中...</div>
-      </AppShell>
-    );
+    return <div className="playbook-loading">加载中...</div>;
   }
 
   return (
-    <AppShell sidebar={<Sidebar></Sidebar>} topbar={<TopBar title="Playbook 管理" />}>
-      <main className="playbook-main">
+    <main className="playbook-main">
         <div className="playbook-header">
           <h1>Playbook 管理</h1>
           <button
@@ -215,12 +236,11 @@ export default function PlaybookView() {
               <h2>创建 Playbook 规则</h2>
               <div className="form-group">
                 <label>规则名称</label>
-                <input type="text" placeholder="请输入规则名称" />
+                <input type="text" placeholder="请输入规则名称" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
               </div>
               <div className="form-group">
                 <label>分类</label>
-                <select>
-                  <option value="">请选择分类</option>
+                <select value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })}>
                   {categories.map((c) => (
                     <option key={c.value} value={c.value}>
                       {c.label}
@@ -230,15 +250,15 @@ export default function PlaybookView() {
               </div>
               <div className="form-group">
                 <label>条款主题</label>
-                <input type="text" placeholder="请输入条款主题" />
+                <input type="text" placeholder="请输入条款主题" value={draft.clause_topic} onChange={e => setDraft({ ...draft, clause_topic: e.target.value })} />
               </div>
               <div className="form-group">
                 <label>规则文本</label>
-                <textarea rows={4} placeholder="请输入规则文本" />
+                <textarea rows={4} placeholder="请输入规则文本" value={draft.rule_text} onChange={e => setDraft({ ...draft, rule_text: e.target.value })} />
               </div>
               <div className="form-group">
                 <label>严重性</label>
-                <select>
+                <select value={draft.severity} onChange={e => setDraft({ ...draft, severity: e.target.value })}>
                   <option value="LOW">提示 (LOW)</option>
                   <option value="MEDIUM">中等 (MEDIUM)</option>
                   <option value="HIGH">高危 (HIGH)</option>
@@ -248,8 +268,8 @@ export default function PlaybookView() {
                 <button className="btn-secondary" onClick={() => setShowCreateModal(false)}>
                   取消
                 </button>
-                <button className="btn-primary" onClick={() => setShowCreateModal(false)}>
-                  创建
+                <button className="btn-primary" onClick={handleCreate} disabled={saving}>
+                  {saving ? '创建中…' : '创建'}
                 </button>
               </div>
             </div>
@@ -321,6 +341,5 @@ export default function PlaybookView() {
           </div>
         )}
       </main>
-    </AppShell>
   );
 }

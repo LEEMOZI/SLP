@@ -20,7 +20,7 @@ import DeadlinesView from './views/DeadlinesView';
 import AuditView from './views/AuditView';
 import PlaybookView from './views/PlaybookView';
 import TemplatesDialog from './TemplatesDialog';
-import Sidebar from './Sidebar';
+import SidebarV2 from './SidebarV2';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
 import type {
@@ -61,31 +61,72 @@ type View =
   | 'playbook'
   | 'settings';
 
-type SidebarItem = {
+type NavEntry = {
   id: View;
   label: string;
-  icon: string;
-  group?: string;
-  badge?: boolean;
-  route?: string;
+  /** 需要先选中案件才能进入 */
+  needsCase?: boolean;
 };
 
-const sidebarItems: SidebarItem[] = [
-  { id: 'overview', label: '概览', icon: '📊' },
-  { id: 'my-cases', label: '我的案件', icon: '📁' },
-  { id: 'materials', label: '材料管理', icon: '📄', group: '案件工具' },
-  { id: 'search', label: '智能检索', icon: '🔍', group: '案件工具' },
-  { id: 'research', label: '研究摘要', icon: '📚', group: '案件工具' },
-  { id: 'contract', label: '合同审查', icon: '📝', group: '案件工具' },
-  { id: 'litigation', label: '诉讼文书', icon: '⚖️', group: '案件工具' },
-  { id: 'tasks', label: '任务中心', icon: '✅' },
-  { id: 'clients', label: '客户管理', icon: '👥' },
-  { id: 'templates', label: '文书模板库', icon: '📄' },
-  { id: 'deadlines', label: '期限中心', icon: '⏰' },
-  { id: 'audit-logs', label: '审计日志', icon: '📜' },
-  { id: 'playbook', label: 'Playbook 管理', icon: '📋' },
-  { id: 'settings', label: '设置', icon: '⚙️', badge: false },
+type NavDomain = {
+  id: string;
+  label: string;
+  icon: string;
+  entries: NavEntry[];
+};
+
+/** 一级 Icon 栏 = 5 个域；二级栏 = 域内条目 */
+const NAV_DOMAINS: NavDomain[] = [
+  {
+    id: 'domain-home',
+    label: '概览',
+    icon: '📊',
+    entries: [{ id: 'overview', label: '概览' }],
+  },
+  {
+    id: 'domain-cases',
+    label: '案件',
+    icon: '📁',
+    entries: [{ id: 'my-cases', label: '我的案件' }],
+  },
+  {
+    id: 'domain-tools',
+    label: '案件工具',
+    icon: '🧰',
+    entries: [
+      { id: 'materials', label: '材料管理', needsCase: true },
+      { id: 'search', label: '智能检索', needsCase: true },
+      { id: 'research', label: '研究摘要', needsCase: true },
+      { id: 'contract', label: '合同审查', needsCase: true },
+      { id: 'litigation', label: '诉讼文书', needsCase: true },
+      { id: 'tasks', label: '任务中心' },
+    ],
+  },
+  {
+    id: 'domain-manage',
+    label: '管理',
+    icon: '🗂️',
+    entries: [
+      { id: 'clients', label: '客户与联系人' },
+      { id: 'templates', label: '文书模板库' },
+      { id: 'deadlines', label: '期限中心' },
+      { id: 'audit-logs', label: '审计日志' },
+      { id: 'playbook', label: 'Playbook 管理' },
+    ],
+  },
+  {
+    id: 'domain-settings',
+    label: '设置',
+    icon: '⚙️',
+    entries: [{ id: 'settings', label: '设置' }],
+  },
 ];
+
+/** 当前视图所属的域 */
+function findDomainId(view: View): string {
+  const hit = NAV_DOMAINS.find(domain => domain.entries.some(entry => entry.id === view));
+  return hit?.id ?? NAV_DOMAINS[0].id;
+}
 
 export default function App() {
   const [cases, setCases] = useState<CaseItem[]>([]);
@@ -100,7 +141,6 @@ export default function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [view, setView] = useState<View>('overview');
-  const [workspaceTab, setWorkspaceTab] = useState<'materials' | 'search' | 'research' | 'contract' | 'litigation' | 'tasks'>('materials');
   const [remindersCount, setRemindersCount] = useState<number>(0);
   const [retryTask, setRetryTask] = useState<TaskItem | null>(null);
   const [activeSummaryId, setActiveSummaryId] = useState<string | null>(null);
@@ -110,8 +150,6 @@ export default function App() {
   const [home, setHome] = useState<HomeData | null>(null);
   const [loadingHome, setLoadingHome] = useState(true);
   const [clients, setClients] = useState<ClientItem[]>([]);
-  const [clientsDialogOpen, setClientsDialogOpen] = useState(false);
-  const [templatesDialogOpen, setTemplatesDialogOpen] = useState(false);
   const [caseEditorOpen, setCaseEditorOpen] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
   const [convertingId, setConvertingId] = useState<string | null>(null);
@@ -422,93 +460,31 @@ export default function App() {
     }
   }, []);
 
-  // Render sidebar navigation
-  const renderSidebarNav = () => {
-    const groups: Record<string, SidebarItem[]> = {};
-    const standalone: SidebarItem[] = [];
+  // 当前域与 SidebarV2 的 props
+  const activeDomainId = findDomainId(view);
+  const activeDomain = NAV_DOMAINS.find(d => d.id === activeDomainId) ?? NAV_DOMAINS[0];
 
-    sidebarItems.forEach(item => {
-      if (item.group) {
-        if (!groups[item.group]) groups[item.group] = [];
-        groups[item.group].push(item);
-      } else {
-        standalone.push(item);
-      }
-    });
+  const primaryItems = NAV_DOMAINS.map(domain => ({
+    id: domain.id,
+    label: domain.label,
+    icon: domain.icon,
+    route: domain.entries[0].id,
+    badge:
+      domain.id === 'domain-manage' && remindersCount > 0 ? remindersCount : undefined,
+  }));
 
-    return (
-      <>
-        {/* Brand */}
-        <div className="sidebar-brand">
-          <div className="sidebar-logo">
-            <span>SLP</span>
-          </div>
-          <div className="sidebar-version">v0.3.1</div>
-        </div>
-
-        {/* Standalone items */}
-        {standalone.map(item => (
-          <button
-            key={item.id}
-            className={`sidebar-nav-item ${view === item.id ? 'active' : ''}`}
-            onClick={() => handleSidebarItemClick(item.id)}
-            type="button"
-          >
-            <span className="sidebar-nav-icon">{item.icon}</span>
-            <span>{item.label}</span>
-            {item.badge && <span className="sidebar-badge">!</span>}
-            {item.id === 'deadlines' && remindersCount > 0 && (
-              <span className="sidebar-badge" style={{ backgroundColor: '#BB5D53', color: 'white' }}>
-                {remindersCount}
-              </span>
-            )}
-          </button>
-        ))}
-
-        {/* Grouped items */}
-        {Object.entries(groups).map(([groupName, items]) => (
-          <div key={groupName} className="sidebar-nav-group">
-            <div className="sidebar-nav-group-title">{groupName}</div>
-            <div className="sidebar-nav">
-              {items.map(item => {
-                const isDisabled = ['materials', 'search', 'research', 'contract', 'litigation'].includes(item.id) && !selectedCase;
-                return (
-                  <button
-                    key={item.id}
-                    className={`sidebar-nav-item ${view === item.id ? 'active' : ''} ${isDisabled ? 'disabled' : ''}`}
-                    onClick={() => !isDisabled && handleSidebarItemClick(item.id)}
-                    disabled={isDisabled}
-                    type="button"
-                    title={isDisabled ? '请先在概览或我的案件中选择案件' : ''}
-                  >
-                    <span className="sidebar-nav-icon">{item.icon}</span>
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-
-        {/* Service footer */}
-        <div className="sidebar-service-footer">
-          <div className="sidebar-service-label">服务状态</div>
-          <button
-            className="sidebar-service-status"
-            onClick={() => setView('settings')}
-            type="button"
-          >
-            <span
-              className={`sidebar-service-dot ${allServicesHealthy ? '' : serviceStatus?.unavailable === 4 ? 'error' : 'warning'}`}
-            />
-            <span>
-              ● 服务 {serviceStatus?.healthy || 0}/{(serviceStatus?.healthy ?? 0) + (serviceStatus?.unavailable || 0)}
-            </span>
-          </button>
-        </div>
-      </>
-    );
-  };
+  const secondaryItems = activeDomain.entries.map(entry => {
+    const needsCase = Boolean(entry.needsCase);
+    const missingCase = needsCase && !selectedCase;
+    return {
+      id: entry.id,
+      label: entry.label,
+      route: entry.id,
+      disabled: missingCase,
+      disabledHint: missingCase ? '请先在「我的案件」中选择案件' : undefined,
+      badge: entry.id === 'deadlines' && remindersCount > 0 ? remindersCount : undefined,
+    };
+  });
 
   // Render topbar
   const renderTopBar = () => {
@@ -559,10 +535,10 @@ export default function App() {
               onOpenCase={caseId => void handleOpen(caseId)}
               onConvert={item => void handleConvertConsultation(item)}
               onOpenClients={() => {
-                setClientsDialogOpen(true);
+                setView('clients');
                 void loadClients();
               }}
-              onOpenTemplates={() => setTemplatesDialogOpen(true)}
+              onOpenTemplates={() => setView('templates')}
             />
           </div>
         );
@@ -733,114 +709,6 @@ export default function App() {
                       }}
                     />
                   )}
-                  <div className="workspace-tabs">
-                    {selectedCase.archived_at ? (
-                      <div className="archived-warning">
-                        案件已归档，仅可查看，不可操作
-                      </div>
-                    ) : (
-                      <>
-                        <button
-                          className={`workspace-tab ${workspaceTab === 'materials' ? 'active' : ''}`}
-                          type="button"
-                          onClick={() => setWorkspaceTab('materials')}
-                        >
-                          材料
-                        </button>
-                        <button
-                          className={`workspace-tab ${workspaceTab === 'search' ? 'active' : ''}`}
-                          type="button"
-                          onClick={() => setWorkspaceTab('search')}
-                        >
-                          检索
-                        </button>
-                        <button
-                          className={`workspace-tab ${workspaceTab === 'research' ? 'active' : ''}`}
-                          type="button"
-                          onClick={() => setWorkspaceTab('research')}
-                        >
-                          研究
-                        </button>
-                        <button
-                          className={`workspace-tab ${workspaceTab === 'contract' ? 'active' : ''}`}
-                          type="button"
-                          onClick={() => setWorkspaceTab('contract')}
-                        >
-                          合同
-                        </button>
-                        <button
-                          className={`workspace-tab ${workspaceTab === 'litigation' ? 'active' : ''}`}
-                          type="button"
-                          onClick={() => setWorkspaceTab('litigation')}
-                        >
-                          诉讼
-                        </button>
-                        <button
-                          className={`workspace-tab ${workspaceTab === 'tasks' ? 'active' : ''}`}
-                          type="button"
-                          onClick={() => setWorkspaceTab('tasks')}
-                        >
-                          任务
-                        </button>
-                      </>
-                    )}
-                  </div>
-                  <div className="workspace-content">
-                    {workspaceTab === 'materials' && selectedCase && (
-                      <MaterialsPanel
-                        caseId={selectedCase.id}
-                        archived={Boolean(selectedCase.archived_at)}
-                        retryTask={retryTask?.task_type === 'parse' ? retryTask : null}
-                        onRetryHandled={clearRetryRequest}
-                        addingResearch={addingResearch}
-                        onAddResearchSource={(source) => handleAddResearchSources([source])}
-                      />
-                    )}
-                    {workspaceTab === 'search' && selectedCase && (
-                      <SearchPanel
-                        caseId={selectedCase.id}
-                        archived={Boolean(selectedCase.archived_at)}
-                        retryTask={retryTask?.task_type === 'search' ? retryTask : null}
-                        onRetryHandled={clearRetryRequest}
-                        stagedSources={stagedSources}
-                        addingResearch={addingResearch}
-                        onToggleResearchSource={handleToggleResearchSource}
-                        onAddResearchSources={handleAddResearchSources}
-                      />
-                    )}
-                    {workspaceTab === 'research' && selectedCase && (
-                      <ResearchPanel
-                        caseId={selectedCase.id}
-                        archived={Boolean(selectedCase.archived_at)}
-                        activeSummaryId={activeSummaryId}
-                        onActiveSummaryChange={setActiveSummaryId}
-                        refreshToken={researchRefreshToken}
-                        retryTask={retryTask?.task_type === 'summarize' ? retryTask : null}
-                        onRetryHandled={clearRetryRequest}
-                      />
-                    )}
-                    {workspaceTab === 'contract' && selectedCase && (
-                      <ContractReviewPanel
-                        caseId={selectedCase.id}
-                        archived={Boolean(selectedCase.archived_at)}
-                        refreshToken={researchRefreshToken}
-                      />
-                    )}
-                    {workspaceTab === 'litigation' && selectedCase && (
-                      <LitigationDraftingPanel
-                        caseId={selectedCase.id}
-                        archived={Boolean(selectedCase.archived_at)}
-                        refreshToken={researchRefreshToken}
-                      />
-                    )}
-                    {workspaceTab === 'tasks' && selectedCase && (
-                      <TaskCenter
-                        cases={cases}
-                        caseId={selectedCase.id}
-                        onRetryTask={handleRetryTask}
-                      />
-                    )}
-                  </div>
                 </section>
               )}
             </div>
@@ -963,7 +831,7 @@ export default function App() {
         return (
           <div className="view-content">
             <ClientsDialog
-              onClose={() => setClientsDialogOpen(false)}
+              asPage
               onChanged={() => {
                 void loadClients();
               }}
@@ -974,7 +842,7 @@ export default function App() {
       case 'templates':
         return (
           <div className="view-content">
-            <TemplatesDialog onClose={() => setTemplatesDialogOpen(false)} />
+            <TemplatesDialog asPage />
           </div>
         );
 
@@ -1113,7 +981,18 @@ export default function App() {
 
   return (
     <AppShell
-      sidebar={<Sidebar>{renderSidebarNav()}</Sidebar>}
+      sidebar={
+        <SidebarV2
+          primaryItems={primaryItems}
+          secondaryItems={secondaryItems}
+          currentView={view}
+          onNavigate={route => setView(route as View)}
+          serviceStatus={{
+            healthy: serviceStatus?.healthy ?? 0,
+            total: (serviceStatus?.healthy ?? 0) + (serviceStatus?.unavailable ?? 0),
+          }}
+        />
+      }
       topbar={renderTopBar()}
     >
       {error || notice ? (

@@ -2,10 +2,34 @@
 
 from __future__ import annotations
 
+import json
+
+from pathlib import Path
 from typing import Any
 
 from .cases import utc_now
-from .database import get_connection
+from .db import connect as db_connect
+
+
+def _loads(value):
+    """审计快照以 JSON 文本存储，读取时还原为对象。"""
+    if value is None:
+        return None
+    if isinstance(value, (dict, list)):
+        return value
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return value
+
+
+def _val(row, key, default=None):
+    """sqlite3.Row 没有 .get()，缺失列时返回默认值。"""
+    try:
+        value = row[key]
+    except (IndexError, KeyError):
+        return default
+    return default if value is None else value
 
 
 class AuditLog:
@@ -47,8 +71,12 @@ class AuditLog:
 class AuditLogRepository:
     """审计日志仓储（仅 INSERT）"""
 
+    def __init__(self, db_path: Path) -> None:
+        self.db_path = db_path
+
+
     def connect(self):
-        return get_connection()
+        return db_connect(self.db_path)
 
     def insert(
         self,
@@ -69,7 +97,8 @@ class AuditLogRepository:
                     case_id, actor, action_type, target_entity, target_id, diff_snapshot, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (case_id, actor, action_type, target_entity, target_id, diff_snapshot, now),
+                (case_id, actor, action_type, target_entity, target_id,
+                 json.dumps(diff_snapshot, ensure_ascii=False) if diff_snapshot is not None else None, now),
             )
 
             # 返回刚插入的日志
@@ -96,6 +125,19 @@ class AuditLogRepository:
             ).fetchall()
         return [self._from_row(row) for row in rows]
 
+    def list_recent(self, limit: int = 50, offset: int = 0) -> list[AuditLog]:
+        """跨案件查询最近审计日志"""
+        with self.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM audit_logs
+                ORDER BY created_at DESC, id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (limit, offset),
+            ).fetchall()
+        return [self._from_row(row) for row in rows]
+
     def count_by_case(self, case_id: str) -> int:
         """统计案件的审计日志数量"""
         with self.connect() as connection:
@@ -108,11 +150,11 @@ class AuditLogRepository:
     def _from_row(self, row: Any) -> AuditLog:
         return AuditLog(
             id=row["id"],
-            case_id=row.get("case_id"),
+            case_id=_val(row, "case_id"),
             actor=row["actor"],
             action_type=row["action_type"],
             target_entity=row["target_entity"],
             target_id=row["target_id"],
-            diff_snapshot=row.get("diff_snapshot"),
+            diff_snapshot=_loads(_val(row, "diff_snapshot")),
             created_at=row["created_at"],
         )

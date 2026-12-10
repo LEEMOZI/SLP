@@ -2,11 +2,23 @@
 
 from __future__ import annotations
 
+import json
+
 import uuid
+from pathlib import Path
 from typing import Any
 
 from .cases import utc_now
-from .database import get_connection
+from .db import connect as db_connect
+
+
+def _val(row, key, default=None):
+    """sqlite3.Row 没有 .get()，缺失列时返回默认值。"""
+    try:
+        value = row[key]
+    except (IndexError, KeyError):
+        return default
+    return default if value is None else value
 
 
 class Deadline:
@@ -24,6 +36,7 @@ class Deadline:
         is_completed: bool,
         assignee: str | None,
         created_at: str,
+        case_name: str = "",
     ):
         self.id = id
         self.case_id = case_id
@@ -35,6 +48,7 @@ class Deadline:
         self.is_completed = is_completed
         self.assignee = assignee
         self.created_at = created_at
+        self.case_name = case_name
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -48,14 +62,19 @@ class Deadline:
             "is_completed": self.is_completed,
             "assignee": self.assignee,
             "created_at": self.created_at,
+            "case_name": self.case_name,
         }
 
 
 class DeadlineRepository:
     """期限仓储"""
 
+    def __init__(self, db_path: Path) -> None:
+        self.db_path = db_path
+
+
     def connect(self):
-        return get_connection()
+        return db_connect(self.db_path)
 
     def get(self, deadline_id: str) -> Deadline | None:
         with self.connect() as connection:
@@ -128,7 +147,7 @@ class DeadlineRepository:
                     title,
                     deadline_type,
                     due_date,
-                    reminder_rules,
+                    json.dumps(reminder_rules, ensure_ascii=False),
                     assignee,
                     now,
                 ),
@@ -161,7 +180,7 @@ class DeadlineRepository:
                 params.append(due_date)
             if reminder_rules is not None:
                 updates.append("reminder_rules = ?")
-                params.append(reminder_rules)
+                params.append(json.dumps(reminder_rules, ensure_ascii=False))
             if is_completed is not None:
                 updates.append("is_completed = ?")
                 params.append(1 if is_completed else 0)
@@ -185,22 +204,21 @@ class DeadlineRepository:
             return result.rowcount > 0
 
     def _from_row(self, row: Any) -> Deadline:
-        import json
 
-        reminder_rules = row.get("reminder_rules") or "[]"
+        reminder_rules = _val(row, "reminder_rules") or "[]"
         if isinstance(reminder_rules, str):
             reminder_rules = json.loads(reminder_rules)
 
         return Deadline(
             id=row["id"],
             case_id=row["case_id"],
-            source_material_id=row.get("source_material_id"),
+            source_material_id=_val(row, "source_material_id"),
             title=row["title"],
             deadline_type=row["deadline_type"],
             due_date=row["due_date"],
             reminder_rules=reminder_rules,
             is_completed=bool(row["is_completed"]),
-            assignee=row.get("assignee"),
+            assignee=_val(row, "assignee"),
             created_at=row["created_at"],
-            case_name=row.get("case_name", ""),
+            case_name=_val(row, "case_name", ""),
         )

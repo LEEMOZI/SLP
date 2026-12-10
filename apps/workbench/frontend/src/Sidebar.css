@@ -1,19 +1,19 @@
 /* Sidebar styles - Deep dark emerald green theme */
 .sidebar {
   width: 232px;
-  background-color: #0f2b29;
-  color: #e0e0e0;
+  background-color: #FFFFFF;
+  color: #0F172A;
   display: flex;
   flex-direction: column;
   padding: 16px 0;
-  border-right: 1px solid #1a4a46;
+  border-right: 1px solid #E2E8F0;
   flex-shrink: 0;
 }
 
 /* Brand section */
 .sidebar-brand {
   padding: 0 16px 24px 16px;
-  border-bottom: 1px solid #1a4a46;
+  border-bottom: 1px solid #E2E8F0;
   margin-bottom: 16px;
 }
 
@@ -23,13 +23,13 @@
   gap: 8px;
   font-size: 20px;
   font-weight: bold;
-  color: #e6d5ae;
+  color: #176B5D;
   margin-bottom: 4px;
 }
 
 .sidebar-version {
   font-size: 11px;
-  color: #6b8c88;
+  color: #64748B;
   margin-top: 4px;
 }
 
@@ -43,7 +43,7 @@
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  color: #6b8c88;
+  color: #64748B;
   letter-spacing: 0.5px;
 }
 
@@ -61,7 +61,7 @@
   gap: 12px;
   padding: 10px 16px;
   border-radius: 6px;
-  color: #b0c4c2;
+  color: #475569;
   text-decoration: none;
   transition: all 0.2s ease;
   cursor: pointer;
@@ -70,13 +70,13 @@
 }
 
 .sidebar-nav-item:hover {
-  background-color: #1a4a46;
-  color: #e6d5ae;
+  background-color: #E2E8F0;
+  color: #176B5D;
 }
 
 .sidebar-nav-item.active {
-  background-color: #1e5c56;
-  color: #e6d5ae;
+  background-color: #F1F5F9;
+  color: #176B5D;
   font-weight: 500;
 }
 
@@ -107,8 +107,8 @@
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
-  background-color: #e6d5ae;
-  color: #0f2b29;
+  background-color: #176B5D;
+  color: #FFFFFF;
   font-size: 10px;
   font-weight: bold;
   padding: 2px 6px;
@@ -119,12 +119,12 @@
 .sidebar-service-footer {
   margin-top: auto;
   padding: 16px 16px 0 16px;
-  border-top: 1px solid #1a4a46;
+  border-top: 1px solid #E2E8F0;
 }
 
 .sidebar-service-label {
   font-size: 11px;
-  color: #6b8c88;
+  color: #64748B;
   margin-bottom: 8px;
   text-align: center;
 }
@@ -135,7 +135,7 @@
   justify-content: center;
   gap: 6px;
   padding: 8px 16px;
-  background-color: #1a4a46;
+  background-color: #E2E8F0;
   border-radius: 6px;
   cursor: pointer;
   transition: background-color 0.2s ease;
@@ -143,7 +143,7 @@
 }
 
 .sidebar-service-status:hover {
-  background-color: #2a6b66;
+  background-color: #CBD5E1;
 }
 
 .sidebar-service-dot {

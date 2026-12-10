@@ -1,9 +1,6 @@
 /** H3 审计日志：前端页面 */
 
 import React, { useState, useEffect } from 'react';
-import Sidebar from '../Sidebar';
-import TopBar from '../TopBar';
-import AppShell from '../AppShell';
 import { api } from '../api';
 import type { AuditLog, CaseItem } from '../types';
 
@@ -25,17 +22,20 @@ export default function AuditView() {
     try {
       // 先获取所有日志（分页）
       const allLogs: AuditLog[] = [];
-      const offset = 0;
+      let offset = 0;
       const limit = 100;
 
       while (limit > 0) {
-        // TODO: 实现 getAuditLogs API
-        // const result = await api.getAuditLogs(filterCase || undefined, filterAction || undefined, limit, offset);
-        // if (!result || result.length === 0) break;
-        // allLogs.push(...result);
-        // if (result.length < limit) break;
-        // offset += limit;
-        break; // 临时跳过
+        const result = await api.getAuditLogs(
+          filterCase || undefined,
+          filterAction || undefined,
+          limit,
+          offset,
+        );
+        if (!result || result.length === 0) break;
+        allLogs.push(...result);
+        if (result.length < limit) break;
+        offset += limit;
       }
 
       setLogs(allLogs);
@@ -87,16 +87,11 @@ export default function AuditView() {
   });
 
   if (loading) {
-    return (
-      <AppShell sidebar={<Sidebar></Sidebar>} topbar={<TopBar title="加载中..." />}>
-        <div className="audit-loading">加载中...</div>
-      </AppShell>
-    );
+    return <div className="audit-loading">加载中...</div>;
   }
 
   return (
-    <AppShell sidebar={<Sidebar></Sidebar>} topbar={<TopBar title="审计日志" />}>
-      <main className="audit-main">
+    <main className="audit-main">
         <div className="audit-header">
           <h1>审计日志</h1>
         </div>
@@ -225,6 +220,5 @@ export default function AuditView() {
           </div>
         )}
       </main>
-    </AppShell>
   );
 }

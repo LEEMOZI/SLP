@@ -52,6 +52,9 @@ from .clients import (
     ContactCreate,
     ContactList,
 )
+from .audit import AuditLogRepository
+from .deadlines import DeadlineRepository
+from .playbook import PlaybookRepository
 from .consultations import (
     Consultation,
     ConsultationConvertRequest,
@@ -270,6 +273,9 @@ def create_app(
     data_dir = Path(data_dir)
     repository = repository or CaseRepository(data_dir / "workbench.db")
     client_repository = ClientRepository(repository.db_path)
+    deadline_repository = DeadlineRepository(repository.db_path)
+    audit_repository = AuditLogRepository(repository.db_path)
+    playbook_repository = PlaybookRepository(repository.db_path)
     consultation_repository = ConsultationRepository(repository.db_path)
     review_decision_repository = ReviewDecisionRepository(repository.db_path)
     fact_sheet_repository = FactSheetRepository(repository)
@@ -1683,6 +1689,150 @@ def create_app(
     # ------------------------------------------------------------------
     # R2 第一刀：客户 / 联系人 / 咨询（最小模型，单用户）
     # ------------------------------------------------------------------
+
+    # ---------------- 期限中心 ----------------
+    @app.get("/api/cases/{case_id}/deadlines", response_model=list[dict])
+    def list_deadlines(case_id: str):
+        return [d.to_dict() for d in deadline_repository.list_by_case(case_id)]
+
+    @app.post("/api/cases/{case_id}/deadlines", response_model=dict, status_code=201)
+    def create_deadline(case_id: str, payload: dict):
+        title = (payload.get("title") or "").strip()
+        due_date = (payload.get("due_date") or "").strip()
+        if not title or not due_date:
+            raise HTTPException(status_code=422, detail="title 与 due_date 为必填字段")
+        deadline = deadline_repository.create(
+            case_id=case_id,
+            source_material_id=payload.get("source_material_id"),
+            title=title,
+            deadline_type=payload.get("deadline_type", "CONTRACTUAL"),
+            due_date=due_date,
+            reminder_rules=payload.get("reminder_rules"),
+            assignee=payload.get("assignee"),
+        )
+        return deadline.to_dict()
+
+    @app.patch("/api/cases/{case_id}/deadlines/{deadline_id}", response_model=dict)
+    def update_deadline(case_id: str, deadline_id: str, payload: dict):
+        if deadline_repository.get(deadline_id) is None:
+            raise HTTPException(status_code=404, detail="期限不存在")
+        deadline = deadline_repository.update(
+            deadline_id=deadline_id,
+            title=payload.get("title"),
+            deadline_type=payload.get("deadline_type"),
+            due_date=payload.get("due_date"),
+            reminder_rules=payload.get("reminder_rules"),
+            is_completed=payload.get("is_completed"),
+            assignee=payload.get("assignee"),
+        )
+        return deadline.to_dict()
+
+    @app.delete("/api/cases/{case_id}/deadlines/{deadline_id}", status_code=204)
+    def delete_deadline(case_id: str, deadline_id: str):
+        if not deadline_repository.delete(deadline_id):
+            raise HTTPException(status_code=404, detail="期限不存在")
+        return None
+
+    # ---------------- 提醒 ----------------
+    @app.get("/api/reminders/unread-count")
+    def reminders_unread_count():
+        return {"count": deadline_repository.count_unread()}
+
+    @app.get("/api/reminders/reminders", response_model=list[dict])
+    def reminders_list():
+        return [d.to_dict() for d in deadline_repository.list_all()]
+
+    # ---------------- 审计日志 ----------------
+    @app.get("/api/audit-logs", response_model=list[dict])
+    def list_audit_logs(
+        case_id: str | None = Query(default=None),
+        action_type: str | None = Query(default=None),
+        limit: int = Query(default=50, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
+    ):
+        if case_id:
+            logs = audit_repository.list_by_case(case_id, limit=limit, offset=offset)
+        else:
+            logs = audit_repository.list_recent(limit=limit, offset=offset)
+        if action_type:
+            logs = [log for log in logs if log.action_type == action_type]
+        return [log.to_dict() for log in logs]
+
+    @app.post("/api/audit-logs", response_model=dict, status_code=201)
+    def create_audit_log(payload: dict):
+        action_type = payload.get("action_type")
+        target_entity = payload.get("target_entity")
+        target_id = payload.get("target_id")
+        if not action_type or not target_entity or not target_id:
+            raise HTTPException(
+                status_code=422,
+                detail="action_type、target_entity 与 target_id 为必填字段",
+            )
+        log = audit_repository.insert(
+            actor=payload.get("actor", "system"),
+            action_type=action_type,
+            target_entity=target_entity,
+            target_id=target_id,
+            case_id=payload.get("case_id"),
+            diff_snapshot=payload.get("diff_snapshot"),
+        )
+        return log.to_dict()
+
+    # ---------------- Playbook ----------------
+    @app.get("/api/playbook/rules", response_model=list[dict])
+    def list_playbook_rules(
+        category: str | None = Query(default=None),
+        active: bool | None = Query(default=None),
+    ):
+        return [r.to_dict() for r in playbook_repository.list_all(category=category, active=active)]
+
+    @app.get("/api/playbook/rules/active", response_model=list[dict])
+    def list_active_playbook_rules():
+        return [r.to_dict() for r in playbook_repository.list_active()]
+
+    @app.post("/api/playbook/rules", response_model=dict, status_code=201)
+    def create_playbook_rule(payload: dict):
+        name = payload.get("name")
+        category = payload.get("category")
+        clause_topic = payload.get("clause_topic")
+        rule_text = payload.get("rule_text")
+        if not all([name, category, clause_topic, rule_text]):
+            raise HTTPException(
+                status_code=422,
+                detail="name、category、clause_topic 与 rule_text 为必填字段",
+            )
+        rule = playbook_repository.create(
+            name=name,
+            category=category,
+            clause_topic=clause_topic,
+            rule_text=rule_text,
+            our_role=payload.get("our_role"),
+            severity=payload.get("severity", "MEDIUM"),
+            active=payload.get("active", True),
+        )
+        return rule.to_dict()
+
+    @app.patch("/api/playbook/rules/{rule_id}", response_model=dict)
+    def update_playbook_rule(rule_id: str, payload: dict):
+        if playbook_repository.get(rule_id) is None:
+            raise HTTPException(status_code=404, detail="规则不存在")
+        rule = playbook_repository.update(
+            rule_id=rule_id,
+            name=payload.get("name"),
+            category=payload.get("category"),
+            our_role=payload.get("our_role"),
+            clause_topic=payload.get("clause_topic"),
+            rule_text=payload.get("rule_text"),
+            severity=payload.get("severity"),
+            active=payload.get("active"),
+        )
+        return rule.to_dict()
+
+    @app.delete("/api/playbook/rules/{rule_id}", status_code=204)
+    def delete_playbook_rule(rule_id: str):
+        if not playbook_repository.delete(rule_id):
+            raise HTTPException(status_code=404, detail="规则不存在")
+        return None
 
     @app.get("/api/clients", response_model=ClientList)
     def list_clients():

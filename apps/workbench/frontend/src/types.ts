@@ -796,11 +796,14 @@ export interface Deadline {
   id: string;
   case_id: string;
   case_name: string;
+  source_material_id: string | null;
   title: string;
+  deadline_type: string;
   due_date: string;
-  completed: boolean;
+  reminder_rules: string[];
+  is_completed: boolean;
+  assignee: string | null;
   created_at: string;
-  updated_at: string;
 }
 
 export interface DeadlineCreate {

@@ -56,6 +56,8 @@ import type {
   TemplateTaskCreate,
   TimelinePage,
   Deadline,
+  AuditLog,
+  PlaybookRule,
 } from "./types";
 
 export class ApiRequestError extends Error {
@@ -351,6 +353,53 @@ export const api = {
   // ---- 提醒 ----
   getUnreadRemindersCount: () => request<{ count: number }>(`/api/reminders/unread-count`),
   getReminders: () => request<import('./types').Deadline[]>(`/api/reminders/reminders`),
+  createDeadline: (caseId: string, payload: { title: string; due_date: string }) =>
+    request<Deadline>(`/api/cases/${caseId}/deadlines`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateDeadline: (
+    caseId: string,
+    deadlineId: string,
+    payload: { title?: string; due_date?: string; is_completed?: boolean },
+  ) =>
+    request<Deadline>(`/api/cases/${caseId}/deadlines/${deadlineId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  // ---- 审计日志 ----
+  getAuditLogs: (caseId?: string, actionType?: string, limit = 50, offset = 0) => {
+    const params = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    });
+    if (caseId) params.set("case_id", caseId);
+    if (actionType) params.set("action_type", actionType);
+    return request<AuditLog[]>(`/api/audit-logs?${params}`);
+  },
+  // ---- Playbook ----
+  getPlaybookRules: (category?: string, active?: boolean) => {
+    const params = new URLSearchParams();
+    if (category) params.set("category", category);
+    if (active !== undefined) params.set("active", String(active));
+    const query = params.toString();
+    return request<PlaybookRule[]>(`/api/playbook/rules${query ? `?${query}` : ""}`);
+  },
+  getActivePlaybookRules: () => request<PlaybookRule[]>("/api/playbook/rules/active"),
+  createPlaybookRule: (payload: Partial<PlaybookRule> & { name: string; category: string; clause_topic: string; rule_text: string }) =>
+    request<PlaybookRule>("/api/playbook/rules", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updatePlaybookRule: (ruleId: string, payload: Partial<PlaybookRule>) =>
+    request<PlaybookRule>(`/api/playbook/rules/${ruleId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deletePlaybookRule: (ruleId: string) =>
+    request<void>(`/api/playbook/rules/${ruleId}`, { method: "DELETE" }),
+  deleteDeadline: (caseId: string, deadlineId: string) =>
+    request<void>(`/api/cases/${caseId}/deadlines/${deadlineId}`, { method: "DELETE" }),
   checkAndNotify: () => request<{ status: string; message: string }>(`/api/reminders/check-and-notify`, { method: 'POST' }),
   streamTask: (taskId: string, onEvent: (task: TaskDetail) => void, onDone: () => void) => {
     // EventSource 无法自定义请求头，SSE 端点接受 ?token= 查询参数（后端仅对 /stream 放行）
