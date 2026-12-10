@@ -25,6 +25,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+  INPUT_TAG: ${{ inputs.tag }}
 
 jobs:
   test:
@@ -243,7 +244,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Create GitHub Release
-        if: startsWith(env.RELEASE_TAG, 'v')
+        if: startsWith(env.INPUT_TAG, 'v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -251,12 +252,12 @@ jobs:
           TARBALL=$(ls apps/workbench/frontend/src-tauri/target/release/bundle/macos/*.tar.gz)
           SIG=$(ls apps/workbench/frontend/src-tauri/target/release/bundle/macos/*.sig)
           LATEST_JSON=$(ls apps/workbench/frontend/src-tauri/target/release/bundle/macos/latest.json)
-          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+          if gh release view "${INPUT_TAG}" >/dev/null 2>&1; then
             echo "Release exists, uploading assets"
-            gh release upload "${RELEASE_TAG}" "$DMG" "$TARBALL" "$SIG" "$LATEST_JSON" --clobber
+            gh release upload "${INPUT_TAG}" "$DMG" "$TARBALL" "$SIG" "$LATEST_JSON" --clobber
           else
-            gh release create "${RELEASE_TAG}" \
-              --title "SLP 法律工作台 ${RELEASE_TAG}" \
+            gh release create "${INPUT_TAG}" \
+              --title "SLP 法律工作台 ${INPUT_TAG}" \
               --notes "一键安装、自动更新的法律工作台桌面应用。下载 .dmg 安装，应用支持自动更新。" \
               --draft \
               "$DMG" "$TARBALL" "$SIG" "$LATEST_JSON"
