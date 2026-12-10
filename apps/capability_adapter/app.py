@@ -36,7 +36,7 @@ from .summarizer import (
     SummarySettings,
 )
 
-APP_VERSION = "0.3.1"
+APP_VERSION = "0.4.1"
 
 
 @dataclass(frozen=True)

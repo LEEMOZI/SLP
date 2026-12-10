@@ -20,6 +20,7 @@ from fastapi import (
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from .audit import AuditLogRepository
 from .case_facts import (
     CaseFacts,
     FactSheet,
@@ -52,9 +53,6 @@ from .clients import (
     ContactCreate,
     ContactList,
 )
-from .audit import AuditLogRepository
-from .deadlines import DeadlineRepository
-from .playbook import PlaybookRepository
 from .consultations import (
     Consultation,
     ConsultationConvertRequest,
@@ -78,6 +76,7 @@ from .contract_reviews import (
     validate_version as validate_review_version,
 )
 from .db import connect as db_connect
+from .deadlines import DeadlineRepository
 from .delivery import (
     check_traceability,
     DeliveryList,
@@ -139,6 +138,7 @@ from .materials import (
     MaterialValidationError,
     SegmentList,
 )
+from .playbook import PlaybookRepository
 from .redline import (
     apply_suggestions,
     RedlineExportResult,
@@ -340,7 +340,7 @@ def create_app(
             await task_service.shutdown()
             await capability_gateway.close()
 
-    app = FastAPI(title="SLP 法律工作台", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="SLP 法律工作台", version="0.4.1", lifespan=lifespan)
     app.state.task_service = task_service
     app.state.material_repository = material_repository
     app.state.evidence_repository = evidence_repository
