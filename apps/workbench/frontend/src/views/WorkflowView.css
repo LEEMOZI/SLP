@@ -1,0 +1,26 @@
+.workflow-main { display: flex; flex-direction: column; gap: 14px; }
+.workflow-header { display: flex; align-items: baseline; gap: 12px; }
+.workflow-header h2 { margin: 0; font-size: 20px; color: #0F172A; }
+.workflow-sub { font-size: 12px; color: #64748B; }
+.workflow-notice { font-size: 12px; color: #12604F; }
+.workflow-layout { display: flex; gap: 16px; align-items: flex-start; }
+.workflow-sidebar { width: 300px; flex: 0 0 300px; display: flex; flex-direction: column; gap: 12px; }
+.workflow-create { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; }
+.workflow-template-list { display: flex; flex-direction: column; gap: 8px; }
+.workflow-template-list h4 { margin: 0; font-size: 12px; color: #94A3B8; text-transform: uppercase; letter-spacing: .06em; }
+.workflow-template { padding: 10px 12px; border: 1px solid #E2E8F0; border-radius: 8px; background: #FFFFFF; display: flex; flex-direction: column; gap: 8px; }
+.workflow-template-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.workflow-template-name { font-size: 13px; font-weight: 600; color: #0F172A; }
+.workflow-template-count { font-size: 11px; color: #64748B; }
+.workflow-template-actions { display: flex; align-items: center; gap: 10px; }
+.workflow-link { border: none; background: transparent; color: #991B1B; font-size: 11px; cursor: pointer; padding: 0; }
+.workflow-canvas { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.workflow-run { padding: 14px; border: 1px solid #E2E8F0; border-radius: 10px; background: #FFFFFF; display: flex; flex-direction: column; gap: 10px; }
+.workflow-run-head { display: flex; align-items: baseline; gap: 10px; }
+.workflow-run-head h3 { margin: 0; font-size: 15px; color: #0F172A; }
+.workflow-progress { font-size: 12px; color: #12604F; font-weight: 600; }
+.workflow-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.workflow-step label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #334155; cursor: pointer; }
+.workflow-step.done .workflow-step-title { color: #94A3B8; text-decoration: line-through; }
+.workflow-step-type { padding: 0 6px; border-radius: 999px; background: #EFF6FF; color: #1E40AF; font-size: 10px; }
+.workflow-empty { padding: 14px; border: 1px dashed #E2E8F0; border-radius: 10px; color: #94A3B8; font-size: 12px; }

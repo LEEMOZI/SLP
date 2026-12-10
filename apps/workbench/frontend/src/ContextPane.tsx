@@ -23,6 +23,8 @@ export type ContextPaneView =
   | 'audit-logs'
   | 'playbook'
   | 'knowledge'
+  | 'workflow'
+  | 'case-package'
   | 'settings';
 
 interface Props {

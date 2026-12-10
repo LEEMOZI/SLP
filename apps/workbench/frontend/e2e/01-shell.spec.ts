@@ -24,9 +24,9 @@ test.describe('应用外壳', () => {
     // 概览域：二级栏只有「概览」
     await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(1);
 
-    // 切到「管理」域：二级栏应有 6 个条目（客户/模板/期限/审计/Playbook/知识库）
+    // 切到「管理」域：二级栏应有 7 个条目
     await page.locator('.sidebar-v2-nav-item').nth(3).click();
-    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(6);
+    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(7);
   });
 
   test('未选案件时案件工具仍可进入，并给出选案引导', async ({ page }) => {

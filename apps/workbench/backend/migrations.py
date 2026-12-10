@@ -22,6 +22,7 @@ MIGRATION_VERSIONS = {
     17: "review_issues_add_created_at",
     18: "deadlines_task_link",
     19: "extraction_tables",
+    20: "workflow_templates",
 }
 
 
@@ -822,4 +823,44 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (19, MIGRATION_VERSIONS[19]),
+        )
+    if 20 not in applied:
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS workflow_templates (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT,
+                steps TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS workflow_runs (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(id),
+                template_id TEXT,
+                name TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_workflow_runs_case
+            ON workflow_runs(case_id, created_at);
+
+            CREATE TABLE IF NOT EXISTS workflow_run_steps (
+                id TEXT PRIMARY KEY,
+                run_id TEXT NOT NULL REFERENCES workflow_runs(id),
+                step_key TEXT NOT NULL,
+                title TEXT NOT NULL,
+                task_type TEXT,
+                status TEXT NOT NULL DEFAULT 'pending',
+                task_id TEXT,
+                completed_at TEXT,
+                UNIQUE(run_id, step_key)
+            );
+            CREATE INDEX IF NOT EXISTS idx_workflow_steps_run
+            ON workflow_run_steps(run_id);
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (20, MIGRATION_VERSIONS[20]),
         )

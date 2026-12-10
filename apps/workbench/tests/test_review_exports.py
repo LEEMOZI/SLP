@@ -106,6 +106,7 @@ def test_v7_migration_upgrades_delivery_tables(repository):
             17,
             18,
             19,
+            20,
         }
 
 

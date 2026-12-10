@@ -369,6 +369,51 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  // ---- 工作流 ----
+  listWorkflowTemplates: () =>
+    request<Array<{ id: string; name: string; description: string; steps: Array<{ key: string; title: string; task_type?: string | null }>; created_at: string }>>(
+      "/api/workflow-templates",
+    ),
+  createWorkflowTemplate: (payload: {
+    name: string;
+    description?: string;
+    steps: Array<{ key?: string; title: string; task_type?: string | null }>;
+  }) =>
+    request<{ id: string; name: string }>("/api/workflow-templates", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteWorkflowTemplate: (templateId: string) =>
+    request<void>(`/api/workflow-templates/${templateId}`, { method: "DELETE" }),
+  listWorkflowRuns: (caseId: string) =>
+    request<Array<{
+      id: string;
+      case_id: string;
+      name: string;
+      total: number;
+      done: number;
+      steps: Array<{ id: string; step_key: string; title: string; task_type: string | null; status: string; task_id: string | null }>;
+    }>>(`/api/cases/${caseId}/workflow-runs`),
+  createWorkflowRun: (caseId: string, payload: { template_id?: string; name?: string; steps?: Array<{ title: string; task_type?: string | null }> }) =>
+    request<{ id: string; name: string }>(`/api/cases/${caseId}/workflow-runs`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateWorkflowStep: (runId: string, stepId: string, payload: { status: "pending" | "done"; task_id?: string }) =>
+    request<{ id: string; status: string }>(`/api/workflow-runs/${runId}/steps/${stepId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteWorkflowRun: (runId: string) =>
+    request<void>(`/api/workflow-runs/${runId}`, { method: "DELETE" }),
+  // ---- 案件包 ----
+  exportCasePackage: (caseId: string) =>
+    request<Record<string, unknown>>(`/api/cases/${caseId}/package`),
+  importCasePackage: (pkg: unknown) =>
+    request<{ case_id: string; case_name: string; deadlines: number; cells: number; note: string }>(
+      "/api/cases/import",
+      { method: "POST", body: JSON.stringify({ package: pkg }) },
+    ),
   // ---- 跨案知识库 ----
   searchKnowledge: (q: string, limit = 20) =>
     request<

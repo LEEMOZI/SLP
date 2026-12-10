@@ -25,6 +25,8 @@ import ContextPane from './ContextPane';
 import LegalCommandPalette from './LegalCommandPalette';
 import ExtractionTablesView from './views/ExtractionTablesView';
 import KnowledgeView from './views/KnowledgeView';
+import WorkflowView from './views/WorkflowView';
+import CasePackageView from './views/CasePackageView';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
 import type {
@@ -67,6 +69,8 @@ type View =
   | 'audit-logs'
   | 'playbook'
   | 'knowledge'
+  | 'workflow'
+  | 'case-package'
   | 'settings';
 
 type NavEntry = {
@@ -110,6 +114,7 @@ const NAV_DOMAINS: NavDomain[] = [
       { id: 'facts', label: '案件事实', needsCase: true },
       { id: 'template-tasks', label: '模板任务', needsCase: true },
       { id: 'extraction-tables', label: '审查表', needsCase: true },
+      { id: 'workflow', label: '工作流', needsCase: true },
       { id: 'tasks', label: '任务中心' },
     ],
   },
@@ -124,6 +129,7 @@ const NAV_DOMAINS: NavDomain[] = [
       { id: 'audit-logs', label: '审计日志' },
       { id: 'playbook', label: 'Playbook 管理' },
       { id: 'knowledge', label: '跨案知识库' },
+      { id: 'case-package', label: '案件包' },
     ],
   },
   {
@@ -762,6 +768,7 @@ export default function App() {
       case 'facts':
       case 'template-tasks':
       case 'extraction-tables':
+      case 'workflow':
         return (
           <div className="view-content">
             {selectedCase ? (
@@ -841,6 +848,12 @@ export default function App() {
                       refreshToken={researchRefreshToken}
                     />
                   )}
+                  {view === 'workflow' && (
+                    <WorkflowView
+                      caseId={selectedCase.id}
+                      archived={Boolean(selectedCase.archived_at)}
+                    />
+                  )}
                   {view === 'extraction-tables' && (
                     <ExtractionTablesView
                       caseId={selectedCase.id}
@@ -887,6 +900,13 @@ export default function App() {
                 </div>
               </div>
             )}
+          </div>
+        );
+
+      case 'case-package':
+        return (
+          <div className="view-content">
+            <CasePackageView />
           </div>
         );
 

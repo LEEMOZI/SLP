@@ -31,6 +31,7 @@ from .case_facts import (
 from .case_facts import (
     CaseNotFoundError as FactCaseNotFoundError,
 )
+from .case_package import export_case, import_case, PackageError
 from .cases import (
     Case,
     CaseArchivedError,
@@ -207,6 +208,7 @@ from .templates import (
     TemplateTaskCreate,
 )
 from .timeline import build_page, collect_events, TimelinePage
+from .workflow import WorkflowRepository
 
 # R1 安全项 10：与三个 MCP 服务同一份弱令牌名单（含历史泄露值与占位值）。
 _WEAK_INTERNAL_TOKENS = {
@@ -279,6 +281,7 @@ def create_app(
     deadline_repository = DeadlineRepository(repository.db_path)
     extraction_repository = ExtractionTableRepository(repository.db_path)
     knowledge_repository = KnowledgeRepository(repository.db_path)
+    workflow_repository = WorkflowRepository(repository.db_path)
     audit_repository = AuditLogRepository(repository.db_path)
     playbook_repository = PlaybookRepository(repository.db_path)
     playbook_checker = PlaybookChecker(repository.db_path)
@@ -1875,6 +1878,111 @@ def create_app(
             )
         except LookupError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
+
+    # ---------------- 案件包 ----------------
+    @app.get("/api/cases/{case_id}/package")
+    def export_case_package(case_id: str):
+        """导出结构化案件包（不含材料原件）。"""
+        try:
+            return export_case(repository.db_path, case_id)
+        except LookupError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
+
+    @app.post("/api/cases/import", status_code=201)
+    def import_case_package(payload: dict):
+        """导入案件包，创建一个新案件。"""
+        try:
+            return import_case(repository.db_path, payload.get("package") or payload)
+        except PackageError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
+    # ---------------- 工作流 ----------------
+    @app.get("/api/workflow-templates", response_model=list[dict])
+    def list_workflow_templates():
+        return [item.to_dict() for item in workflow_repository.list_templates()]
+
+    @app.post("/api/workflow-templates", response_model=dict, status_code=201)
+    def create_workflow_template(payload: dict):
+        name = str(payload.get("name") or "").strip()
+        steps = payload.get("steps") or []
+        if not name:
+            raise HTTPException(status_code=422, detail="name 不能为空")
+        if not isinstance(steps, list) or not steps:
+            raise HTTPException(status_code=422, detail="steps 至少需要一个步骤")
+        normalized = []
+        for index, step in enumerate(steps, start=1):
+            if not isinstance(step, dict):
+                raise HTTPException(status_code=422, detail="steps 格式应为对象数组")
+            normalized.append(
+                {
+                    "key": str(step.get("key") or f"step-{index}"),
+                    "title": str(step.get("title") or f"步骤 {index}"),
+                    "task_type": step.get("task_type"),
+                }
+            )
+        template = workflow_repository.create_template(
+            name=name,
+            steps=normalized,
+            description=str(payload.get("description") or ""),
+        )
+        return template.to_dict()
+
+    @app.delete("/api/workflow-templates/{template_id}", status_code=204)
+    def delete_workflow_template(template_id: str):
+        if not workflow_repository.delete_template(template_id):
+            raise HTTPException(status_code=404, detail="模板不存在")
+        return None
+
+    @app.get("/api/cases/{case_id}/workflow-runs", response_model=list[dict])
+    def list_workflow_runs(case_id: str):
+        return [run.to_dict() for run in workflow_repository.list_runs(case_id)]
+
+    @app.post("/api/cases/{case_id}/workflow-runs", response_model=dict, status_code=201)
+    def create_workflow_run(case_id: str, payload: dict):
+        template_id = payload.get("template_id")
+        name = str(payload.get("name") or "").strip()
+        steps = payload.get("steps")
+
+        if template_id:
+            template = workflow_repository.get_template(str(template_id))
+            if template is None:
+                raise HTTPException(status_code=404, detail="模板不存在")
+            name = name or template.name
+            steps = steps or template.steps
+
+        if not name or not steps:
+            raise HTTPException(status_code=422, detail="模板不存在或缺少 name/steps")
+
+        try:
+            run = workflow_repository.create_run(
+                case_id=case_id,
+                name=name,
+                steps=steps,
+                template_id=str(template_id) if template_id else None,
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        return run.to_dict()
+
+    @app.patch("/api/workflow-runs/{run_id}/steps/{step_id}", response_model=dict)
+    def update_workflow_step(run_id: str, step_id: str, payload: dict):
+        try:
+            return workflow_repository.update_step(
+                run_id=run_id,
+                step_id=step_id,
+                status=payload.get("status"),
+                task_id=payload.get("task_id"),
+            )
+        except LookupError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @app.delete("/api/workflow-runs/{run_id}", status_code=204)
+    def delete_workflow_run(run_id: str):
+        if not workflow_repository.delete_run(run_id):
+            raise HTTPException(status_code=404, detail="工作流实例不存在")
+        return None
 
     # ---------------- 跨案知识库 ----------------
     @app.get("/api/knowledge/search")
