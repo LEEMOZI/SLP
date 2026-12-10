@@ -7,6 +7,7 @@ import type { Deadline, CaseItem } from '../types';
 export default function DeadlinesView() {
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [filterCase, setFilterCase] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [cases, setCases] = useState<CaseItem[]>([]);
@@ -25,8 +26,10 @@ export default function DeadlinesView() {
     try {
       const result = await api.getReminders();
       setDeadlines(result);
+      setLoadError('');
     } catch (error) {
       console.error('Failed to load deadlines:', error);
+      setLoadError(error instanceof Error ? error.message : '加载失败');
     } finally {
       setLoading(false);
     }
@@ -146,6 +149,14 @@ export default function DeadlinesView() {
             ))}
           </select>
         </div>
+
+        {loadError && (
+          <div className="view-error" role="alert">
+            <strong>数据加载失败：</strong>
+            <span>{loadError}</span>
+            <span className="view-error-hint">请确认本地后端服务已启动（端口 8780）。</span>
+          </div>
+        )}
 
         <div className="deadlines-list">
           {filteredDeadlines.length === 0 ? (

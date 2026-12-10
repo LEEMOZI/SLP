@@ -7,6 +7,7 @@ import type { PlaybookRule } from '../types';
 export default function PlaybookView() {
   const [rules, setRules] = useState<PlaybookRule[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [filterCategory, setFilterCategory] = useState<string | null>(null);
   const [filterActive, setFilterActive] = useState<boolean | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -40,8 +41,10 @@ export default function PlaybookView() {
     try {
       const result = await api.getPlaybookRules();
       setRules(result);
+      setLoadError('');
     } catch (error) {
       console.error('Failed to load playbook rules:', error);
+      setLoadError(error instanceof Error ? error.message : '加载失败');
     } finally {
       setLoading(false);
     }
@@ -154,6 +157,14 @@ export default function PlaybookView() {
             <option value="0">禁用</option>
           </select>
         </div>
+
+        {loadError && (
+          <div className="view-error" role="alert">
+            <strong>数据加载失败：</strong>
+            <span>{loadError}</span>
+            <span className="view-error-hint">请确认本地后端服务已启动（端口 8780）。</span>
+          </div>
+        )}
 
         <div className="playbook-list">
           {filteredRules.length === 0 ? (

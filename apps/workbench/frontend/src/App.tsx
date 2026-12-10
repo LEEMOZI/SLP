@@ -474,14 +474,13 @@ export default function App() {
   }));
 
   const secondaryItems = activeDomain.entries.map(entry => {
-    const needsCase = Boolean(entry.needsCase);
-    const missingCase = needsCase && !selectedCase;
+    // 不再因「未选案件」禁用入口：点进去给出选案引导，比点不动更好
+    const missingCase = Boolean(entry.needsCase) && !selectedCase;
     return {
       id: entry.id,
       label: entry.label,
       route: entry.id,
-      disabled: missingCase,
-      disabledHint: missingCase ? '请先在「我的案件」中选择案件' : undefined,
+      disabledHint: missingCase ? '未选案件：进入后需先选择案件' : undefined,
       badge: entry.id === 'deadlines' && remindersCount > 0 ? remindersCount : undefined,
     };
   });

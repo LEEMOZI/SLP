@@ -7,6 +7,7 @@ import type { AuditLog, CaseItem } from '../types';
 export default function AuditView() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [filterCase, setFilterCase] = useState<string | null>(null);
   const [filterAction, setFilterAction] = useState<string | null>(null);
   const [cases, setCases] = useState<CaseItem[]>([]);
@@ -39,8 +40,10 @@ export default function AuditView() {
       }
 
       setLogs(allLogs);
+      setLoadError('');
     } catch (error) {
       console.error('Failed to load audit logs:', error);
+      setLoadError(error instanceof Error ? error.message : '加载失败');
     } finally {
       setLoading(false);
     }
@@ -121,6 +124,14 @@ export default function AuditView() {
             ))}
           </select>
         </div>
+
+        {loadError && (
+          <div className="view-error" role="alert">
+            <strong>数据加载失败：</strong>
+            <span>{loadError}</span>
+            <span className="view-error-hint">请确认本地后端服务已启动（端口 8780）。</span>
+          </div>
+        )}
 
         <div className="audit-list">
           {filteredLogs.length === 0 ? (

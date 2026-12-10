@@ -29,11 +29,12 @@ test.describe('应用外壳', () => {
     await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(5);
   });
 
-  test('未选案件时案件工具条目禁用', async ({ page }) => {
+  test('未选案件时案件工具仍可进入，并给出选案引导', async ({ page }) => {
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item').nth(2).click(); // 案件工具域
-    const disabled = page.locator('.sidebar-v2-secondary-item.disabled');
-    await expect(disabled.first()).toBeVisible();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
+    // 不再禁用入口，而是展示"请选择案件"引导
+    await expect(page.locator('.guide-card')).toBeVisible();
   });
 });
 
