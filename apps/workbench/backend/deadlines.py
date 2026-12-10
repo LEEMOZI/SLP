@@ -36,6 +36,9 @@ class Deadline:
         assignee: str | None,
         created_at: str,
         case_name: str = "",
+        task_id: str | None = None,
+        task_title: str | None = None,
+        task_status: str | None = None,
     ):
         self.id = id
         self.case_id = case_id
@@ -48,6 +51,9 @@ class Deadline:
         self.assignee = assignee
         self.created_at = created_at
         self.case_name = case_name
+        self.task_id = task_id
+        self.task_title = task_title
+        self.task_status = task_status
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -62,6 +68,9 @@ class Deadline:
             "assignee": self.assignee,
             "created_at": self.created_at,
             "case_name": self.case_name,
+            "task_id": self.task_id,
+            "task_title": self.task_title,
+            "task_status": self.task_status,
         }
 
 
@@ -93,14 +102,25 @@ class DeadlineRepository:
         with self.connect() as connection:
             if case_id:
                 rows = connection.execute(
-                    "SELECT * FROM deadlines WHERE case_id = ? ORDER BY due_date DESC",
+                    """
+                    SELECT d.*, t.title AS task_title, t.status AS task_status
+                    FROM deadlines d
+                    LEFT JOIN tasks t ON t.id = d.task_id
+                    WHERE d.case_id = ?
+                    ORDER BY d.due_date DESC
+                    """,
                     (case_id,),
                 ).fetchall()
             else:
                 rows = connection.execute(
-                    "SELECT d.*, c.name as case_name FROM deadlines d "
-                    "JOIN cases c ON d.case_id = c.id "
-                    "ORDER BY d.due_date DESC"
+                    """
+                    SELECT d.*, c.name AS case_name,
+                           t.title AS task_title, t.status AS task_status
+                    FROM deadlines d
+                    JOIN cases c ON d.case_id = c.id
+                    LEFT JOIN tasks t ON t.id = d.task_id
+                    ORDER BY d.due_date DESC
+                    """
                 ).fetchall()
         return [self._from_row(row) for row in rows]
 
@@ -125,6 +145,7 @@ class DeadlineRepository:
         due_date: str = "",
         reminder_rules: list[str] | None = None,
         assignee: str | None = None,
+        task_id: str | None = None,
     ) -> Deadline:
         deadline_id = str(uuid.uuid4())
         now = utc_now()
@@ -135,8 +156,8 @@ class DeadlineRepository:
                 """
                 INSERT INTO deadlines(
                     id, case_id, source_material_id, title, deadline_type,
-                    due_date, reminder_rules, is_completed, assignee, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+                    due_date, reminder_rules, is_completed, assignee, task_id, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
                 """,
                 (
                     deadline_id,
@@ -147,6 +168,7 @@ class DeadlineRepository:
                     due_date,
                     json.dumps(reminder_rules, ensure_ascii=False),
                     assignee,
+                    task_id,
                     now,
                 ),
             )
@@ -161,6 +183,7 @@ class DeadlineRepository:
         reminder_rules: list[str] | None = None,
         is_completed: bool | None = None,
         assignee: str | None = None,
+        task_id: str | None = None,
     ) -> Deadline:
         with self.connect() as connection:
             # 构建动态更新语句
@@ -179,6 +202,9 @@ class DeadlineRepository:
             if reminder_rules is not None:
                 updates.append("reminder_rules = ?")
                 params.append(json.dumps(reminder_rules, ensure_ascii=False))
+            if task_id is not None:
+                updates.append("task_id = ?")
+                params.append(task_id or None)
             if is_completed is not None:
                 updates.append("is_completed = ?")
                 params.append(1 if is_completed else 0)
@@ -219,4 +245,7 @@ class DeadlineRepository:
             assignee=_val(row, "assignee"),
             created_at=row["created_at"],
             case_name=_val(row, "case_name", ""),
+            task_id=_val(row, "task_id"),
+            task_title=_val(row, "task_title"),
+            task_status=_val(row, "task_status"),
         )

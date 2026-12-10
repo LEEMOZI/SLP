@@ -20,6 +20,7 @@ MIGRATION_VERSIONS = {
     15: "material_clauses_review_issues",
     16: "deadlines_audit_logs_playbook",
     17: "review_issues_add_created_at",
+    18: "deadlines_task_link",
 }
 
 
@@ -773,4 +774,18 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (17, MIGRATION_VERSIONS[17]),
+        )
+    if 18 not in applied:
+        columns = _columns(connection, "deadlines")
+        if "task_id" not in columns:
+            connection.execute("ALTER TABLE deadlines ADD COLUMN task_id TEXT")
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_deadlines_task
+            ON deadlines(task_id)
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (18, MIGRATION_VERSIONS[18]),
         )

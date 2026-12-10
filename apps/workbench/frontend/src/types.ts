@@ -803,6 +803,9 @@ export interface Deadline {
   reminder_rules: string[];
   is_completed: boolean;
   assignee: string | null;
+  task_id: string | null;
+  task_title: string | null;
+  task_status: string | null;
   created_at: string;
 }
 

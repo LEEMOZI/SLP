@@ -154,3 +154,30 @@ class TestSegmentLookup:
         """回归：曾因引用不存在的 material_id 列导致 500"""
         response = client.get("/api/material-segments/any-id")
         assert response.status_code in (200, 404)
+
+
+class TestDeadlineTaskLink:
+    """B1：期限与任务联动"""
+
+    def test_link_unknown_task_rejected(self, client):
+        case_id = _create_case(client, "联动校验")
+        deadline = client.post(
+            f"/api/cases/{case_id}/deadlines",
+            json={"title": "举证期限", "due_date": "2099-01-01"},
+        ).json()
+        response = client.patch(
+            f"/api/cases/{case_id}/deadlines/{deadline['id']}",
+            json={"task_id": "no-such-task"},
+        )
+        assert response.status_code == 422
+
+    def test_deadline_exposes_task_fields(self, client):
+        case_id = _create_case(client, "联动字段")
+        created = client.post(
+            f"/api/cases/{case_id}/deadlines",
+            json={"title": "开庭", "due_date": "2099-02-02"},
+        ).json()
+        # 未关联时三个字段都应存在且为空（前端据此渲染）
+        assert created["task_id"] is None
+        assert created["task_title"] is None
+        assert created["task_status"] is None

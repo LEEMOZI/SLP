@@ -1717,6 +1717,7 @@ def create_app(
             due_date=due_date,
             reminder_rules=payload.get("reminder_rules"),
             assignee=payload.get("assignee"),
+            task_id=payload.get("task_id"),
         )
         return deadline.to_dict()
 
@@ -1724,6 +1725,15 @@ def create_app(
     def update_deadline(case_id: str, deadline_id: str, payload: dict):
         if deadline_repository.get(deadline_id) is None:
             raise HTTPException(status_code=404, detail="期限不存在")
+        task_id = payload.get("task_id")
+        if task_id:
+            try:
+                linked = task_service.repository.get(task_id)
+            except Exception:
+                linked = None
+            if linked is None or linked.case_id != case_id:
+                raise HTTPException(status_code=422, detail="关联任务不存在或不属于该案件")
+
         deadline = deadline_repository.update(
             deadline_id=deadline_id,
             title=payload.get("title"),
@@ -1732,6 +1742,7 @@ def create_app(
             reminder_rules=payload.get("reminder_rules"),
             is_completed=payload.get("is_completed"),
             assignee=payload.get("assignee"),
+            task_id=task_id,
         )
         return deadline.to_dict()
 

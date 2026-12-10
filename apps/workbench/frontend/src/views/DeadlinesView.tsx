@@ -178,6 +178,15 @@ export default function DeadlinesView() {
                     <span className={`due-date ${isOverdue(deadline.due_date, deadline.is_completed) ? 'overdue' : ''}`}>
                       {deadline.due_date}
                     </span>
+                    {deadline.task_title && (
+                      <span
+                        className={`task-link ${deadline.task_status === 'success' ? 'done' : ''}`}
+                        title={`关联任务：${deadline.task_title}`}
+                      >
+                        任务 · {deadline.task_title}
+                        {deadline.task_status === 'success' ? '（已完成）' : ''}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="deadlines-item-actions">
