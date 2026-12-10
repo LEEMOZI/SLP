@@ -129,7 +129,7 @@ def load_requests(paths):
     out = []
 
     def add_file(p, default_conv):
-        with open(p, "r", encoding="utf-8") as f:
+        with open(p, encoding="utf-8") as f:
             if p.endswith(".jsonl"):
                 conv = os.path.splitext(p)[0]
                 for i, line in enumerate(f, 1):
@@ -1855,7 +1855,7 @@ def run_scan(args):
                 continue
             path = os.path.join(dirpath, fn)
             try:
-                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                with open(path, encoding="utf-8", errors="replace") as f:
                     lines = f.read().split("\n")
             except OSError:
                 continue

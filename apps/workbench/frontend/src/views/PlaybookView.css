@@ -1,0 +1,313 @@
+/* H4 Playbook 管理样式 */
+
+.playbook-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 32px;
+  overflow: hidden;
+}
+
+.playbook-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.playbook-header h1 {
+  font-size: 24px;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin: 0;
+}
+
+.playbook-filters {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.playbook-filters select {
+  padding: 8px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #374151;
+  background: white;
+  cursor: pointer;
+  min-width: 150px;
+}
+
+.playbook-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.playbook-item {
+  padding: 16px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.playbook-item:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.playbook-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.playbook-item-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.playbook-item-title .badge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: white;
+}
+
+.playbook-item-title .badge.active {
+  background: #3b82f6;
+}
+
+.playbook-item-title .badge.inactive {
+  background: #9ca3af;
+}
+
+.playbook-item-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.playbook-item-actions .btn-secondary {
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #4b5563;
+  background: white;
+  cursor: pointer;
+}
+
+.playbook-item-actions .btn-secondary:hover {
+  background: #f3f4f6;
+}
+
+.playbook-item-actions .btn-danger {
+  padding: 6px 12px;
+  border: 1px solid #ef4444;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #dc2626;
+  background: white;
+  cursor: pointer;
+}
+
+.playbook-item-actions .btn-danger:hover {
+  background: #fef2f2;
+}
+
+.playbook-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.playbook-item-meta {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.playbook-item-category,
+.playbook-item-role {
+  color: #4b5563;
+}
+
+.playbook-item-label {
+  color: #6b7280;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.playbook-item-value {
+  color: #374151;
+  font-size: 13px;
+}
+
+.playbook-item-clause,
+.playbook-item-created {
+  display: flex;
+  gap: 8px;
+}
+
+.playbook-empty {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 200px;
+  color: #9ca3af;
+  font-size: 14px;
+}
+
+.playbook-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 200px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+/* 模态框样式 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  width: 500px;
+  max-width: 90%;
+}
+
+.modal h2 {
+  margin: 0 0 20px;
+  font-size: 18px;
+  color: #1a1a1a;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: #374151;
+  font-weight: 500;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #1a1a1a;
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.playbook-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.playbook-detail-row {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.playbook-detail-label {
+  font-size: 13px;
+  color: #6b7280;
+  font-weight: 500;
+  width: 80px;
+}
+
+.playbook-detail-value {
+  font-size: 13px;
+  color: #374151;
+  word-break: break-all;
+}
+
+.playbook-detail-value pre {
+  margin: 0;
+  padding: 12px;
+  background: #f9fafb;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.modal-actions .btn-secondary {
+  padding: 8px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #4b5563;
+  background: white;
+}
+
+.modal-actions .btn-secondary:hover {
+  background: #f3f4f6;
+}
+
+.modal-actions .btn-primary {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  color: white;
+  background: #3b82f6;
+}
+
+.modal-actions .btn-primary:hover {
+  background: #2563eb;
+}

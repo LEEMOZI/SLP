@@ -22,8 +22,7 @@ from pathlib import Path
 
 import defusedxml.ElementTree as ET
 from defusedxml.common import DefusedXmlException
-
-from helpers import OOXML_FAMILY, folder_entries, rezip, safe_extract
+from helpers import folder_entries, OOXML_FAMILY, rezip, safe_extract
 from validators import DOCXSchemaValidator, PPTXSchemaValidator, RedliningValidator
 
 WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"

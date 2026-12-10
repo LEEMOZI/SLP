@@ -103,26 +103,28 @@ jobs:
           source .venv/bin/activate
           pip install -r apps/capability_adapter/requirements.txt
           pip install -r apps/workbench/requirements.txt
-          pip install pyinstaller pytest pytest-cov
+          pip install pyinstaller pytest pytest-cov playwright
 
-      - name: Run tests
+      - name: Run backend tests
         run: |
           source .venv/bin/activate
           pytest -v apps/workbench/tests --ignore=apps/workbench/tests/e2e --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
 
-      # 跳过健康检查（CI 环境中服务未启动）
-
-      # 跳过 E2E 测试（CI 环境中服务未启动）
-
-      - name: Install frontend dependencies
+      - name: Run E2E tests
         run: |
           cd apps/workbench/frontend
           npm ci
+          npx playwright install chromium
+          npm run build
+          npx playwright test --project=chromium --reporter=list
 
-      - name: Build frontend
+      - name: Run frontend lint
         run: |
           cd apps/workbench/frontend
-          npm run build
+          npm ci
+          npm run lint
+
+      - name: Build Python services (PyInstaller)
 
       - name: Build Python services (PyInstaller)
         run: |

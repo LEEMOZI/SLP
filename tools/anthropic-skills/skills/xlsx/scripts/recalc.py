@@ -511,16 +511,87 @@ _PREFIX_RE = re.compile(r"^(?:_xlfn\.|_xlws\.)+", re.I)
 UNBALANCED = "unbalanced brackets"
 TOO_LONG = "sheet name over 31 characters"
 _STORED_BARE = frozenset(
-    "CUBEVALUE CUBEMEMBER CUBESET CUBESETCOUNT CUBERANKEDMEMBER CUBEKPIMEMBER CUBEMEMBERPROPERTY "
-    "RTD CALL DBCS PHONETIC REGISTER.ID SQL.REQUEST USDOLLAR BAHTTEXT ECMA.CEILING".split()
+    [
+        "CUBEVALUE",
+        "CUBEMEMBER",
+        "CUBESET",
+        "CUBESETCOUNT",
+        "CUBERANKEDMEMBER",
+        "CUBEKPIMEMBER",
+        "CUBEMEMBERPROPERTY",
+        "RTD",
+        "CALL",
+        "DBCS",
+        "PHONETIC",
+        "REGISTER.ID",
+        "SQL.REQUEST",
+        "USDOLLAR",
+        "BAHTTEXT",
+        "ECMA.CEILING",
+    ]
 )
 LIBREOFFICE_LACKS = _STORED_BARE | frozenset(
-    "XLOOKUP XMATCH SORT SORTBY FILTER UNIQUE SEQUENCE RANDARRAY LET LAMBDA MAP REDUCE SCAN "
-    "MAKEARRAY BYROW BYCOL ISOMITTED TEXTBEFORE TEXTAFTER TEXTSPLIT VSTACK HSTACK TOROW TOCOL "
-    "WRAPROWS WRAPCOLS TAKE DROP CHOOSEROWS CHOOSECOLS EXPAND VALUETOTEXT ARRAYTOTEXT REGEXTEST "
-    "REGEXEXTRACT REGEXREPLACE PERCENTOF GROUPBY PIVOTBY TRIMRANGE IMAGE STOCKHISTORY FIELDVALUE "
-    "PY COPILOT TRANSLATE DETECTLANGUAGE ANCHORARRAY SINGLE BINOM.DIST.RANGE IMCOSH IMCOT IMCSC "
-    "IMCSCH IMSEC IMSECH IMSINH IMTAN QUERYSTRING".split()
+    [
+        "XLOOKUP",
+        "XMATCH",
+        "SORT",
+        "SORTBY",
+        "FILTER",
+        "UNIQUE",
+        "SEQUENCE",
+        "RANDARRAY",
+        "LET",
+        "LAMBDA",
+        "MAP",
+        "REDUCE",
+        "SCAN",
+        "MAKEARRAY",
+        "BYROW",
+        "BYCOL",
+        "ISOMITTED",
+        "TEXTBEFORE",
+        "TEXTAFTER",
+        "TEXTSPLIT",
+        "VSTACK",
+        "HSTACK",
+        "TOROW",
+        "TOCOL",
+        "WRAPROWS",
+        "WRAPCOLS",
+        "TAKE",
+        "DROP",
+        "CHOOSEROWS",
+        "CHOOSECOLS",
+        "EXPAND",
+        "VALUETOTEXT",
+        "ARRAYTOTEXT",
+        "REGEXTEST",
+        "REGEXEXTRACT",
+        "REGEXREPLACE",
+        "PERCENTOF",
+        "GROUPBY",
+        "PIVOTBY",
+        "TRIMRANGE",
+        "IMAGE",
+        "STOCKHISTORY",
+        "FIELDVALUE",
+        "PY",
+        "COPILOT",
+        "TRANSLATE",
+        "DETECTLANGUAGE",
+        "ANCHORARRAY",
+        "SINGLE",
+        "BINOM.DIST.RANGE",
+        "IMCOSH",
+        "IMCOT",
+        "IMCSC",
+        "IMCSCH",
+        "IMSEC",
+        "IMSECH",
+        "IMSINH",
+        "IMTAN",
+        "QUERYSTRING",
+    ]
 )
 
 

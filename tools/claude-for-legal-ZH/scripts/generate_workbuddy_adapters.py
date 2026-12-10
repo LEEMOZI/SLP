@@ -25,8 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generate_codex_adapters import (  # noqa: E402
     COOKBOOKS,
     DOMAINS,
-    ROOT,
     plugin_description,
+    ROOT,
     skill_names,
 )
 

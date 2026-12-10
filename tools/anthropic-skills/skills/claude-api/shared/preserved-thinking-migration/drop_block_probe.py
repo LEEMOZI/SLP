@@ -98,7 +98,6 @@ import http.client
 import json
 import os
 import re
-import socket
 import sys
 import time
 import urllib.error
@@ -160,7 +159,7 @@ STREAM_ERROR_STATUSES = {
 
 
 def iter_lines(path):
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for n, line in enumerate(f, 1):
             line = line.strip()
             if line:
@@ -480,7 +479,7 @@ def post(base_url, path, body, betas, api_key, timeout):
     except urllib.error.HTTPError as e:
         raw = e.read()
         return e.code, dict((k.lower(), v) for k, v in e.headers.items()), raw, time.time() - t0
-    except (urllib.error.URLError, socket.timeout, OSError, http.client.HTTPException) as e:
+    except (TimeoutError, urllib.error.URLError, OSError, http.client.HTTPException) as e:
         # HTTPException covers a body cut short mid-read (IncompleteRead, BadStatusLine): it is not
         # an OSError, and without this arm it would abort the whole run instead of counting as a
         # network error the retry path and the unevaluated bookkeeping already handle.
@@ -1324,7 +1323,7 @@ def main(argv=None):
     )
     print(
         "estimated input tokens for the %d request(s) to be sent: about %s (JSON bytes / 4, images excluded; all %d requests would be about %s; output capped at max_tokens=%d) -- price it at the model's current input rate for the approval"
-        % (n_send, "{:,}".format(n_tokens_send), n_req, "{:,}".format(n_tokens), args.max_tokens)
+        % (n_send, f"{n_tokens_send:,}", n_req, f"{n_tokens:,}", args.max_tokens)
     )
     for p in problems:
         print("  note: " + p)

@@ -13,15 +13,22 @@
   --paper: #ffffff;
   --danger: #a5443c;
 
-  /* 蓝图中性色（内容区） */
-  --bg-app-shell: #F4F5F7;
-  --bg-document-canvas: #FFFFFF;
-  --bg-panel-secondary: #F9FAFB;
+  /* V2 白色主题 */
+  --bg-rail-primary: #FFFFFF;      /* 一级 Icon 栏底色 */
+  --bg-app-shell: #FFFFFF;         /* 外壳与二级栏底色 */
+  --bg-document-canvas: #FFFFFF;   /* 文书纸张 */
+  --bg-panel-elevated: #FFFFFF;    /* 审查卡片与悬浮输入框 */
   --bg-hover-subtle: #F1F5F9;
+  --border-subtle: #E2E8F0;
+  --border-focus: #1E3A8A;
+  --brand-primary: #1E3A8A;
+  --brand-primary-hover: #172554;
+  --brand-accent-soft: #EFF6FF;
+
+  /* 蓝图中性色（内容区） */
   --text-primary: #0F172A;
   --text-secondary: #475569;
   --text-muted: #94A3B8;
-  --border-subtle: #E2E8F0;
   --brand-primary: #1E3A8A;      /* 内容区主交互色（蓝） */
   --brand-primary-hover: #172554;
   --brand-accent-soft: #EFF6FF;  /* 引用锚点高亮 */

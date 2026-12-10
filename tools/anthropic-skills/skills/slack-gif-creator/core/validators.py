@@ -95,7 +95,7 @@ def validate_gif(gif_path: str | Path, is_emoji: bool = True, verbose: bool = Tr
             print(f"  Note: {'Emoji should be 128x128' if is_emoji else 'Unusual dimensions for Slack'}")
 
         if size_mb > 5.0:
-            print(f"  Note: Large file size - consider fewer frames/colors")
+            print("  Note: Large file size - consider fewer frames/colors")
 
     return dim_pass, results
 

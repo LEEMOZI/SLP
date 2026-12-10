@@ -1,0 +1,257 @@
+/** H1 期限中心：前端页面 */
+
+import React, { useState, useEffect } from 'react';
+import Sidebar from '../Sidebar';
+import TopBar from '../TopBar';
+import AppShell from '../AppShell';
+import { api } from '../api';
+import type { Deadline, CaseItem } from '../types';
+
+export default function DeadlinesView() {
+  const [deadlines, setDeadlines] = useState<Deadline[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filterCase, setFilterCase] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [cases, setCases] = useState<CaseItem[]>([]);
+  const [newDeadline, setNewDeadline] = useState({
+    case_id: '',
+    title: '',
+    due_date: '',
+  });
+
+  useEffect(() => {
+    loadDeadlines();
+    loadCases();
+  }, []);
+
+  const loadDeadlines = async () => {
+    try {
+      const result = await api.getReminders();
+      setDeadlines(result);
+    } catch (error) {
+      console.error('Failed to load deadlines:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadCases = async () => {
+    try {
+      const result = await api.listCases(false);
+      setCases(result.items);
+    } catch (error) {
+      console.error('Failed to load cases:', error);
+    }
+  };
+
+  const handleCreate = async () => {
+    if (!newDeadline.case_id || !newDeadline.title || !newDeadline.due_date) {
+      alert('请填写所有必填字段');
+      return;
+    }
+
+    try {
+      // TODO: 实现 createDeadline API
+      // await api.createDeadline(newDeadline.case_id, {
+      //   title: newDeadline.title,
+      //   due_date: newDeadline.due_date,
+      // });
+      setShowCreateModal(false);
+      setNewDeadline({ case_id: '', title: '', due_date: '' });
+      loadDeadlines();
+    } catch (error) {
+      console.error('Failed to create deadline:', error);
+      alert('创建失败');
+    }
+  };
+
+  const handleComplete = async (deadlineId: string) => {
+    try {
+      // TODO: 实现 updateDeadline API
+      // await api.updateDeadline(deadlineId, { completed: true });
+      loadDeadlines();
+    } catch (error) {
+      console.error('Failed to complete deadline:', error);
+      alert('完成失败');
+    }
+  };
+
+  const handleDelete = async (deadlineId: string) => {
+    if (!confirm('确定要删除这个期限吗？')) return;
+    try {
+      // TODO: 实现 deleteDeadline API
+      // await api.deleteDeadline(deadlineId);
+      loadDeadlines();
+    } catch (error) {
+      console.error('Failed to delete deadline:', error);
+      alert('删除失败');
+    }
+  };
+
+  const handleEdit = async (deadlineId: string) => {
+    const deadline = deadlines.find(d => d.id === deadlineId);
+    if (!deadline) return;
+
+    const newTitle = prompt('修改标题:', deadline.title);
+    if (newTitle === null) return;
+
+    const newDueDate = prompt('修改截止日期 (YYYY-MM-DD):', deadline.due_date);
+    if (newDueDate === null) return;
+
+    try {
+      // TODO: 实现 updateDeadline API
+      // await api.updateDeadline(deadlineId, {
+      //   title: newTitle,
+      //   due_date: newDueDate,
+      // });
+      loadDeadlines();
+    } catch (error) {
+      console.error('Failed to update deadline:', error);
+      alert('更新失败');
+    }
+  };
+
+  const isOverdue = (dueDate: string, isCompleted: boolean) => {
+    const today = new Date().toISOString().split('T')[0];
+    return dueDate < today && !isCompleted;
+  };
+
+  const filteredDeadlines = filterCase
+    ? deadlines.filter(d => d.case_id === filterCase)
+    : deadlines;
+
+  if (loading) {
+    return (
+      <AppShell sidebar={<Sidebar></Sidebar>} topbar={<TopBar title="加载中..." />}>
+        <div className="deadlines-loading">加载中...</div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell sidebar={<Sidebar></Sidebar>} topbar={<TopBar title="期限中心" />}>
+      <main className="deadlines-main">
+        <div className="deadlines-header">
+          <h1>期限中心</h1>
+          <button
+            className="btn-primary"
+            onClick={() => setShowCreateModal(true)}
+          >
+            创建期限
+          </button>
+        </div>
+
+        <div className="deadlines-filter">
+          <select
+            value={filterCase || ''}
+            onChange={(e) => setFilterCase(e.target.value || null)}
+          >
+            <option value="">全部案件</option>
+            {cases.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="deadlines-list">
+          {filteredDeadlines.length === 0 ? (
+            <div className="deadlines-empty">暂无期限</div>
+          ) : (
+            filteredDeadlines.map((deadline) => (
+              <div
+                key={deadline.id}
+                className={`deadlines-item ${deadline.completed ? 'completed' : ''}`}
+              >
+                <div className="deadlines-item-content">
+                  <div className="deadlines-item-title">
+                    {deadline.title}
+                    {deadline.completed && <span className="badge completed">已完成</span>}
+                  </div>
+                  <div className="deadlines-item-meta">
+                    <span className="case-name">{deadline.case_name}</span>
+                    <span className={`due-date ${isOverdue(deadline.due_date, deadline.completed) ? 'overdue' : ''}`}>
+                      {deadline.due_date}
+                    </span>
+                  </div>
+                </div>
+                <div className="deadlines-item-actions">
+                  {!deadline.completed && (
+                    <>
+                      <button
+                        className="btn-secondary"
+                        onClick={() => handleEdit(deadline.id)}
+                      >
+                        编辑
+                      </button>
+                      <button
+                        className="btn-secondary"
+                        onClick={() => handleComplete(deadline.id)}
+                      >
+                        完成
+                      </button>
+                    </>
+                  )}
+                  <button
+                    className="btn-danger"
+                    onClick={() => handleDelete(deadline.id)}
+                  >
+                    删除
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {showCreateModal && (
+          <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
+            <div className="modal" onClick={(e) => e.stopPropagation()}>
+              <h2>创建期限</h2>
+              <div className="form-group">
+                <label>案件</label>
+                <select
+                  value={newDeadline.case_id}
+                  onChange={(e) => setNewDeadline({ ...newDeadline, case_id: e.target.value })}
+                >
+                  <option value="">请选择案件</option>
+                  {cases.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>标题</label>
+                <input
+                  type="text"
+                  value={newDeadline.title}
+                  onChange={(e) => setNewDeadline({ ...newDeadline, title: e.target.value })}
+                  placeholder="请输入期限标题"
+                />
+              </div>
+              <div className="form-group">
+                <label>截止日期</label>
+                <input
+                  type="date"
+                  value={newDeadline.due_date}
+                  onChange={(e) => setNewDeadline({ ...newDeadline, due_date: e.target.value })}
+                />
+              </div>
+              <div className="modal-actions">
+                <button className="btn-secondary" onClick={() => setShowCreateModal(false)}>
+                  取消
+                </button>
+                <button className="btn-primary" onClick={handleCreate}>
+                  创建
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </AppShell>
+  );
+}

@@ -9,13 +9,12 @@ from __future__ import annotations
 import html
 import re
 from collections import Counter
-from typing import Mapping
+from collections.abc import Mapping
 
 from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
 
 from . import part_text
-
 
 _CHART_PART_RE = re.compile(r"ppt/charts/chart\d+\.xml")
 

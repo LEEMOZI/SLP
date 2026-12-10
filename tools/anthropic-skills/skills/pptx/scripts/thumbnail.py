@@ -25,10 +25,9 @@ from pathlib import Path
 
 import defusedxml.minidom
 from defusedxml import ElementTree
-from office.helpers import SLIDE_REL_TYPE, opc_target
+from office.helpers import opc_target, SLIDE_REL_TYPE
 from office.soffice import run_soffice
 from PIL import Image, ImageDraw, ImageFont
-
 
 THUMBNAIL_WIDTH = 300
 CONVERSION_DPI = 100

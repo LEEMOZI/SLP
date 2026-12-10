@@ -226,5 +226,80 @@
     ]
   },
   "$version": 4,
-  "fastModel": "openai:qwen/qwen3-coder-next\u0000http://127.0.0.1:1234/v1"
+  "fastModel": "openai:qwen/qwen3-coder-next\u0000http://127.0.0.1:1234/v1",
+  "mcpServers": {
+    "shadcn": {
+      "description": "UI 组件查询与安装工具",
+      "command": "npx",
+      "args": [
+        "-y",
+        "shadcn@latest",
+        "mcp"
+      ]
+    },
+    "playwright": {
+      "description": "浏览器自动化与 UI 视觉验收工具",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ]
+    },
+    "context7": {
+      "description": "实时拉取最新框架与 SDK 官方文档",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@upstash/context7-mcp@latest"
+      ],
+      "env": {
+        "CONTEXT7_API_KEY": ""
+      }
+    },
+    "sequential-thinking": {
+      "description": "复杂业务工作流与状态机分步推演",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking"
+      ]
+    },
+    "pdf-reader": {
+      "description": "本地 PDF 法律文书/诉讼材料解析 MCP",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@sylphx/pdf-reader-mcp"
+      ]
+    },
+    "figma": {
+      "description": "Figma 设计稿 Token 与图层读取 MCP",
+      "command": "npx",
+      "args": [
+        "-y",
+        "figma-developer-mcp",
+        "--stdio"
+      ],
+      "env": {
+        "FIGMA_API_KEY": "填入你的_Figma_Personal_Access_Token"
+      }
+    },
+    "firecrawl": {
+      "description": "法律法规库与裁判文书网页抓取 MCP",
+      "command": "npx",
+      "args": [
+        "-y",
+        "firecrawl-mcp"
+      ],
+      "env": {
+        "FIRECRAWL_API_KEY": "填入你的_Firecrawl_API_Key"
+      }
+    }
+  },
+  "mcp": {
+    "excluded": [
+      "figma",
+      "firecrawl"
+    ]
+  }
 }

@@ -55,6 +55,7 @@ import type {
   TemplateVersionPayload,
   TemplateTaskCreate,
   TimelinePage,
+  Deadline,
 } from "./types";
 
 export class ApiRequestError extends Error {
@@ -346,6 +347,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ case_id: caseId, outcome, delay_ms: 50 }),
     }),
+
+  // ---- 提醒 ----
+  getUnreadRemindersCount: () => request<{ count: number }>(`/api/reminders/unread-count`),
+  getReminders: () => request<import('./types').Deadline[]>(`/api/reminders/reminders`),
+  checkAndNotify: () => request<{ status: string; message: string }>(`/api/reminders/check-and-notify`, { method: 'POST' }),
   streamTask: (taskId: string, onEvent: (task: TaskDetail) => void, onDone: () => void) => {
     // EventSource 无法自定义请求头，SSE 端点接受 ?token= 查询参数（后端仅对 /stream 放行）
     const query = INTERNAL_TOKEN ? `?token=${encodeURIComponent(INTERNAL_TOKEN)}` : "";

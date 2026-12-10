@@ -4,17 +4,15 @@ Base validator with common validation logic for document files.
 
 import os
 import re
+from functools import cache
 from pathlib import Path
 
 import defusedxml.minidom
-from functools import lru_cache
-
 import lxml.etree
-
 from helpers import names_another_root, safe_extract
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load_schema(schema_path: str):
     with open(schema_path, "rb") as xsd_file:
         xsd_doc = lxml.etree.parse(xsd_file, parser=lxml.etree.XMLParser(), base_url=schema_path)
@@ -461,9 +459,7 @@ class BaseSchemaValidator:
 
         if elem_lower.endswith("id") and len(elem_lower) > 2:
             prefix = elem_lower[:-2]
-            if prefix.endswith("master"):
-                return prefix.lower()
-            elif prefix.endswith("layout"):
+            if prefix.endswith("master") or prefix.endswith("layout"):
                 return prefix.lower()
             else:
                 if prefix == "sld":

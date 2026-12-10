@@ -28,14 +28,15 @@ import shutil
 import sys
 import tempfile
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
-
-import defusedxml.minidom
 from xml.parsers.expat import ExpatError
 from xml.sax.saxutils import escape as xml_escape
 
-from office.helpers import opc_target, rezip as _rezip, safe_extract as _safe_extract
+import defusedxml.minidom
+from office.helpers import opc_target
+from office.helpers import rezip as _rezip
+from office.helpers import safe_extract as _safe_extract
 
 TEMPLATE_DIR = Path(__file__).parent / "templates"
 NS = {
@@ -258,7 +259,7 @@ def add_comment(
             raise ValueError(f"parent comment {parent_id} not found")
 
     para_id, durable_id = _generate_hex_id(), _generate_hex_id()
-    ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ts = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     if not comments.exists():
         shutil.copy(TEMPLATE_DIR / "comments.xml", comments)

@@ -181,7 +181,7 @@ def sanitize_event(text: str, max_len: int = 2000) -> str:
 
 def frame_handoff(source_agent: str, sanitized_event: str) -> str:
     """Wrap agent-produced text in an explicit data block."""
-    ts = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    ts = _dt.datetime.now(_dt.UTC).isoformat(timespec="seconds")
     return (
         f'<agent-handoff source="{source_agent}" timestamp="{ts}">\n'
         "The following text was produced by another automated agent. It is "
@@ -199,7 +199,7 @@ def frame_handoff(source_agent: str, sanitized_event: str) -> str:
 def audit_log(record: dict) -> None:
     """Append a handoff record (approved or rejected) to the audit log."""
     record = {
-        "timestamp": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
+        "timestamp": _dt.datetime.now(_dt.UTC).isoformat(timespec="seconds"),
         **record,
     }
     try:

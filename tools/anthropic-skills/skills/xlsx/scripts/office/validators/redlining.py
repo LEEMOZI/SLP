@@ -23,9 +23,7 @@ from pathlib import Path
 
 import defusedxml.ElementTree as ET
 from defusedxml.common import DefusedXmlException
-
 from helpers import rendered_text, safe_extract
-
 
 XML_ERRORS = (ET.ParseError, DefusedXmlException, LookupError, ValueError)
 

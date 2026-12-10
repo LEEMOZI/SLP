@@ -1,0 +1,213 @@
+/* H3 审计日志样式 */
+
+.audit-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 32px;
+  overflow: hidden;
+}
+
+.audit-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.audit-header h1 {
+  font-size: 24px;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin: 0;
+}
+
+.audit-filters {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.audit-filters select {
+  padding: 8px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #374151;
+  background: white;
+  cursor: pointer;
+  min-width: 150px;
+}
+
+.audit-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.audit-item {
+  padding: 16px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.audit-item:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.audit-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.audit-item-action {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.audit-item-time {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.audit-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audit-item-entity,
+.audit-item-actor {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.audit-item-entity-label,
+.audit-item-actor-label {
+  color: #4b5563;
+  font-weight: 500;
+}
+
+.audit-item-entity-value,
+.audit-item-actor-value {
+  color: #374151;
+}
+
+.audit-empty {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 200px;
+  color: #9ca3af;
+  font-size: 14px;
+}
+
+.audit-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 200px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+/* 模态框样式 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: white;
+  border-radius: 12px;
+  padding: 24px;
+  width: 500px;
+  max-width: 90%;
+}
+
+.modal h2 {
+  margin: 0 0 20px;
+  font-size: 18px;
+  color: #1a1a1a;
+}
+
+.audit-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.audit-detail-row {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.audit-detail-row-full {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.audit-detail-label {
+  font-size: 13px;
+  color: #6b7280;
+  font-weight: 500;
+  width: 80px;
+}
+
+.audit-detail-value {
+  font-size: 13px;
+  color: #374151;
+  word-break: break-all;
+}
+
+.audit-detail-value pre {
+  margin: 0;
+  padding: 12px;
+  background: #f9fafb;
+  border-radius: 6px;
+  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.modal-actions .btn-primary {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  color: white;
+  background: #3b82f6;
+  cursor: pointer;
+}
+
+.modal-actions .btn-primary:hover {
+  background: #2563eb;
+}

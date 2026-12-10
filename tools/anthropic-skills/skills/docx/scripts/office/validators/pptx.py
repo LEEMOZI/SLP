@@ -91,7 +91,6 @@ class PPTXSchemaValidator(BaseSchemaValidator):
 
     def _listed_slides(self) -> set[str] | None:
         import lxml.etree
-
         from helpers import SLIDE_REL_TYPE
 
         r_id = f"{{{self.OFFICE_RELATIONSHIPS_NAMESPACE}}}id"
@@ -214,7 +213,7 @@ class PPTXSchemaValidator(BaseSchemaValidator):
         import tempfile
         import zipfile
 
-        from helpers.pptx_slide import SLIDE_PART_RE, fatal_slide_errors
+        from helpers.pptx_slide import fatal_slide_errors, SLIDE_PART_RE
 
         if self.original_file is None:
             return set()
@@ -240,11 +239,10 @@ class PPTXSchemaValidator(BaseSchemaValidator):
 
     def validate_slides(self):
         import lxml.etree
-
         from helpers.pptx_slide import (
-            SLIDE_PART_RE,
             fatal_slide_errors,
             is_schema_verdict,
+            SLIDE_PART_RE,
             stranded_animation_targets,
         )
 

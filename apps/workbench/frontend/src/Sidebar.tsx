@@ -2,7 +2,7 @@ import React, { ReactNode } from 'react';
 import './Sidebar.css';
 
 interface SidebarProps {
-  children: ReactNode;
+  children?: ReactNode;
   className?: string;
 }
 

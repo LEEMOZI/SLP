@@ -1,4 +1,4 @@
-# 阶段 G：合同审查三栏工作台实施记录
+# 阶段 G：合同审查三栏工作台实施记录（V2 补充）
 
 ## 执行日期
 2026-12-10
@@ -41,6 +41,12 @@
 /* Redline */
 --redline-del-bg: #FEE2E2; --redline-del-text: #7F1D1D;
 --redline-ins-bg: #DCFCE7; --redline-ins-text: #052E16;
+
+/* V2 表面与层级 Token */
+--bg-rail-primary: #F1F3F5;      /* 一级 Icon 栏底色 */
+--bg-app-shell-v2: #F8FAFC;      /* 外壳与二级栏底色 */
+--bg-panel-elevated: #FFFFFF;    /* 审查卡片与悬浮输入框 */
+--border-focus: #1E3A8A;
 ```
 
 ### G2: 锚点双向定位
@@ -87,6 +93,57 @@
 - [x] G5.4 保留 Markdown 兼容（旧数据/降级）
 - [x] G5.5 Playwright 用例 4：AI 预审 JSON 模式
 
+**实现细节：**
+- JSON Schema 包含：`clause_id`, `clause_number`, `risk_level`, `issue_category`, `issue_title`, `rationale`, `legal_basis`, `original_text`, `suggested_text`, `overall_risk_score`, `executive_summary`, `missing_clauses`
+- `original_text` 必须为条款 `content` 的逐字子串
+- Playbook 规则注入提示词
+
+### G6: 双层侧栏（V2）⚠️ 待完成
+
+- [ ] G6.1 52px 一级 Icon 栏（案件/审查/检索/Playbook/设置 + 品牌 Logo + 服务状态）
+- [ ] G6.2 230px 二级栏（合同→条款大纲；案件→案件列表；检索→历史）
+- [ ] G6.3 `Ctrl+\` 折叠（状态持久化 localStorage）
+- [ ] G6.4 悬停 Tooltip
+- [ ] G6.5 小屏自动折叠
+
+**技术落地：**
+- 按 D7 确认：一级 Icon 栏浅色 `#F1F3F5` 底 + 深色图标
+- 二级栏/外壳/卡片用 V2 中性色
+- 深墨绿仅保留品牌 Logo/服务状态强调
+- `collapsible`、`tooltip` 用 React 受控状态 + 自定义 CSS 等价实现
+
+### G7: 可折叠推理溯源块（V2）⚠️ 待完成
+
+- [ ] G7.1 默认折叠灰条摘要
+- [ ] G7.2 展示检索命中法条原文 + Playbook 规则 + 推理摘要
+- [ ] G7.3 无 trace 时显示「本次审查未命中法条/规则」
+- [ ] G7.4 展开/折叠 150–200ms 过渡
+
+**依赖：** G5 的 `trace` 数据
+
+### G8: 悬浮胶囊追问框（V2）⚠️ 待完成
+
+- [ ] G8.1 底部 sticky 胶囊 + 上下文胶囊（当前条款/立场/Playbook）
+- [ ] G8.2 发送 → `POST /api/reviews/{id}/clause-suggest`
+- [ ] G8.3 失败明确报错
+- [ ] G8.4 结果卡可采纳（走 G3 决策 API）
+
+**依赖：** G3（决策 API）与 G5（单条款生成复用）
+
+### G9: Cmd+K 命令面板（V2）⚠️ 待完成
+
+- [ ] G9.1 四组指令：条款跳转（模糊匹配）、批量操作、切换 Playbook、导出 Word 修订版
+- [ ] G9.2 ↑↓ Enter Esc 键盘可达
+- [ ] G9.3 面板打开时不遮挡胶囊
+
+**依赖：** H4（Playbook 切换）
+
+### G10: V2 自检与视觉回归 ⚠️ 待完成
+
+- [ ] G10.1 按 §2.4.6 清单逐项核对
+- [ ] G10.2 1440×900 与 1280×800 截图存档
+- [ ] G10.3 修复溢出/对齐/对比度问题
+
 ## 验收标准
 
 1. ✅ G1：1440×900 与 1280×800 下无全局滚动条、无横向溢出；视觉走查通过
@@ -94,12 +151,24 @@
 3. ✅ G3：Redline 闭环完整，计数器正确更新
 4. ✅ G4：导出 201 + 文件可下载；状态流转测试通过
 5. ✅ G5：JSON Schema 校验通过，clause_id 存在性校验通过
+6. ⏸️ G6：双层导航完整（待完成）
+7. ⏸️ G7：推理块默认折叠/点击展开（待完成）
+8. ⏸️ G8：悬浮追问框存在且带上下文胶囊（待完成）
+9. ⏸️ G9：Cmd+K 可唤起命令面板（待完成）
+10. ⏸️ G10：V2 自检六项全过（待完成）
 
 ## 执行顺序
 
 ```
 G1 (布局+Token) → G2 (锚点) → G3 (Redline) → G4 (导出+审批) → G5 (JSON+Playbook)
+  → G6 (双层侧栏) → G7 (推理块) → G8 (悬浮胶囊) → G9 (命令面板) → G10 (自检)
 ```
+
+**V2 任务执行顺序：**
+- G6 应最先执行（双层侧栏影响所有视图布局）
+- G7 依赖 G5 的 `trace`
+- G8 依赖 G3/G5
+- G9 的 Playbook 切换依赖 H4
 
 ## 实施细节
 
@@ -133,17 +202,30 @@ G1 (布局+Token) → G2 (锚点) → G3 (Redline) → G4 (导出+审批) → G5
 - `.risk-card`：风险卡片（border-left-color based on risk level）
 - `.clause`：条款块（hover/highlight effect）
 - `.status-badge`：状态徽章
+- `.agent-trace-accordion`：推理溯源块
+- `.floating-capsule`：悬浮追问框
+- `.command-palette`：Cmd+K 命令面板
 
 ## 验收结果
 
 - ✅ pytest: 172 passed, 25 skipped
 - ✅ npm run build: 通过（65.85 kB CSS, 378.78 kB JS）
 - ✅ npm run lint: 通过
+- ⏸️ G6-G10: 待完成
 
 ## 当前状态
 
-- ✅ 阶段 G 全部完成
 - ✅ 阶段 F 全部完成
+- ✅ 阶段 G1-G5 完成
+- ⏸️ 阶段 G6-G10 待完成
 - ✅ pytest 172 passed
 - ✅ 前端构建通过
 - ✅ 前端 lint 通过
+
+## 下一步任务
+
+1. **G6: 双层侧栏** - 实现 52px Icon 栏 + 230px 二级栏 + Ctrl+\ 折叠
+2. **G7: 推理溯源块** - 实现默认折叠 + 展开显示检索结果
+3. **G8: 悬浮胶囊** - 实现底部追问框 + 上下文胶囊
+4. **G9: 命令面板** - 实现 Cmd+K 全局命令
+5. **G10: 自检** - 按 V2 清单逐项验证

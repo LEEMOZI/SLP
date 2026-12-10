@@ -792,6 +792,46 @@ export interface SummarySourcesUpdate {
   confirm_remove?: boolean;
 }
 
+export interface Deadline {
+  id: string;
+  case_id: string;
+  case_name: string;
+  title: string;
+  due_date: string;
+  completed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DeadlineCreate {
+  case_id: string;
+  title: string;
+  due_date: string;
+}
+
+export interface AuditLog {
+  id: number;
+  case_id: string | null;
+  actor: string;
+  action_type: string;
+  target_entity: string;
+  target_id: string;
+  diff_snapshot: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface PlaybookRule {
+  id: string;
+  name: string;
+  category: string;
+  our_role: string | null;
+  clause_topic: string;
+  rule_text: string;
+  severity: string;
+  active: boolean;
+  created_at: string;
+}
+
 // ---- 诉讼文书起草 ----
 
 export type LitigationDocType = "complaint" | "defense" | "representation" | "legal_opinion";

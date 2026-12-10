@@ -1,205 +1,416 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>R1 安全止血剩余任务详情</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SLP 四项决策说明</title>
 <style>
-body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 20px;
-  line-height: 1.6;
-}
-h1, h2, h3 {
-  color: #333;
-}
-h1 { border-bottom: 2px solid #333; padding-bottom: 10px; }
-h2 { border-bottom: 1px solid #666; padding-bottom: 8px; margin-top: 30px; }
-code {
-  background: #f4f4f4;
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-family: "Consolas", "Monaco", monospace;
-}
-pre {
-  background: #f4f4f4;
-  padding: 15px;
-  border-radius: 5px;
-  overflow-x: auto;
-}
-ul { padding-left: 20px; }
-li { margin-bottom: 8px; }
-.milestone { color: #d32f2f; font-weight: bold; }
-.recommendation { background: #e8f5e9; padding: 15px; border-radius: 5px; border-left: 4px solid #4caf50; margin: 20px 0; }
-.risk { background: #ffebee; padding: 15px; border-radius: 5px; border-left: 4px solid #f44336; margin: 10px 0; }
+  :root {
+    --ink: #1f2937;
+    --muted: #5b6472;
+    --line: #e2e6ea;
+    --soft: #f6f7f9;
+    --accent: #1e3a8a;
+    --accent-soft: #eef2ff;
+    --warn: #92400e;
+    --warn-soft: #fffbeb;
+    --ok: #166534;
+    --ok-soft: #f0fdf4;
+    --bad: #991b1b;
+    --bad-soft: #fef2f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    line-height: 1.8;
+  }
+  .page { max-width: 980px; margin: 0 auto; padding: 40px 28px 72px; }
+  h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: .02em; }
+  h2 { font-size: 20px; margin: 48px 0 6px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 16px; margin: 26px 0 8px; }
+  p { margin: 8px 0; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 3px 0; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+  .lead { color: var(--muted); font-size: 14px; }
+  .note {
+    margin: 18px 0;
+    padding: 12px 16px;
+    background: var(--soft);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    font-size: 14px;
+  }
+  .note p { margin: 4px 0; }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--muted);
+    vertical-align: 2px;
+  }
+  .tag.ok { color: var(--ok); background: var(--ok-soft); border-color: #bbf7d0; }
+  .tag.no { color: var(--bad); background: var(--bad-soft); border-color: #fecaca; }
+  .tag.warn { color: var(--warn); background: var(--warn-soft); border-color: #fde68a; }
+  .facts {
+    margin: 14px 0;
+    padding: 14px 18px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .facts h3 { margin-top: 0; }
+  .options { display: grid; gap: 14px; margin: 16px 0; }
+  .option {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 20px;
+    background: #fff;
+  }
+  .option.rec { border-color: #93c5fd; box-shadow: 0 0 0 1px #93c5fd inset; }
+  .option h3 { margin: 0 0 8px; font-size: 16px; }
+  .option h3 span.rec-label {
+    margin-left: 8px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid #c7d2fe;
+    border-radius: 999px;
+    padding: 1px 8px;
+    vertical-align: 2px;
+  }
+  .row { display: grid; grid-template-columns: 92px 1fr; gap: 4px 12px; margin: 6px 0; }
+  .row b { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .row span { font-size: 14px; }
+  .verdict {
+    margin: 16px 0 0;
+    padding: 14px 18px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    border: 1px solid #c7d2fe;
+  }
+  .verdict h3 { margin: 0 0 6px; font-size: 15px; color: var(--accent); }
+  .verdict p { margin: 4px 0; font-size: 14px; }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  .small { font-size: 13px; color: var(--muted); }
+  .divider { height: 1px; background: var(--line); margin: 34px 0; }
+  @media print {
+    .page { padding: 0; }
+    .option { break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
-<h1>R1 安全止血剩余任务详情</h1>
+<div class="page">
 
-<h2>背景</h2>
-<p>阶段 4 完成后，需要完成 R1 安全止血剩余任务。</p>
-<p>R1 安全止血的目标是修复审计报告中所有 P0 安全项。</p>
+  <h1>SLP 四项决策说明</h1>
+  <p class="lead">本文说明主会话提出的四个问题。本文基于代码核实。本文不替你作答。决定由你来做。</p>
 
-<h2>当前状态核实</h2>
-<p>根据代码检查，当前安全配置状态：</p>
+  <div class="note">
+    <p><b>核实基线：</b><code>009f0e0</code>。当前主工作区。v0.3.0 已发布。</p>
+    <p><b>已核实：</b>前端依赖、Tauri 配置、数据库表、状态取值。</p>
+    <p><b>未核实：</b>工期数字、性能影响、用户偏好。此类内容已标注为估算。</p>
+    <p><b>建议：</b>文末表格给出四项建议。建议不是结论。</p>
+  </div>
 
-<h3>1. CSP 配置状态</h3>
-<p>已配置 CSP，位于 <code>apps/workbench/backend/app.py:360-367</code>：</p>
-<pre><code>_CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob:; font-src 'self' data:; "
-    "connect-src 'self' ipc: http://ipc.localhost; "
-    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-)</code></pre>
-<p><strong>状态：已配置 ✅</strong></p>
+  <div class="divider"></div>
 
-<h3>2. 内部 Token 配置</h3>
-<p>代码检查发现 <code>resolve_internal_token()</code> 函数用于生成随机内部 token。</p>
-<p><strong>状态：已实现 ✅</strong></p>
+  <h2>问题一：技术栈如何处理</h2>
 
-<h3>3. /files/ 鉴权状态</h3>
-<p>需要检查以下路由是否已实现鉴权：</p>
-<ul>
-<li><code>/api/materials/{material_id}/original</code> - 材料原件下载</li>
-<li><code>/api/deliveries/{delivery_id}/download</code> - 交付文件下载</li>
-</ul>
-<p>当前代码中这些路由返回 <code>FileResponse</code>，需要核实是否有鉴权中间件。</p>
-<p><strong>状态：待验证 ⚠️</strong></p>
+  <div class="facts">
+    <h3>背景 <span class="tag ok">已核实</span></h3>
+    <p>现有前端用 Tauri 2 加 React 19。</p>
+    <p>构建工具是 Vite 7。</p>
+    <p>样式是手写 CSS。</p>
+    <p>后端用 FastAPI。</p>
+    <p>工作台数据存在 SQLite。</p>
+    <p>法规检索用 Chroma。</p>
+    <p>桌面更新用 Tauri updater。</p>
+    <p>入口配置在 <code>src-tauri/tauri.conf.json</code>。</p>
+    <p><code>devUrl</code> 指向 <code>http://127.0.0.1:5173</code>。</p>
+    <p><code>frontendDist</code> 指向 <code>http://127.0.0.1:8780</code>。</p>
+    <p>后端由 PyInstaller 打包为 sidecar。</p>
+  </div>
 
-<h3>4. 令牌轮换状态</h3>
-<p>本地令牌文件已生成：</p>
-<ul>
-<li><code>~/.slp/tokens/law-search.token</code></li>
-<li><code>~/.slp/tokens/judgment-search.token</code></li>
-<li><code>~/.slp/tokens/session-storage.token</code></li>
-</ul>
-<p>PKU Law 和 WK 令牌需要在账户侧轮换。</p>
-<p><strong>状态：本地令牌轮换完成 ✅</strong></p>
+  <p>蓝图用 Next.js 加 shadcn。</p>
+  <p>样式用 Tailwind。</p>
+  <p>编辑器用 TipTap。</p>
+  <p>数据库用 PostgreSQL 加 pgvector。</p>
 
-<h3>5. Git 历史令牌清理</h3>
-<p>需要检查 Git 历史中是否包含明文令牌。</p>
-<p><strong>状态：待检查 ⚠️</strong></p>
+  <div class="options">
 
-<h2>选项说明</h2>
+    <div class="option rec">
+      <h3>方案甲：保持现有技术栈 <span class="rec-label">建议</span></h3>
+      <div class="row"><b>含义</b><span>不换框架。不换数据库。只采纳蓝图的设计规范。</span></div>
+      <div class="row"><b>做法</b><span>设计规范写进现有 CSS。新增颜色变量与排版规则。</span></div>
+      <div class="row"><b>差异</b><span>组件仍是现有 React 组件。打包链路不变。</span></div>
+      <div class="row"><b>影响</b><span>改动集中在样式与内容区组件。OTA 升级路径不变。</span></div>
+      <div class="row"><b>风险</b><span>视觉细节需人工对齐。风险低。</span></div>
+      <div class="row"><b>工期</b><span>最短。估算约两周完成核心内容。</span></div>
+    </div>
 
-<h3>选项 1：Git 历史令牌清理</h3>
-<p><strong>含义：</strong>清理 Git 历史中遗留的旧令牌。</p>
-<p><strong>影响：</strong>需要重写 Git 历史，影响所有克隆者。</p>
-<p><strong>风险：</strong></p>
-<div class="risk">
-<ul>
-<li>重写历史需要所有克隆者重新克隆仓库</li>
-<li>操作错误可能导致数据丢失</li>
-<li>需要备份后执行</li>
-</ul>
-</div>
-<p><strong>操作步骤：</strong></p>
-<ol>
-<li>备份当前仓库</li>
-<li>使用 <code>git filter-branch</code> 或 BFG 清理令牌</li>
-<li>强制推送更新远程仓库</li>
-<li>通知所有克隆者重新克隆</li>
-</ol>
+    <div class="option">
+      <h3>方案乙：引入 Tailwind 加 shadcn</h3>
+      <div class="row"><b>含义</b><span>保留 React 与 Tauri。替换样式方案。</span></div>
+      <div class="row"><b>做法</b><span>内容区改用 shadcn 组件。样式改用 Tailwind 类名。</span></div>
+      <div class="row"><b>差异</b><span>需要新增 npm 依赖。需要改构建配置。</span></div>
+      <div class="row"><b>影响</b><span>需要重写内容区组件。两套样式会短期并存。</span></div>
+      <div class="row"><b>风险</b><span>视觉回归风险中等。样式冲突需要逐页核对。</span></div>
+      <div class="row"><b>工期</b><span>增加约两到三周。估算值。</span></div>
+      <div class="row"><b>收益</b><span>组件更统一。当前痛点不在组件一致性。</span></div>
+    </div>
 
-<h3>选项 2：通知克隆者更新</h3>
-<p><strong>含义：</strong>通知所有克隆者更新本地令牌文件。</p>
-<p><strong>影响：</strong>需要维护克隆者列表并发送通知。</p>
-<p><strong>风险：</strong></p>
-<div class="risk">
-<ul>
-<li>可能遗漏某些克隆者</li>
-<li>克隆者可能忽略通知</li>
-</ul>
-</div>
-<p><strong>操作步骤：</strong></p>
-<ol>
-<li>检查 GitHub 仓库的克隆者列表</li>
-<li>通过 GitHub Issues 发送通知</li>
-<li>在项目 README 中添加令牌轮换说明</li>
-</ol>
+    <div class="option">
+      <h3>方案丙：迁移 Next.js 加 PostgreSQL</h3>
+      <div class="row"><b>含义</b><span>重写前端与服务层。更换数据库。</span></div>
+      <div class="row"><b>做法</b><span>按蓝图重建工程。引入长期运行的服务。</span></div>
+      <div class="row"><b>差异</b><span>架构彻底改变。与本地优先目标冲突。</span></div>
+      <div class="row"><b>影响</b><span>安装包更复杂。离线使用受影响。PyInstaller 打包要重做。</span></div>
+      <div class="row"><b>风险</b><span>风险高。迁移期功能停滞。</span></div>
+      <div class="row"><b>工期</b><span>数周以上。估算值。</span></div>
+      <div class="row"><b>结论</b><span>不建议。理由见下。</span></div>
+    </div>
 
-<h3>选项 3：CSP 收紧</h3>
-<p><strong>含义：</strong>收紧 Content-Security-Policy 头。</p>
-<p><strong>当前 CSP：</strong></p>
-<pre><code>default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'</code></pre>
-<p><strong>差异：</strong>当前 CSP 已较严格，<code>'unsafe-inline'</code> 用于样式，<code>http://ipc.localhost</code> 用于 Tauri IPC。</p>
-<p><strong>风险：</strong></p>
-<div class="risk">
-<ul>
-<li>过度收紧可能导致前端功能异常</li>
-<li>需要充分测试所有功能</li>
-</ul>
-</div>
-<p><strong>状态：已配置 ✅</strong></p>
+  </div>
 
-<h3>选项 4：/files/ 鉴权</h3>
-<p><strong>含义：</strong>为材料和交付文件下载添加鉴权。</p>
-<p><strong>当前状态：</strong></p>
-<p>检查代码发现：</p>
-<ul>
-<li><code>/api/materials/{material_id}/original</code> 返回 <code>FileResponse</code></li>
-<li><code>/api/deliveries/{delivery_id}/download</code> 返回 <code>FileResponse</code></li>
-</ul>
-<p><strong>需要添加：</strong></p>
-<ol>
-<li>检查用户是否拥有案件访问权限</li>
-<li>检查交付记录是否属于当前用户</li>
-<li>添加短期签名 URL 支持</li>
-</ol>
-<p><strong>风险：</strong></p>
-<div class="risk">
-<ul>
-<li>修改下载逻辑可能影响现有功能</li>
-<li>需要充分测试下载场景</li>
-</ul>
-</div>
-<p><strong>状态：待实现 ⚠️</strong></p>
+  <div class="verdict">
+    <h3>建议：方案甲</h3>
+    <p>理由一：现有栈已支撑 v0.3.0 发布。</p>
+    <p>理由二：蓝图核心是设计规范。规范可用 CSS 变量落地。</p>
+    <p>理由三：迁移没有用户可见收益。</p>
+    <p>理由四：迁移会推迟核心功能。</p>
+    <p>理由五：桌面分发与离线优先是产品定位。现有栈更贴合。</p>
+  </div>
 
-<h2>建议</h2>
-<div class="recommendation">
-<p><strong>建议按以下顺序执行 R1 剩余任务：</strong></p>
-<ol>
-<li><strong>第一步：/files/ 鉴权（高优先级）</strong>
+  <h2>问题二：风险记录如何存储</h2>
+
+  <div class="facts">
+    <h3>背景 <span class="tag ok">已核实</span></h3>
+    <p>风险存在 <code>contract_review_versions.risks</code>。</p>
+    <p>该字段是 JSON 文本。</p>
+    <p>风险按 <code>risk_index</code> 编号。</p>
+    <p>决策存在 <code>review_risk_decisions</code>。</p>
+    <p>决策键是 <code>version_id</code> 加 <code>risk_index</code>。</p>
+    <p>现有代码没有条款表。</p>
+    <p>条款表计划在阶段 F1 新建。</p>
+    <p><code>clause_id</code> 依赖条款表。</p>
+    <p>没有条款表时，<code>clause_id</code> 只能为空。</p>
+  </div>
+
+  <div class="options">
+
+    <div class="option rec">
+      <h3>方案甲：新表加双写 <span class="rec-label">建议</span></h3>
+      <div class="row"><b>含义</b><span>新建 <code>review_issues</code> 表。</span></div>
+      <div class="row"><b>做法</b><span>生成风险时写两次。新表加条款外键。旧 JSON 保留。</span></div>
+      <div class="row"><b>差异</b><span>读取时先查新表。缺失时回退旧 JSON。</span></div>
+      <div class="row"><b>影响</b><span>可按条款查询。可做跨版本统计。可接审计日志。</span></div>
+      <div class="row"><b>风险</b><span>双写要保证一致。需要一致性测试。风险可控。</span></div>
+      <div class="row"><b>工期</b><span>中等。估算约两天。</span></div>
+    </div>
+
+    <div class="option">
+      <h3>方案乙：仅保留 JSON</h3>
+      <div class="row"><b>含义</b><span>不改存储结构。</span></div>
+      <div class="row"><b>做法</b><span>风险继续存在版本 JSON 内。</span></div>
+      <div class="row"><b>差异</b><span>改动最小。没有迁移。</span></div>
+      <div class="row"><b>影响</b><span>无法按条款查询。无法跨版本统计。</span></div>
+      <div class="row"><b>风险</b><span><code>risk_index</code> 变化会错位。现状已有此风险。</span></div>
+      <div class="row"><b>工期</b><span>最短。</span></div>
+      <div class="row"><b>适用</b><span>只做界面改版时。</span></div>
+    </div>
+
+    <div class="option">
+      <h3>方案丙：一次性迁移</h3>
+      <div class="row"><b>含义</b><span>历史风险全部迁入新表。</span></div>
+      <div class="row"><b>做法</b><span>迁移后删除 JSON 字段。</span></div>
+      <div class="row"><b>差异</b><span>数据结构最干净。</span></div>
+      <div class="row"><b>影响</b><span>旧数据只保留一种形态。</span></div>
+      <div class="row"><b>风险</b><span>旧解析材料没有条款树。回填 <code>clause_id</code> 不可靠。回滚困难。</span></div>
+      <div class="row"><b>工期</b><span>中等偏高。估算约三天。</span></div>
+      <div class="row"><b>适用</b><span>数据量小且可停机时。</span></div>
+    </div>
+
+  </div>
+
+  <div class="verdict">
+    <h3>建议：方案甲</h3>
+    <p>理由一：与阶段 F 的条款树衔接。</p>
+    <p>理由二：保留旧数据兼容。可回滚。</p>
+    <p>理由三：双写成本可控。测试可覆盖。</p>
+    <p>理由四：蓝图要求按条款溯源。方案乙做不到。</p>
+  </div>
+
+  <h2>问题三：期限提醒如何呈现</h2>
+
+  <div class="facts">
+    <h3>背景 <span class="tag ok">已核实</span></h3>
+    <p>当前没有 <code>deadlines</code> 表。</p>
+    <p>当前没有通知插件。</p>
+    <p><code>package.json</code> 没有通知依赖。</p>
+    <p><code>Cargo.toml</code> 没有通知插件。</p>
+    <p>权限文件也没有通知声明。</p>
+    <p>蓝图要求提前 30 天、7 天、1 天提醒。</p>
+    <p>Tauri 2 支持系统通知。</p>
+    <p>启用需要三处改动。</p>
+    <ul>
+      <li>新增 npm 包 <code>@tauri-apps/plugin-notification</code>。</li>
+      <li>新增 Rust 依赖 <code>tauri-plugin-notification</code>。</li>
+      <li>新增权限声明。</li>
+    </ul>
+    <p>macOS 首次会请求授权。</p>
+    <p>应用关闭时不会提醒。除非另设定时任务。</p>
+  </div>
+
+  <div class="options">
+
+    <div class="option rec">
+      <h3>方案甲：应用内加系统通知 <span class="rec-label">建议</span></h3>
+      <div class="row"><b>含义</b><span>侧边栏显示红点。到期前弹系统通知。</span></div>
+      <div class="row"><b>做法</b><span>启动时检查。每小时检查一次。按期限与规则去重。</span></div>
+      <div class="row"><b>差异</b><span>提醒可到达应用外。</span></div>
+      <div class="row"><b>影响</b><span>提醒更及时。授权失败时降级为徽标。</span></div>
+      <div class="row"><b>风险</b><span>用户可能拒绝授权。通知可能重复。可测可控。</span></div>
+      <div class="row"><b>工期</b><span>中等。估算约两天。</span></div>
+    </div>
+
+    <div class="option">
+      <h3>方案乙：仅应用内徽标</h3>
+      <div class="row"><b>含义</b><span>只在侧边栏提示。</span></div>
+      <div class="row"><b>做法</b><span>不引入原生依赖。不改权限文件。</span></div>
+      <div class="row"><b>差异</b><span>实现最简单。</span></div>
+      <div class="row"><b>影响</b><span>应用关闭时看不到提醒。</span></div>
+      <div class="row"><b>风险</b><span>容易错过期限。风险中等。</span></div>
+      <div class="row"><b>工期</b><span>最短。估算约半天。</span></div>
+      <div class="row"><b>适用</b><span>先做最小版本时。</span></div>
+    </div>
+
+  </div>
+
+  <div class="verdict">
+    <h3>建议：方案甲</h3>
+    <p>理由一：期限提醒的价值在及时。</p>
+    <p>理由二：通知插件是官方能力。文档齐全。</p>
+    <p>理由三：去重逻辑可测试。</p>
+    <p>理由四：授权失败可降级为徽标。不会阻断功能。</p>
+    <p>补充：若想先上线，可先做方案乙。后续再加通知。</p>
+  </div>
+
+  <h2>问题四：审批工作流做到什么程度</h2>
+
+  <div class="facts">
+    <h3>背景 <span class="tag ok">已核实</span></h3>
+    <p>审查版本状态有三个值。</p>
+    <p>三个值是 <code>draft</code>、<code>edited</code>、<code>confirmed</code>。</p>
+    <p>定义在 <code>contract_reviews.py</code>。</p>
+    <p>风险决策有接受、编辑、驳回三种。</p>
+    <p>决策表是 <code>review_risk_decisions</code>。</p>
+    <p>当前没有复核人字段。</p>
+    <p>当前没有审批时间线。</p>
+    <p>蓝图要求四态流程。</p>
+    <p>四态是待审、AI 扫描、人工复核、批准。</p>
+  </div>
+
+  <div class="options">
+
+    <div class="option rec">
+      <h3>方案甲：最小三态 <span class="rec-label">建议</span></h3>
+      <div class="row"><b>含义</b><span>增加三个审批状态。</span></div>
+      <div class="row"><b>做法</b><span>状态是 AI 扫描、人工复核、批准。审批状态单独存储。保留现有版本状态。</span></div>
+      <div class="row"><b>差异</b><span>不改动决策表。旧数据给默认值。</span></div>
+      <div class="row"><b>影响</b><span>单人流程够用。可留审批痕迹。</span></div>
+      <div class="row"><b>风险</b><span>状态映射要清晰。写测试可控制。</span></div>
+      <div class="row"><b>工期</b><span>短。估算约一天。</span></div>
+    </div>
+
+    <div class="option">
+      <h3>方案乙：完整审批状态机</h3>
+      <div class="row"><b>含义</b><span>状态可配置。支持多人会签。</span></div>
+      <div class="row"><b>做法</b><span>增加权限模型。增加配置界面。</span></div>
+      <div class="row"><b>差异</b><span>适合团队。当前是单用户场景。</span></div>
+      <div class="row"><b>影响</b><span>需要与协作决策一起设计。</span></div>
+      <div class="row"><b>风险</b><span>与 R5 协作暂缓的决策冲突。范围膨胀。</span></div>
+      <div class="row"><b>工期</b><span>约增加一周。估算值。</span></div>
+      <div class="row"><b>适用</b><span>团队版启动后。</span></div>
+    </div>
+
+    <div class="option">
+      <h3>方案丙：暂不做审批</h3>
+      <div class="row"><b>含义</b><span>保持现有三个版本状态。</span></div>
+      <div class="row"><b>做法</b><span>不改数据库。不改界面。</span></div>
+      <div class="row"><b>差异</b><span>改动最小。</span></div>
+      <div class="row"><b>影响</b><span>没有审批痕迹。</span></div>
+      <div class="row"><b>风险</b><span>不满足蓝图要求。风险低。</span></div>
+      <div class="row"><b>工期</b><span>零。</span></div>
+    </div>
+
+  </div>
+
+  <div class="verdict">
+    <h3>建议：方案甲</h3>
+    <p>理由一：当前是单用户场景。</p>
+    <p>理由二：三态满足基本留痕。</p>
+    <p>理由三：不与 R5 冲突。后续可扩展。</p>
+    <p>理由四：成本低。可与审计日志一起落地。</p>
+  </div>
+
+  <h2>四项建议汇总</h2>
+
+  <table>
+    <thead>
+      <tr><th>问题</th><th>建议</th><th>一句话理由</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>技术栈</td><td>保持现有技术栈</td><td>迁移收益低。现有栈贴合本地优先。</td></tr>
+      <tr><td>风险存储</td><td>新表加 JSON 双写</td><td>兼容旧数据。可回滚。可做条款溯源。</td></tr>
+      <tr><td>期限提醒</td><td>应用内加系统通知</td><td>提醒更及时。授权失败可降级。</td></tr>
+      <tr><td>审批工作流</td><td>最小三态</td><td>满足单人留痕。不与协作决策冲突。</td></tr>
+    </tbody>
+  </table>
+
+  <p class="small">说明：上表是建议。不是最终决定。四个问题相互独立。可以分别选择。</p>
+
+  <h2>核实依据</h2>
   <ul>
-  <li>检查当前下载路由是否有鉴权</li>
-  <li>添加案件权限检查</li>
-  <li>添加短期签名 URL 支持</li>
-  <li>测试下载功能</li>
+    <li><code>apps/workbench/frontend/package.json</code></li>
+    <li><code>apps/workbench/frontend/src-tauri/tauri.conf.json</code></li>
+    <li><code>apps/workbench/frontend/src-tauri/Cargo.toml</code></li>
+    <li><code>apps/workbench/backend/migrations.py</code></li>
+    <li><code>apps/workbench/backend/contract_reviews.py</code></li>
+    <li><code>NEXT_DEVELOPMENT_PLAN_V2.md</code></li>
   </ul>
-</li>
-<li><strong>第二步：Git 历史令牌清理（中优先级）</strong>
+
+  <h2>未核实事项 <span class="tag no">需注意</span></h2>
   <ul>
-  <li>备份当前仓库</li>
-  <li>使用 BFG 清理令牌</li>
-  <li>强制推送到远程</li>
+    <li>工期数字是估算。没有实测。</li>
+    <li>性能影响没有实测。</li>
+    <li>用户通知偏好未知。</li>
+    <li>历史风险数量没有统计。</li>
+    <li>蓝图字段与现有字段的逐项映射没有完成。</li>
+    <li>以上内容需在阶段 F 设计时确认。</li>
   </ul>
-</li>
-<li><strong>第三步：通知克隆者更新（中优先级）</strong>
-  <ul>
-  <li>检查 GitHub 克隆者列表</li>
-  <li>通过 Issues 发送通知</li>
-  </ul>
-</li>
-<li><strong>第四步：CSP 收紧（低优先级）</strong>
-  <ul>
-  <li>当前 CSP 已较严格</li>
-  <li>如需收紧，先测试再发布</li>
-  </ul>
-</li>
-</ol>
+
+  <p class="small">本文只提供事实与建议。请按你的判断作答。本文没有改动主会话。</p>
+
 </div>
-
-<h2>验证命令</h2>
-<pre><code># 检查下载路由是否有鉴权
-grep -r "/api/materials.*original\|/api/deliveries.*download" apps/workbench/backend/
-
-# 检查 Git 历史是否有明文令牌
-git log -p --all | grep -E "(abcd1234ef|local-internal-token|changeme|secret|token=)"
-
-# 检查 CSP 配置
-grep -A5 "_CSP" apps/workbench/backend/app.py</code></pre>
-
 </body>
 </html>

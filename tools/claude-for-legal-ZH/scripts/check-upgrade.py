@@ -49,7 +49,7 @@ def main() -> int:
     errors: list[str] = []
     marketplace = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text(encoding="utf-8"))
     registered = {plugin["name"] for plugin in marketplace["plugins"]}
-    if not NEW_DOMAINS <= registered:
+    if not registered >= NEW_DOMAINS:
         errors.append(f"marketplace missing {sorted(NEW_DOMAINS - registered)}")
 
     spec = importlib.util.spec_from_file_location("adapters", ROOT / "scripts/generate_codex_adapters.py")

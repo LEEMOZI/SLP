@@ -16,6 +16,9 @@ import ResearchPanel from './ResearchPanel';
 import SearchPanel from './SearchPanel';
 import TaskCenter from './TaskCenter';
 import TaskTemplatesPanel from './TaskTemplatesPanel';
+import DeadlinesView from './views/DeadlinesView';
+import AuditView from './views/AuditView';
+import PlaybookView from './views/PlaybookView';
 import TemplatesDialog from './TemplatesDialog';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
@@ -53,6 +56,9 @@ type View =
   | 'tasks'
   | 'clients'
   | 'templates'
+  | 'deadlines'
+  | 'audit-logs'
+  | 'playbook'
   | 'settings';
 
 type SidebarItem = {
@@ -61,6 +67,7 @@ type SidebarItem = {
   icon: string;
   group?: string;
   badge?: boolean;
+  route?: string;
 };
 
 const sidebarItems: SidebarItem[] = [
@@ -74,6 +81,9 @@ const sidebarItems: SidebarItem[] = [
   { id: 'tasks', label: '任务中心', icon: '✅' },
   { id: 'clients', label: '客户管理', icon: '👥' },
   { id: 'templates', label: '文书模板库', icon: '📄' },
+  { id: 'deadlines', label: '期限中心', icon: '⏰' },
+  { id: 'audit-logs', label: '审计日志', icon: '📜' },
+  { id: 'playbook', label: 'Playbook 管理', icon: '📋' },
   { id: 'settings', label: '设置', icon: '⚙️', badge: false },
 ];
 
@@ -91,6 +101,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [view, setView] = useState<View>('overview');
   const [workspaceTab, setWorkspaceTab] = useState<'materials' | 'search' | 'research' | 'contract' | 'litigation' | 'tasks'>('materials');
+  const [remindersCount, setRemindersCount] = useState<number>(0);
   const [retryTask, setRetryTask] = useState<TaskItem | null>(null);
   const [activeSummaryId, setActiveSummaryId] = useState<string | null>(null);
   const [stagedSources, setStagedSources] = useState<SourceReference[]>([]);
@@ -143,6 +154,16 @@ export default function App() {
     }
   }, []);
 
+
+  const loadReminders = useCallback(async () => {
+    try {
+      const result = await api.getUnreadRemindersCount();
+      setRemindersCount(result.count);
+    } catch {
+      // 提醒计数失败不阻塞其他操作
+    }
+  }, []);
+
   const loadClients = useCallback(async () => {
     try {
       setClients((await api.listClients()).items);
@@ -160,6 +181,9 @@ export default function App() {
   }, [loadReadiness]);
 
   useEffect(() => {
+    void loadReminders();
+  }, []);
+    useEffect(() => {
     void loadHome();
   }, [loadHome]);
 
@@ -433,6 +457,11 @@ export default function App() {
             <span className="sidebar-nav-icon">{item.icon}</span>
             <span>{item.label}</span>
             {item.badge && <span className="sidebar-badge">!</span>}
+            {item.id === 'deadlines' && remindersCount > 0 && (
+              <span className="sidebar-badge" style={{ backgroundColor: '#BB5D53', color: 'white' }}>
+                {remindersCount}
+              </span>
+            )}
           </button>
         ))}
 
@@ -946,6 +975,27 @@ export default function App() {
         return (
           <div className="view-content">
             <TemplatesDialog onClose={() => setTemplatesDialogOpen(false)} />
+          </div>
+        );
+
+      case 'deadlines':
+        return (
+          <div className="view-content">
+            <DeadlinesView />
+          </div>
+        );
+
+      case 'audit-logs':
+        return (
+          <div className="view-content">
+            <AuditView />
+          </div>
+        );
+
+      case 'playbook':
+        return (
+          <div className="view-content">
+            <PlaybookView />
           </div>
         );
 

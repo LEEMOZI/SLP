@@ -30,15 +30,14 @@ import posixpath
 import re
 import shutil
 import sys
-from typing import NoReturn
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import NoReturn
 from xml.parsers.expat import ExpatError
 
 import defusedxml.minidom
 from defusedxml.common import DefusedXmlException
-
 from office.helpers import opc_target, rezip, safe_extract
 
 MINIMAL_SLIDE_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
