@@ -266,3 +266,74 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+/* 引用来源 */
+.context-section-count {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background-color: #EEF5F3;
+  color: #12604F;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.context-source-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.context-source-item {
+  padding: 8px 10px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.context-source-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0F172A;
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.context-source-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #64748B;
+  min-width: 0;
+}
+
+.context-source-kind {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: #EFF6FF;
+  color: #1E40AF;
+}
+
+.context-source-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-source-locator {
+  flex: 0 0 auto;
+  color: #94A3B8;
+  font-variant-numeric: tabular-nums;
+}

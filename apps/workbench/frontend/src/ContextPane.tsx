@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import type { Deadline } from './types';
+import type { Deadline, SummarySource } from './types';
 import './ContextPane.css';
 
 export type ContextPaneView =
@@ -52,6 +52,8 @@ export default function ContextPane({
 }: Props) {
   const [tab, setTab] = useState<Tab>('context');
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
+  const [sources, setSources] = useState<SummarySource[]>([]);
+  const [sourcesLoading, setSourcesLoading] = useState(false);
   const [counts, setCounts] = useState<{ audit?: number; playbookActive?: number }>({});
   const [loading, setLoading] = useState(false);
 
@@ -73,6 +75,37 @@ export default function ContextPane({
         }
       } catch {
         if (!cancelled) setDeadlines([]);
+      }
+
+      // 引用来源：聚合本案最近 3 份研究摘要的 sources（按 kind+source_id 去重）
+      if (caseId) {
+        setSourcesLoading(true);
+        try {
+          const summaries = await api.listSummaries(caseId);
+          const recent = [...summaries.items]
+            .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))
+            .slice(0, 3);
+
+          const seen = new Set<string>();
+          const collected: SummarySource[] = [];
+          for (const item of recent) {
+            const detail = await api.getSummary(item.id);
+            for (const source of detail.sources) {
+              const key = `${source.kind}:${source.source_id}`;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              collected.push(source);
+            }
+          }
+          if (!cancelled) setSources(collected);
+        } catch {
+          if (!cancelled) setSources([]);
+        } finally {
+          if (!cancelled) setSourcesLoading(false);
+        }
+      } else {
+        setSources([]);
+        setSourcesLoading(false);
       }
 
       try {
@@ -225,10 +258,46 @@ export default function ContextPane({
           )}
 
           <section className="context-section">
-            <h3 className="context-section-title">引用来源</h3>
-            <div className="context-empty">
-              在检索结果中标记「加入研究」后，法条与判例会汇总到这里。
-            </div>
+            <h3 className="context-section-title">
+              引用来源
+              {sources.length > 0 && <span className="context-section-count">{sources.length}</span>}
+            </h3>
+            {sourcesLoading ? (
+              <div className="context-empty">读取中…</div>
+            ) : sources.length === 0 ? (
+              <div className="context-empty">
+                暂无来源。在「智能检索」中把结果加入研究，生成研究摘要后，这里会汇总可追溯的引用。
+              </div>
+            ) : (
+              <ul className="context-source-list">
+                {sources.slice(0, 12).map(source => {
+                  const locator = source.locator || {};
+                  const locatorText =
+                    (typeof locator.article === 'string' && locator.article) ||
+                    (typeof locator.page === 'string' && `第 ${locator.page} 页`) ||
+                    (typeof locator.paragraph === 'string' && `第 ${locator.paragraph} 段`) ||
+                    '';
+                  return (
+                    <li key={`${source.kind}:${source.source_id}`} className="context-source-item">
+                      <div className="context-source-title" title={source.title}>
+                        {source.title || '未命名来源'}
+                      </div>
+                      <div className="context-source-meta">
+                        <span className="context-source-kind">
+                          {source.kind === 'evidence' ? '检索' : '材料'}
+                        </span>
+                        {source.source_label && (
+                          <span className="context-source-label" title={source.source_label}>
+                            {source.source_label}
+                          </span>
+                        )}
+                        {locatorText && <span className="context-source-locator">{locatorText}</span>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
         </div>
       ) : (
