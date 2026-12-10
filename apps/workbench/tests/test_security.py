@@ -108,14 +108,14 @@ def test_good_host_passes(repository, monkeypatch):
     assert response.status_code == 200
 
 
-def test_sse_accepts_query_token(monkeypatch):
+def test_sse_accepts_query_token(repository, monkeypatch):
     """SSE 端点接受 ?token= 查询参数（EventSource 无法设请求头）"""
-    # 创建一个带 token 的 client
-    client = make_client(None, monkeypatch, token="s3cret-str0ng-token")
-    # 使用不存在的任务 ID 测试（认证在任务查找之前执行）
-    response = client.get("/api/tasks/nonexistent-task/stream", params={"token": "s3cret-str0ng-token"})
-    # SSE 端点接受 ?token= 查询参数，不应返回 401（认证通过，可能返回 404 任务不存在）
-    assert response.status_code != 401, "SSE 端点应接受 ?token= 查询参数"
+    # 带 token 的 client；用 tmp 仓库并进入上下文，确保 lifespan 建库（不依赖本机默认数据目录）
+    with make_client(repository, monkeypatch, token="s3cret-str0ng-token") as client:
+        # 使用不存在的任务 ID 测试（认证在任务查找之前执行）
+        response = client.get("/api/tasks/nonexistent-task/stream", params={"token": "s3cret-str0ng-token"})
+        # SSE 端点接受 ?token= 查询参数，不应返回 401（认证通过，可能返回 404 任务不存在）
+        assert response.status_code != 401, "SSE 端点应接受 ?token= 查询参数"
 
 
 def test_index_injects_token_meta(repository, monkeypatch, tmp_path):
