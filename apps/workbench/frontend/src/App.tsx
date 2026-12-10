@@ -24,6 +24,7 @@ import SidebarV2 from './SidebarV2';
 import ContextPane from './ContextPane';
 import LegalCommandPalette from './LegalCommandPalette';
 import ExtractionTablesView from './views/ExtractionTablesView';
+import KnowledgeView from './views/KnowledgeView';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
 import type {
@@ -65,6 +66,7 @@ type View =
   | 'deadlines'
   | 'audit-logs'
   | 'playbook'
+  | 'knowledge'
   | 'settings';
 
 type NavEntry = {
@@ -121,6 +123,7 @@ const NAV_DOMAINS: NavDomain[] = [
       { id: 'deadlines', label: '期限中心' },
       { id: 'audit-logs', label: '审计日志' },
       { id: 'playbook', label: 'Playbook 管理' },
+      { id: 'knowledge', label: '跨案知识库' },
     ],
   },
   {
@@ -884,6 +887,13 @@ export default function App() {
                 </div>
               </div>
             )}
+          </div>
+        );
+
+      case 'knowledge':
+        return (
+          <div className="view-content">
+            <KnowledgeView />
           </div>
         );
 

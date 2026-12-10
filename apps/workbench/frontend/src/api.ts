@@ -369,6 +369,20 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  // ---- 跨案知识库 ----
+  searchKnowledge: (q: string, limit = 20) =>
+    request<
+      Array<{
+        kind: 'material_segment' | 'evidence';
+        source_id: string;
+        case_id: string;
+        case_name: string;
+        title: string;
+        source_label: string;
+        locator: Record<string, unknown>;
+        snippet: string;
+      }>
+    >(`/api/knowledge/search?q=${encodeURIComponent(q)}&limit=${limit}`),
   // ---- Playbook 检查 ----
   runPlaybookCheck: (caseId: string, materialId: string, ourRole?: string) =>
     request<{

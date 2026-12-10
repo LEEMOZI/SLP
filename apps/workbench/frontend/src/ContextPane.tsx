@@ -22,6 +22,7 @@ export type ContextPaneView =
   | 'deadlines'
   | 'audit-logs'
   | 'playbook'
+  | 'knowledge'
   | 'settings';
 
 interface Props {

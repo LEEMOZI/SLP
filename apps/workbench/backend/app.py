@@ -112,6 +112,7 @@ from .extraction_tables import ExtractionTableRepository
 from .health import HealthChecker, ReadinessReport
 from .home import Home, HomeCounts
 from .integrations import CapabilityError, CapabilityGateway, sanitize_capabilities
+from .knowledge import KnowledgeRepository
 from .litigation_documents import (
     LitigationDocumentConfirmationError,
     LitigationDocumentCreate,
@@ -277,6 +278,7 @@ def create_app(
     client_repository = ClientRepository(repository.db_path)
     deadline_repository = DeadlineRepository(repository.db_path)
     extraction_repository = ExtractionTableRepository(repository.db_path)
+    knowledge_repository = KnowledgeRepository(repository.db_path)
     audit_repository = AuditLogRepository(repository.db_path)
     playbook_repository = PlaybookRepository(repository.db_path)
     playbook_checker = PlaybookChecker(repository.db_path)
@@ -1873,6 +1875,15 @@ def create_app(
             )
         except LookupError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
+
+    # ---------------- 跨案知识库 ----------------
+    @app.get("/api/knowledge/search")
+    def search_knowledge(
+        q: str = Query(default="", max_length=200),
+        limit: int = Query(default=20, ge=1, le=50),
+    ):
+        """在全部案件的材料段落与检索证据中做关键词检索。"""
+        return knowledge_repository.search(q, limit=limit)
 
     # ---------------- 案内助手 ----------------
     @app.post("/api/cases/{case_id}/assistant")
