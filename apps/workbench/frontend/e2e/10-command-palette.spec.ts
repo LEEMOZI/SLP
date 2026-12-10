@@ -34,8 +34,8 @@ test.describe('命令面板', () => {
     await page.goto('/');
     await page.keyboard.press('Control+k');
     const items = page.locator('.legal-command-palette li');
-    // 16 个导航入口 + 新建案件 + 切换右栏
-    await expect(items).toHaveCount(18);
+    // 17 个导航入口 + 新建案件 + 切换右栏
+    await expect(items).toHaveCount(19);
     await expect(page.locator('.legal-command-palette li', { hasText: '新建案件' })).toHaveCount(1);
   });
 });

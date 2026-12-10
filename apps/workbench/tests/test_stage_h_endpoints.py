@@ -181,3 +181,70 @@ class TestDeadlineTaskLink:
         assert created["task_id"] is None
         assert created["task_title"] is None
         assert created["task_status"] is None
+
+
+class TestExtractionTables:
+    """C1 审查表：建表 / 写格 / 读表 / 删除"""
+
+    def _create(self, client, case_id):
+        response = client.post(
+            f"/api/cases/{case_id}/extraction-tables",
+            json={
+                "name": "合同关键条款",
+                "columns": [{"key": "amount", "label": "金额"}, {"key": "term", "label": "履行期"}],
+            },
+        )
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    def test_roundtrip(self, client):
+        case_id = _create_case(client, "审查表演示")
+        table = self._create(client, case_id)
+        assert len(table["columns"]) == 2
+
+        listed = client.get(f"/api/cases/{case_id}/extraction-tables")
+        assert listed.status_code == 200
+        assert len(listed.json()) == 1
+
+        cell = client.put(
+            f"/api/extraction-tables/{table['id']}/cells",
+            json={
+                "row_key": "mat-1",
+                "row_label": "采购合同.pdf",
+                "column_key": "amount",
+                "value": "120 万元",
+            },
+        )
+        assert cell.status_code == 200
+        assert cell.json()["value"] == "120 万元"
+
+        detail = client.get(f"/api/extraction-tables/{table['id']}")
+        assert detail.status_code == 200
+        assert len(detail.json()["cells"]) == 1
+
+        assert client.delete(f"/api/extraction-tables/{table['id']}").status_code == 204
+        assert client.get(f"/api/extraction-tables/{table['id']}").status_code == 404
+
+    def test_requires_name_and_columns(self, client):
+        case_id = _create_case(client, "审查表校验")
+        assert (
+            client.post(f"/api/cases/{case_id}/extraction-tables", json={"columns": [{"key": "a"}]}).status_code == 422
+        )
+        assert client.post(f"/api/cases/{case_id}/extraction-tables", json={"name": "表"}).status_code == 422
+
+    def test_upsert_updates_existing_cell(self, client):
+        case_id = _create_case(client, "审查表更新")
+        table = self._create(client, case_id)
+        payload = {
+            "row_key": "mat-1",
+            "row_label": "合同",
+            "column_key": "amount",
+            "value": "100",
+        }
+        client.put(f"/api/extraction-tables/{table['id']}/cells", json=payload)
+        payload["value"] = "150"
+        client.put(f"/api/extraction-tables/{table['id']}/cells", json=payload)
+
+        cells = client.get(f"/api/extraction-tables/{table['id']}").json()["cells"]
+        assert len(cells) == 1
+        assert cells[0]["value"] == "150"

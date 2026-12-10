@@ -17,6 +17,7 @@ const DOMAINS: Array<{ index: number; name: string; entries: string[] }> = [
       '诉讼文书',
       '案件事实',
       '模板任务',
+      '审查表',
       '任务中心',
     ],
   },

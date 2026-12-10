@@ -898,3 +898,27 @@ export interface LitigationDocumentCreate {
   facts: string;
   focus_points: string;
 }
+
+// ---- C1 审查表 ----
+export interface ExtractionColumn {
+  key: string;
+  label: string;
+}
+
+export interface ExtractionTable {
+  id: string;
+  case_id: string;
+  name: string;
+  columns: ExtractionColumn[];
+  created_at: string;
+}
+
+export interface ExtractionCell {
+  row_key: string;
+  row_label: string;
+  column_key: string;
+  value: string | null;
+  source_id: string | null;
+  locator: Record<string, unknown> | null;
+  updated_at: string | null;
+}

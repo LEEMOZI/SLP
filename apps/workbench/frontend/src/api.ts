@@ -57,6 +57,8 @@ import type {
   TimelinePage,
   Deadline,
   AuditLog,
+  ExtractionTable,
+  ExtractionCell,
   PlaybookRule,
 } from "./types";
 
@@ -367,6 +369,38 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  // ---- 审查表 ----
+  listExtractionTables: (caseId: string) =>
+    request<ExtractionTable[]>(`/api/cases/${caseId}/extraction-tables`),
+  createExtractionTable: (
+    caseId: string,
+    payload: { name: string; columns: Array<{ key: string; label: string }> },
+  ) =>
+    request<ExtractionTable>(`/api/cases/${caseId}/extraction-tables`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getExtractionTable: (tableId: string) =>
+    request<{ table: ExtractionTable; cells: ExtractionCell[] }>(
+      `/api/extraction-tables/${tableId}`,
+    ),
+  upsertExtractionCell: (
+    tableId: string,
+    payload: {
+      row_key: string;
+      row_label: string;
+      column_key: string;
+      value: string;
+      source_id?: string;
+      locator?: Record<string, unknown>;
+    },
+  ) =>
+    request<ExtractionCell>(`/api/extraction-tables/${tableId}/cells`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteExtractionTable: (tableId: string) =>
+    request<void>(`/api/extraction-tables/${tableId}`, { method: "DELETE" }),
   // ---- 案内助手 ----
   askAssistant: (caseId: string, question: string) =>
     request<{

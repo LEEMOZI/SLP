@@ -47,7 +47,7 @@ class SummaryGenerationError(Exception):
 
 # LM Studio 代理默认值（Mac Studio 本地部署）
 _DEFAULT_BASE_URL = "http://127.0.0.1:1235/v1"
-_DEFAULT_MODEL = "qwen/qwen3.6-35b-a3b"
+_DEFAULT_MODEL = "qwen4-35b-a3b"
 _DEFAULT_QUALITY_MODEL = "qwen/qwen3.8-27b"
 _DEFAULT_API_KEY = "lm-studio"
 

@@ -21,6 +21,7 @@ MIGRATION_VERSIONS = {
     16: "deadlines_audit_logs_playbook",
     17: "review_issues_add_created_at",
     18: "deadlines_task_link",
+    19: "extraction_tables",
 }
 
 
@@ -788,4 +789,37 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (18, MIGRATION_VERSIONS[18]),
+        )
+    if 19 not in applied:
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS extraction_tables (
+                id TEXT PRIMARY KEY,
+                case_id TEXT NOT NULL REFERENCES cases(id),
+                name TEXT NOT NULL,
+                columns TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_extraction_tables_case
+            ON extraction_tables(case_id, created_at);
+
+            CREATE TABLE IF NOT EXISTS extraction_cells (
+                id TEXT PRIMARY KEY,
+                table_id TEXT NOT NULL REFERENCES extraction_tables(id),
+                row_key TEXT NOT NULL,
+                row_label TEXT NOT NULL,
+                column_key TEXT NOT NULL,
+                value TEXT,
+                source_id TEXT,
+                locator TEXT,
+                updated_at TEXT NOT NULL,
+                UNIQUE(table_id, row_key, column_key)
+            );
+            CREATE INDEX IF NOT EXISTS idx_extraction_cells_table
+            ON extraction_cells(table_id, row_key);
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (19, MIGRATION_VERSIONS[19]),
         )

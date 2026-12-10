@@ -108,6 +108,7 @@ from .document_templates import (
 from .document_templates import (
     TemplateList as DocumentTemplateList,
 )
+from .extraction_tables import ExtractionTableRepository
 from .health import HealthChecker, ReadinessReport
 from .home import Home, HomeCounts
 from .integrations import CapabilityError, CapabilityGateway, sanitize_capabilities
@@ -274,6 +275,7 @@ def create_app(
     repository = repository or CaseRepository(data_dir / "workbench.db")
     client_repository = ClientRepository(repository.db_path)
     deadline_repository = DeadlineRepository(repository.db_path)
+    extraction_repository = ExtractionTableRepository(repository.db_path)
     audit_repository = AuditLogRepository(repository.db_path)
     playbook_repository = PlaybookRepository(repository.db_path)
     consultation_repository = ConsultationRepository(repository.db_path)
@@ -1796,6 +1798,63 @@ def create_app(
             diff_snapshot=payload.get("diff_snapshot"),
         )
         return log.to_dict()
+
+    # ---------------- 审查表（Review Tables） ----------------
+    @app.get("/api/cases/{case_id}/extraction-tables", response_model=list[dict])
+    def list_extraction_tables(case_id: str):
+        return [table.to_dict() for table in extraction_repository.list_by_case(case_id)]
+
+    @app.post("/api/cases/{case_id}/extraction-tables", response_model=dict, status_code=201)
+    def create_extraction_table(case_id: str, payload: dict):
+        name = str(payload.get("name") or "").strip()
+        raw_columns = payload.get("columns") or []
+        if not name:
+            raise HTTPException(status_code=422, detail="name 不能为空")
+        if not isinstance(raw_columns, list) or not raw_columns:
+            raise HTTPException(status_code=422, detail="columns 至少需要一个字段")
+
+        columns: list[dict[str, str]] = []
+        for index, item in enumerate(raw_columns, start=1):
+            if not isinstance(item, dict):
+                raise HTTPException(status_code=422, detail="columns 格式应为对象数组")
+            key = str(item.get("key") or f"col_{index}").strip()
+            label = str(item.get("label") or key).strip()
+            columns.append({"key": key, "label": label})
+
+        table = extraction_repository.create(case_id=case_id, name=name, columns=columns)
+        return table.to_dict()
+
+    @app.get("/api/extraction-tables/{table_id}", response_model=dict)
+    def get_extraction_table(table_id: str):
+        table = extraction_repository.get(table_id)
+        if table is None:
+            raise HTTPException(status_code=404, detail="审查表不存在")
+        return {"table": table.to_dict(), "cells": [c.to_dict() for c in extraction_repository.list_cells(table_id)]}
+
+    @app.put("/api/extraction-tables/{table_id}/cells", response_model=dict)
+    def upsert_extraction_cell(table_id: str, payload: dict):
+        if extraction_repository.get(table_id) is None:
+            raise HTTPException(status_code=404, detail="审查表不存在")
+        row_key = str(payload.get("row_key") or "").strip()
+        column_key = str(payload.get("column_key") or "").strip()
+        if not row_key or not column_key:
+            raise HTTPException(status_code=422, detail="row_key 与 column_key 为必填")
+        cell = extraction_repository.upsert_cell(
+            table_id=table_id,
+            row_key=row_key,
+            row_label=str(payload.get("row_label") or row_key),
+            column_key=column_key,
+            value=payload.get("value"),
+            source_id=payload.get("source_id"),
+            locator=payload.get("locator"),
+        )
+        return cell.to_dict()
+
+    @app.delete("/api/extraction-tables/{table_id}", status_code=204)
+    def delete_extraction_table(table_id: str):
+        if not extraction_repository.delete(table_id):
+            raise HTTPException(status_code=404, detail="审查表不存在")
+        return None
 
     # ---------------- 案内助手 ----------------
     @app.post("/api/cases/{case_id}/assistant")

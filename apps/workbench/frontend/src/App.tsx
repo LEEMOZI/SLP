@@ -23,6 +23,7 @@ import TemplatesDialog from './TemplatesDialog';
 import SidebarV2 from './SidebarV2';
 import ContextPane from './ContextPane';
 import LegalCommandPalette from './LegalCommandPalette';
+import ExtractionTablesView from './views/ExtractionTablesView';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
 import type {
@@ -57,6 +58,7 @@ type View =
   | 'litigation'
   | 'facts'
   | 'template-tasks'
+  | 'extraction-tables'
   | 'tasks'
   | 'clients'
   | 'templates'
@@ -105,6 +107,7 @@ const NAV_DOMAINS: NavDomain[] = [
       { id: 'litigation', label: '诉讼文书', needsCase: true },
       { id: 'facts', label: '案件事实', needsCase: true },
       { id: 'template-tasks', label: '模板任务', needsCase: true },
+      { id: 'extraction-tables', label: '审查表', needsCase: true },
       { id: 'tasks', label: '任务中心' },
     ],
   },
@@ -755,6 +758,7 @@ export default function App() {
       case 'litigation':
       case 'facts':
       case 'template-tasks':
+      case 'extraction-tables':
         return (
           <div className="view-content">
             {selectedCase ? (
@@ -832,6 +836,12 @@ export default function App() {
                       caseId={selectedCase.id}
                       archived={Boolean(selectedCase.archived_at)}
                       refreshToken={researchRefreshToken}
+                    />
+                  )}
+                  {view === 'extraction-tables' && (
+                    <ExtractionTablesView
+                      caseId={selectedCase.id}
+                      archived={Boolean(selectedCase.archived_at)}
                     />
                   )}
                   {view === 'template-tasks' && !selectedCase.archived_at && (

@@ -15,6 +15,7 @@ export type ContextPaneView =
   | 'litigation'
   | 'facts'
   | 'template-tasks'
+  | 'extraction-tables'
   | 'tasks'
   | 'clients'
   | 'templates'

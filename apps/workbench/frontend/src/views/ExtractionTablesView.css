@@ -1,0 +1,28 @@
+.extraction-main { display: flex; flex-direction: column; gap: 16px; }
+.extraction-header { display: flex; align-items: baseline; gap: 12px; }
+.extraction-header h2 { margin: 0; font-size: 20px; color: #0F172A; }
+.extraction-sub { font-size: 12px; color: #64748B; }
+.extraction-notice { font-size: 12px; color: #12604F; }
+.extraction-layout { display: flex; gap: 16px; min-height: 420px; }
+.extraction-sidebar { width: 280px; flex: 0 0 280px; display: flex; flex-direction: column; gap: 12px; }
+.extraction-create { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; }
+.extraction-table-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.extraction-table-item { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid #E2E8F0; border-radius: 8px; background: #FFFFFF; cursor: pointer; }
+.extraction-table-item:hover { border-color: #CBD5E1; background: #F8FAFC; }
+.extraction-table-item.active { border-color: #176B5D; background: #EEF5F3; }
+.extraction-table-name { font-size: 13px; font-weight: 600; color: #0F172A; }
+.extraction-table-meta { font-size: 11px; color: #64748B; }
+.extraction-canvas { flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.extraction-canvas-header { display: flex; align-items: center; justify-content: space-between; }
+.extraction-canvas-header h3 { margin: 0; font-size: 15px; color: #0F172A; }
+.extraction-grid-wrap { overflow: auto; }
+.extraction-grid { border-collapse: collapse; width: 100%; font-size: 12px; }
+.extraction-grid th, .extraction-grid td { border: 1px solid #E2E8F0; padding: 6px 8px; text-align: left; vertical-align: top; }
+.extraction-grid thead th { background: #F8FAFC; font-weight: 600; color: #334155; white-space: nowrap; }
+.extraction-grid tbody th { background: #FCFDFE; font-weight: 600; color: #0F172A; min-width: 140px; }
+.extraction-cell-input { width: 100%; min-width: 120px; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; font-size: 12px; }
+.extraction-cell-input:hover { border-color: #E2E8F0; }
+.extraction-cell-input:focus { border-color: #176B5D; outline: none; background: #FFFFFF; }
+.extraction-source { display: inline-block; margin-top: 4px; padding: 0 6px; border-radius: 999px; background: #EEF5F3; color: #12604F; font-size: 10px; }
+.extraction-add-row { display: flex; gap: 8px; }
+.extraction-empty, .extraction-loading, .extraction-empty-cell { color: #94A3B8; font-size: 12px; padding: 12px; }
