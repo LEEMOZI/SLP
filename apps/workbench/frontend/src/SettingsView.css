@@ -149,3 +149,39 @@
 .model-test.ok { border: 1px solid #BBF7D0; background: #F0FDF4; color: #166534; }
 .model-test.bad { border: 1px solid #FECACA; background: #FEF2F2; color: #991B1B; }
 .model-test-list { color: #64748B; font-size: 11px; line-height: 1.6; word-break: break-all; }
+
+/* 模型选项卡 */
+.model-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #EEF1F5;
+}
+.model-tab {
+  position: relative;
+  padding: 6px 14px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .16s ease, background-color .16s ease, color .16s ease;
+}
+.model-tab:hover { border-color: #C3D0DD; color: #0F172A; }
+.model-tab.active {
+  border-color: #176B5D;
+  background: #EEF5F3;
+  color: #12604F;
+}
+.model-tab-dot {
+  display: inline-block;
+  width: 5px; height: 5px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #176B5D;
+  vertical-align: middle;
+}
+.model-tabs-hint { margin-left: auto; font-size: 11px; color: #94A3B8; }

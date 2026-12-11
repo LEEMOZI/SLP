@@ -13,7 +13,7 @@ test.describe('设置页', () => {
     await openSettings(page);
     await expect(page.locator('.settings-card')).toHaveCount(5);
 
-    for (const title of ['服务状态', '软件更新', '数据与备份', '关于', '本地模型']) {
+    for (const title of ['服务状态', '软件更新', '数据与备份', '关于', '模型配置']) {
       await expect(page.locator('.settings-card-heading h2', { hasText: title })).toHaveCount(1);
     }
     // 每个分组标题前都有图标
@@ -68,14 +68,31 @@ test.describe('设置页', () => {
   });
 });
 
-test.describe('本地模型配置', () => {
+test.describe('模型配置', () => {
+  test('本地/云端两个选项卡可切换', async ({ page }) => {
+    await openSettings(page);
+    const card = page.locator('.model-settings');
+    const tabs = card.locator('.model-tab');
+    await expect(tabs).toHaveCount(2);
+    await expect(tabs.nth(0)).toHaveText(/本地模型/);
+    await expect(tabs.nth(1)).toHaveText(/云端模型/);
+
+    // 默认本地：地址指向本机
+    const baseUrl = card.locator('.model-field input').first();
+    await expect(baseUrl).toHaveValue(/127\.0\.0\.1/);
+
+    await tabs.nth(1).click();
+    await expect(baseUrl).toHaveValue(/^https:\/\//);
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('设置页包含模型配置四项与操作按钮', async ({ page }) => {
     await openSettings(page);
     const card = page.locator('.model-settings');
     await expect(card).toBeVisible();
     await expect(card.locator('.model-field')).toHaveCount(4);
     await expect(card.locator('button', { hasText: '测试连接' })).toBeVisible();
-    await expect(card.locator('button', { hasText: '保存配置' })).toBeVisible();
+    await expect(card.locator('button', { hasText: '保存并切换到该模型' })).toBeVisible();
   });
 
   test('测试连接失败时给出可读提示', async ({ page }) => {

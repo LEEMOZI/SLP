@@ -133,12 +133,34 @@ export default function DeadlinesView() {
     <main className="deadlines-main">
         <div className="deadlines-header">
           <h1>期限中心</h1>
-          <button
-            className="btn-primary"
-            onClick={() => setShowCreateModal(true)}
-          >
-            创建期限
-          </button>
+          <div className="deadlines-header-actions">
+            <button
+              className="btn-secondary"
+              type="button"
+              onClick={async () => {
+                try {
+                  const ics = await api.exportDeadlinesIcs(filterCase || undefined);
+                  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const anchor = document.createElement('a');
+                  anchor.href = url;
+                  anchor.download = 'slp-deadlines.ics';
+                  anchor.click();
+                  URL.revokeObjectURL(url);
+                } catch (cause) {
+                  alert(cause instanceof Error ? cause.message : '导出失败');
+                }
+              }}
+            >
+              导出 .ics
+            </button>
+            <button
+              className="btn-primary"
+              onClick={() => setShowCreateModal(true)}
+            >
+              创建期限
+            </button>
+          </div>
         </div>
 
         <div className="deadlines-filter">

@@ -414,28 +414,32 @@ export const api = {
     }),
   deleteWorkflowRun: (runId: string) =>
     request<void>(`/api/workflow-runs/${runId}`, { method: "DELETE" }),
-  // ---- 本地模型配置 ----
+  // ---- 模型配置（本地 / 云端） ----
   getModelSettings: () =>
     request<{
-      base_url: string;
-      model: string;
-      quality_model: string;
-      timeout_s: number;
-      api_key_set: boolean;
-      api_key_hint: string;
+      mode: 'local' | 'cloud';
+      local: {
+        base_url: string; model: string; quality_model: string;
+        timeout_s: number; api_key_set: boolean; api_key_hint: string;
+      };
+      cloud: {
+        base_url: string; model: string; quality_model: string;
+        timeout_s: number; api_key_set: boolean; api_key_hint: string;
+      };
     }>("/api/settings/model"),
   saveModelSettings: (payload: {
-    base_url: string;
-    model: string;
-    quality_model: string;
-    api_key?: string;
-    timeout_s?: number;
+    mode: 'local' | 'cloud';
+    local?: { base_url: string; model: string; quality_model: string; api_key?: string; timeout_s?: number };
+    cloud?: { base_url: string; model: string; quality_model: string; api_key?: string; timeout_s?: number };
   }) =>
-    request<{ base_url: string; model: string; quality_model: string }>("/api/settings/model", {
+    request<{ mode: 'local' | 'cloud' }>("/api/settings/model", {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
-  testModelSettings: (payload: { base_url: string; model: string; quality_model: string; api_key?: string }) =>
+  testModelSettings: (payload: {
+    mode: 'local' | 'cloud';
+    profile: { base_url: string; model: string; quality_model: string; api_key?: string };
+  }) =>
     request<{ ok: boolean; message: string; models: string[]; missing?: string[] }>(
       "/api/settings/model/test",
       { method: "POST", body: JSON.stringify(payload) },
@@ -448,6 +452,17 @@ export const api = {
       "/api/cases/import",
       { method: "POST", body: JSON.stringify({ package: pkg }) },
     ),
+  // ---- 期限导出 .ics ----
+  exportDeadlinesIcs: async (caseId?: string): Promise<string> => {
+    const url = `/api/deadlines/export.ics${caseId ? `?case_id=${encodeURIComponent(caseId)}` : ""}`;
+    const headers = new Headers();
+    if (INTERNAL_TOKEN) headers.set("X-SLP-Token", INTERNAL_TOKEN);
+    const response = await fetch(url, { headers });
+    if (!response.ok) {
+      throw new ApiRequestError("导出失败", response.status);
+    }
+    return response.text();
+  },
   // ---- 跨案知识库 ----
   searchKnowledge: (q: string, limit = 20) =>
     request<

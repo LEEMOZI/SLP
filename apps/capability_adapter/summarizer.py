@@ -54,14 +54,22 @@ _DEFAULT_API_KEY = "lm-studio"
 
 
 def _load_shared_config() -> dict:
-    """读取工作台「本地模型」设置页写入的共享配置；缺失时返回空字典。"""
+    """读取工作台设置页写入的共享配置；按 mode 取 local / cloud 档案。"""
     raw_path = os.getenv("SLP_MODEL_CONFIG_FILE", "").strip()
     path = Path(raw_path) if raw_path else Path.home() / ".slp-workbench" / "model_config.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    # 新结构：{mode, local, cloud}
+    if "local" in data or "cloud" in data:
+        mode = data.get("mode") if data.get("mode") in ("local", "cloud") else "local"
+        profile = data.get(mode)
+        return profile if isinstance(profile, dict) else {}
+    # 旧结构：扁平档案
+    return data
 
 
 @dataclass(frozen=True)

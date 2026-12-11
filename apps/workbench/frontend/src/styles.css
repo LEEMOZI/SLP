@@ -1618,3 +1618,5 @@ input[type="file"]::file-selector-button:hover {
   background: #BB5D53;
   box-shadow: 0 0 0 3px rgba(187, 93, 83, .14);
 }
+
+.deadlines-header-actions { display: flex; align-items: center; gap: 8px; }

@@ -17,7 +17,7 @@ from fastapi import (
     Request,
     UploadFile,
 )
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .audit import AuditLogRepository
@@ -113,6 +113,7 @@ from .document_templates import (
 from .extraction_tables import ExtractionTableRepository
 from .health import HealthChecker, ReadinessReport
 from .home import Home, HomeCounts
+from .ics_export import IcsExporter
 from .integrations import CapabilityError, CapabilityGateway, sanitize_capabilities
 from .knowledge import KnowledgeRepository
 from .litigation_documents import (
@@ -146,7 +147,7 @@ from .model_settings import (
     ModelSettingsRepository,
 )
 from .model_settings import (
-    public_view as model_public_view,
+    public_state as model_public_state,
 )
 from .model_settings import (
     test_connection as model_test_connection,
@@ -291,6 +292,7 @@ def create_app(
     deadline_repository = DeadlineRepository(repository.db_path)
     extraction_repository = ExtractionTableRepository(repository.db_path)
     knowledge_repository = KnowledgeRepository(repository.db_path)
+    ics_exporter = IcsExporter(repository.db_path)
     model_settings_repository = ModelSettingsRepository(repository.db_path)
     workflow_repository = WorkflowRepository(repository.db_path)
     audit_repository = AuditLogRepository(repository.db_path)
@@ -1914,21 +1916,27 @@ def create_app(
         except LookupError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
 
-    # ---------------- 本地模型配置 ----------------
+    # ---------------- 模型配置（本地 / 云端） ----------------
     @app.get("/api/settings/model")
     def get_model_settings():
-        return model_public_view(model_settings_repository.load())
+        return model_public_state(model_settings_repository.load())
 
     @app.put("/api/settings/model")
     def update_model_settings(payload: dict):
-        config = model_settings_repository.save(payload)
-        return model_public_view(config)
+        return model_public_state(model_settings_repository.save(payload))
 
     @app.post("/api/settings/model/test")
     def test_model_settings(payload: dict):
-        current = model_settings_repository.load()
-        merged = {**current, **{k: v for k, v in payload.items() if v not in (None, "")}}
-        return model_test_connection(merged)
+        state = model_settings_repository.load()
+        mode = payload.get("mode") if payload.get("mode") in ("local", "cloud") else state["mode"]
+        override = payload.get("profile")
+        profile = state[mode]
+        if isinstance(override, dict):
+            profile = {
+                **profile,
+                **{k: v for k, v in override.items() if not (isinstance(v, str) and not v.strip())},
+            }
+        return model_test_connection(profile)
 
     # ---------------- 案件包 ----------------
     @app.get("/api/cases/{case_id}/package")
@@ -2034,6 +2042,20 @@ def create_app(
         if not workflow_repository.delete_run(run_id):
             raise HTTPException(status_code=404, detail="工作流实例不存在")
         return None
+
+    # ---------------- 期限导出 .ics ----------------
+    @app.get("/api/deadlines/export.ics")
+    def export_deadlines_ics(case_id: str | None = Query(default=None)):
+        """导出期限为 iCalendar 文件，可双击导入 macOS / iCloud 日历。"""
+        content = ics_exporter.export(case_id)
+        return Response(
+            content=content,
+            media_type="text/calendar; charset=utf-8",
+            headers={
+                "Content-Disposition": 'attachment; filename="slp-deadlines.ics"',
+                "Cache-Control": "no-store",
+            },
+        )
 
     # ---------------- 跨案知识库 ----------------
     @app.get("/api/knowledge/search")
