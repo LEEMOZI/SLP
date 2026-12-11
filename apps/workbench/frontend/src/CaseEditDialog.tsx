@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import type { CaseItem, CaseUpdatePayload, ClientItem, Confidentiality } from './types';
+import { CASE_CATEGORIES } from './caseTaxonomy';
 
 interface Props {
   caseItem: CaseItem;
@@ -24,6 +25,10 @@ export default function CaseEditDialog({ caseItem, clients, busy, onSave, onClos
   const [opposingParty, setOpposingParty] = useState(caseItem.opposing_party);
   const [clientId, setClientId] = useState(caseItem.client_id ?? '');
   const [confidentiality, setConfidentiality] = useState<Confidentiality>(caseItem.confidentiality);
+  const [caseCategory, setCaseCategory] = useState(caseItem.case_category || '');
+  const [caseSubcategory, setCaseSubcategory] = useState(caseItem.case_subcategory || '');
+
+  const categoryNode = CASE_CATEGORIES.find(item => item.value === caseCategory);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -36,6 +41,8 @@ export default function CaseEditDialog({ caseItem, clients, busy, onSave, onClos
       opposing_party: opposingParty.trim(),
       client_id: clientId || null,
       confidentiality,
+      case_category: caseCategory,
+      case_subcategory: categoryNode && categoryNode.children.length > 0 ? caseSubcategory || null : null,
     });
   }
 
@@ -83,6 +90,46 @@ export default function CaseEditDialog({ caseItem, clients, busy, onSave, onClos
                 disabled={busy}
               />
             </div>
+            <div>
+              <label className="field-label" htmlFor="case-category">
+                案件分类
+              </label>
+              <select
+                id="case-category"
+                className="text-input"
+                value={caseCategory}
+                onChange={event => {
+                  const next = event.target.value;
+                  setCaseCategory(next);
+                  const node = CASE_CATEGORIES.find(item => item.value === next);
+                  setCaseSubcategory(node && node.children.length > 0 ? node.children[0].value : '');
+                }}
+                disabled={busy}
+              >
+                <option value="">未分类</option>
+                {CASE_CATEGORIES.map(item => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
+                ))}
+              </select>
+            </div>
+            {categoryNode && categoryNode.children.length > 0 && (
+              <div>
+                <label className="field-label" htmlFor="case-subcategory">
+                  子分类
+                </label>
+                <select
+                  id="case-subcategory"
+                  className="text-input"
+                  value={caseSubcategory}
+                  onChange={event => setCaseSubcategory(event.target.value)}
+                  disabled={busy}
+                >
+                  {categoryNode.children.map(child => (
+                    <option key={child.value} value={child.value}>{child.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="field-label" htmlFor="case-type">
                 案件类型

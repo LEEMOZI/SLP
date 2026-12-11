@@ -39,6 +39,8 @@ class CaseCreate(BaseModel):
     lead_user: str = Field(default="", max_length=80)
     opposing_party: str = Field(default="", max_length=160)
     confidentiality: Confidentiality = "normal"
+    case_category: str = Field(default="", max_length=40)
+    case_subcategory: str | None = Field(default=None, max_length=40)
 
     @field_validator(
         "name",
@@ -66,6 +68,8 @@ class CaseUpdate(BaseModel):
     lead_user: str | None = Field(default=None, max_length=80)
     opposing_party: str | None = Field(default=None, max_length=160)
     confidentiality: Confidentiality | None = None
+    case_category: str | None = Field(default=None, max_length=40)
+    case_subcategory: str | None = Field(default=None, max_length=40)
 
     @field_validator(
         "case_no",
@@ -97,6 +101,8 @@ class Case(BaseModel):
     lead_user: str = ""
     opposing_party: str = ""
     confidentiality: Confidentiality = "normal"
+    case_category: str = ""
+    case_subcategory: str | None = None
 
 
 class CaseList(BaseModel):
@@ -174,9 +180,10 @@ class CaseRepository:
                 INSERT INTO cases (
                     id, name, normalized_name, created_at, updated_at,
                     case_no, case_type, jurisdiction, stage, client_id,
-                    lead_user, opposing_party, confidentiality
+                    lead_user, opposing_party, confidentiality,
+                    case_category, case_subcategory
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     case_id,
@@ -192,6 +199,8 @@ class CaseRepository:
                     payload.lead_user,
                     payload.opposing_party,
                     payload.confidentiality,
+                    payload.case_category or "",
+                    payload.case_subcategory,
                 ),
             )
             # 单用户阶段：建唯一 owner 成员行，为多用户协作留模型

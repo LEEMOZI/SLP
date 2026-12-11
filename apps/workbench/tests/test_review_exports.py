@@ -86,28 +86,11 @@ def test_v7_migration_upgrades_delivery_tables(repository):
 
         # 幂等
         run_migrations(conn)
-        assert {row[0] for row in conn.execute("SELECT version FROM schema_migrations").fetchall()} == {
-            1,
-            2,
-            3,
-            4,
-            5,
-            6,
-            7,
-            8,
-            9,
-            10,
-            11,
-            12,
-            13,
-            14,
-            15,
-            16,
-            17,
-            18,
-            19,
-            20,
-        }
+        # 与迁移表对齐，避免每新增一版就改断言
+        from apps.workbench.backend.migrations import MIGRATION_VERSIONS
+
+        applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations").fetchall()}
+        assert applied == set(MIGRATION_VERSIONS)
 
 
 def test_v14_migration_drops_legacy_version_id_fk(repository):

@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .audit import AuditLogRepository
+from .case_categories import validate_category
 from .case_facts import (
     CaseFacts,
     FactSheet,
@@ -1659,8 +1660,16 @@ def create_app(
         )
 
     @app.get("/api/cases", response_model=CaseList)
-    def list_cases(include_archived: bool = Query(default=False)):
+    def list_cases(
+        include_archived: bool = Query(default=False),
+        category: str | None = Query(default=None),
+        subcategory: str | None = Query(default=None),
+    ):
         items = repository.list(include_archived=include_archived)
+        if category:
+            items = [item for item in items if item.case_category == category]
+        if subcategory:
+            items = [item for item in items if item.case_subcategory == subcategory]
         return CaseList(items=items, total=len(items))
 
     @app.post("/api/cases", response_model=Case, status_code=201)
@@ -1668,12 +1677,23 @@ def create_app(
         if payload.client_id is not None and client_repository.get_client(payload.client_id) is None:
             raise HTTPException(status_code=422, detail="客户不存在")
         try:
+            category, subcategory = validate_category(payload.case_category, payload.case_subcategory)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        payload = payload.model_copy(update={"case_category": category, "case_subcategory": subcategory})
+        try:
             return repository.create(payload)
         except CaseConflictError as error:
             raise HTTPException(status_code=409, detail="同名案件已存在，请使用其他名称") from error
 
     @app.patch("/api/cases/{case_id}", response_model=Case)
     def update_case(case_id: str, payload: CaseUpdate):
+        if "case_category" in payload.model_fields_set:
+            try:
+                category, subcategory = validate_category(payload.case_category, payload.case_subcategory)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+            payload = payload.model_copy(update={"case_category": category, "case_subcategory": subcategory})
         if "client_id" in payload.model_fields_set and payload.client_id is not None:
             if client_repository.get_client(payload.client_id) is None:
                 raise HTTPException(status_code=422, detail="客户不存在")

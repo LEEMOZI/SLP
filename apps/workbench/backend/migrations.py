@@ -23,6 +23,7 @@ MIGRATION_VERSIONS = {
     18: "deadlines_task_link",
     19: "extraction_tables",
     20: "workflow_templates",
+    21: "case_categories",
 }
 
 
@@ -864,3 +865,21 @@ def run_migrations(connection: sqlite3.Connection) -> None:
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (20, MIGRATION_VERSIONS[20]),
         )
+    if 21 not in applied:
+        # 部分测试库没有 cases 表（由 CaseRepository 建），此时跳过并留待下次应用
+        tables = {
+            row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+        if "cases" in tables:
+            columns = _columns(connection, "cases")
+            if "case_category" not in columns:
+                connection.execute("ALTER TABLE cases ADD COLUMN case_category TEXT NOT NULL DEFAULT ''")
+            if "case_subcategory" not in columns:
+                connection.execute("ALTER TABLE cases ADD COLUMN case_subcategory TEXT")
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_cases_category ON cases(case_category, case_subcategory)"
+            )
+            connection.execute(
+                "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+                (21, MIGRATION_VERSIONS[21]),
+            )

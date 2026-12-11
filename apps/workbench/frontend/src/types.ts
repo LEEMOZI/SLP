@@ -16,6 +16,8 @@ export interface CaseItem {
   lead_user: string;
   opposing_party: string;
   confidentiality: Confidentiality;
+  case_category: string;
+  case_subcategory: string | null;
 }
 
 export interface CaseUpdatePayload {
@@ -27,6 +29,8 @@ export interface CaseUpdatePayload {
   lead_user?: string;
   opposing_party?: string;
   confidentiality?: Confidentiality;
+  case_category?: string;
+  case_subcategory?: string | null;
 }
 
 export interface ClientItem {

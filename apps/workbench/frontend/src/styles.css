@@ -1552,3 +1552,35 @@ input[type="file"]::file-selector-button:hover {
   width: auto;
   min-width: 0;
 }
+
+/* 案件分类筛选与徽标 */
+.category-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.category-filter.sub { margin-top: 0; padding-left: 8px; border-left: 2px solid #EEF1F5; }
+.category-chip {
+  padding: 4px 10px;
+  border: 1px solid #E2E8F0;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .16s ease, background-color .16s ease, color .16s ease;
+}
+.category-chip:hover { border-color: #C3D0DD; color: #0F172A; }
+.category-chip.active { border-color: #176B5D; background: #EEF5F3; color: #12604F; font-weight: 600; }
+
+.case-category-badge {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 500;
+}
+.case-category-badge.annual_counsel { background: #EEF5F3; color: #12604F; }
+.case-category-badge.special_counsel { background: #EFF6FF; color: #1E40AF; }
+.case-category-badge.litigation_case { background: #FEF3C7; color: #92400E; }
+.case-category-badge.arbitration { background: #F5F3FF; color: #5B21B6; }

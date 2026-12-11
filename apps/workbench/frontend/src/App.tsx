@@ -29,6 +29,8 @@ import WorkflowView from './views/WorkflowView';
 import CasePackageView from './views/CasePackageView';
 import CasePickerPanel, { type ModuleIntro } from './CasePickerPanel';
 import SettingsView from './SettingsView';
+import CaseCreateDialog from './CaseCreateDialog';
+import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
 import type {
@@ -221,7 +223,8 @@ export default function App() {
   const [loadingCases, setLoadingCases] = useState(true);
   const [checkingHealth, setCheckingHealth] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [newCaseName, setNewCaseName] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('');
+  const [subFilter, setSubFilter] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -389,14 +392,21 @@ export default function App() {
     })();
   }, []);
 
-  async function handleCreate(event: FormEvent) {
-    event.preventDefault();
-    if (!newCaseName.trim()) return;
+  async function handleCreate(payload: {
+    name: string;
+    case_category: string;
+    case_subcategory: string | null;
+    case_no: string;
+  }) {
     setSubmitting(true);
     try {
-      const created = await api.createCase(newCaseName);
+      const created = await api.createCase({
+        name: payload.name,
+        case_category: payload.case_category,
+        case_subcategory: payload.case_subcategory,
+        case_no: payload.case_no,
+      });
       const opened = await api.openCase(created.id);
-      setNewCaseName('');
       setCreateDialogOpen(false);
       setSelectedCase(opened);
       setNotice(`案件"${created.name}"已创建`);
@@ -555,6 +565,13 @@ export default function App() {
   const clearRetryRequest = useCallback(() => setRetryTask(null), []);
   const activeCount = cases.filter(item => !item.archived_at).length;
 
+  const filteredCases = cases.filter(item => {
+    if (categoryFilter && item.case_category !== categoryFilter) return false;
+    if (subFilter && item.case_subcategory !== subFilter) return false;
+    return true;
+  });
+  const filterNode = CASE_CATEGORIES.find(item => item.value === categoryFilter);
+
   // 服务状态计算
   const serviceStatus = readiness?.services.reduce(
     (acc, svc) => {
@@ -691,6 +708,46 @@ export default function App() {
                 >
                   <span aria-hidden="true">＋</span> 新建案件
                 </button>
+                <div className="category-filter">
+                  <button
+                    type="button"
+                    className={`category-chip ${categoryFilter === '' ? 'active' : ''}`}
+                    onClick={() => {
+                      setCategoryFilter('');
+                      setSubFilter('');
+                    }}
+                  >
+                    全部
+                  </button>
+                  {CASE_CATEGORIES.map(item => (
+                    <button
+                      type="button"
+                      key={item.value}
+                      className={`category-chip ${categoryFilter === item.value ? 'active' : ''}`}
+                      onClick={() => {
+                        setCategoryFilter(item.value);
+                        setSubFilter('');
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                {filterNode && filterNode.children.length > 0 && (
+                  <div className="category-filter sub">
+                    {filterNode.children.map(child => (
+                      <button
+                        type="button"
+                        key={child.value}
+                        className={`category-chip ${subFilter === child.value ? 'active' : ''}`}
+                        onClick={() => setSubFilter(child.value)}
+                      >
+                        {child.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <label className="archive-filter">
                   <input
                     type="checkbox"
@@ -702,13 +759,13 @@ export default function App() {
                 <div className="case-list">
                   {loadingCases ? (
                     <div className="empty-state compact">正在加载案件…</div>
-                  ) : cases.length === 0 ? (
+                  ) : filteredCases.length === 0 ? (
                     <div className="empty-state compact">
                       <strong>{includeArchived ? '暂无案件' : '暂无进行中的案件'}</strong>
                       <span>创建案件后，可在这里继续工作。</span>
                     </div>
                   ) : (
-                    cases.map(item => (
+                    filteredCases.map(item => (
                       <button
                         className={`case-list-item ${selectedCase?.id === item.id ? 'selected' : ''} ${item.archived_at ? 'archived' : ''}`}
                         type="button"
@@ -725,6 +782,11 @@ export default function App() {
                         }}
                       >
                         <span className="case-list-title">{item.name}</span>
+                        {item.case_category && (
+                          <span className={`case-category-badge ${item.case_category.toLowerCase()}`}>
+                            {categoryPath(item.case_category, item.case_subcategory)}
+                          </span>
+                        )}
                         <span className="case-list-date">
                           {item.archived_at ? '已归档' : `更新于 ${new Intl.DateTimeFormat('zh-CN', {
                             year: 'numeric',
@@ -1103,6 +1165,14 @@ export default function App() {
   const showContextPane = contextPaneAvailable && !contextPaneCollapsed;
 
   return (
+    <>
+      {createDialogOpen && (
+        <CaseCreateDialog
+          busy={submitting}
+          onClose={() => setCreateDialogOpen(false)}
+          onCreate={payload => void handleCreate(payload)}
+        />
+      )}
     <AppShell
       rightPane={showContextPane ? (
         <ContextPane
@@ -1154,5 +1224,6 @@ export default function App() {
         commands={paletteCommands}
       />
     </AppShell>
+    </>
   );
 }

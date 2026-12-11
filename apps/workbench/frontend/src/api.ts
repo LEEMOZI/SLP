@@ -159,8 +159,15 @@ export const api = {
     }),
   listCases: (includeArchived: boolean) =>
     request<CaseList>(`/api/cases?include_archived=${includeArchived}`),
-  createCase: (name: string) =>
-    request<CaseItem>("/api/cases", { method: "POST", body: JSON.stringify({ name }) }),
+  createCase: (
+    payload:
+      | string
+      | { name: string; case_category?: string; case_subcategory?: string | null; case_no?: string },
+  ) =>
+    request<CaseItem>("/api/cases", {
+      method: "POST",
+      body: JSON.stringify(typeof payload === "string" ? { name: payload } : payload),
+    }),
   updateCase: (caseId: string, payload: CaseUpdatePayload) =>
     request<CaseItem>(`/api/cases/${caseId}`, { method: "PATCH", body: JSON.stringify(payload) }),
   caseTimeline: (caseId: string, cursor = 0, limit = 20, types?: string) => {
