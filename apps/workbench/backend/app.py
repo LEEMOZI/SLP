@@ -491,6 +491,11 @@ def create_app(
     async def readiness():
         return await health_checker.check()
 
+    @app.get("/api/meta")
+    def get_meta():
+        """应用元信息：供设置页显示真实版本，避免前端写死。"""
+        return {"name": app.title, "version": app.version}
+
     @app.get("/api/home", response_model=Home)
     async def home():
         """首页聚合（R2 第 3 项）：最近案件、进行中咨询、待办计数、服务状态。"""

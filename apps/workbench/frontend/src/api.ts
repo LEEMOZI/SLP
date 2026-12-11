@@ -143,6 +143,7 @@ export function createRequestKey() {
 }
 
 export const api = {
+  getMeta: () => request<{ name: string; version: string }>("/api/meta"),
   readiness: () => request<ReadinessReport>("/api/readiness"),
   home: () => request<HomeData>("/api/home"),
   capabilities: () => request<Capabilities>("/api/capabilities"),

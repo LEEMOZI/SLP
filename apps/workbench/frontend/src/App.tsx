@@ -28,6 +28,7 @@ import KnowledgeView from './views/KnowledgeView';
 import WorkflowView from './views/WorkflowView';
 import CasePackageView from './views/CasePackageView';
 import CasePickerPanel, { type ModuleIntro } from './CasePickerPanel';
+import SettingsView from './SettingsView';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
 import type {
@@ -1027,107 +1028,18 @@ export default function App() {
       case 'settings':
         return (
           <div className="view-content">
-            <div className="settings-container">
-              <div className="settings-section">
-                <h3 className="settings-section-title">服务状态</h3>
-                <div className="service-grid compact">
-                  {readiness?.services.map(service => (
-                    <article className="service-card compact" key={service.name}>
-                      <div className="service-card-top">
-                        <span
-                          className={`status-dot ${service.status === 'healthy' ? 'healthy' : 'unavailable'}`}
-                        />
-                        <span className={`service-status ${service.status}`}>
-                          {service.status === 'healthy' ? '正常' : '不可用'}
-                        </span>
-                      </div>
-                      <h4>{service.label}</h4>
-                      <p title={service.detail}>{service.detail}</p>
-                      <small>
-                        {service.name} · {service.latency_ms} ms
-                      </small>
-                    </article>
-                  ))}
-                </div>
-                <div className="settings-actions">
-                  <button
-                    className="button secondary"
-                    type="button"
-                    onClick={() => void loadReadiness()}
-                    disabled={checkingHealth}
-                  >
-                    {checkingHealth ? '正在检查…' : '重新检查'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="settings-section">
-                <h3 className="settings-section-title">软件更新</h3>
-                <div className="update-status">
-                  <span>当前版本：v0.3.1</span>
-                  <button
-                    className="button primary"
-                    type="button"
-                    onClick={runUpdateCheck}
-                    disabled={!!notice}
-                  >
-                    {notice ? '检查中…' : '检查更新'}
-                  </button>
-                </div>
-                {notice && (
-                  <div className={`message ${error ? 'error' : 'success'}`}>
-                    <span>{notice}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setError('');
-                        setNotice('');
-                      }}
-                      aria-label="关闭提示"
-                    >
-                      ×
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="settings-section">
-                <h3 className="settings-section-title">数据与备份</h3>
-                <div className="backup-info">
-                  <p>数据目录：~/.slp-workbench</p>
-                  <div className="settings-actions">
-                    <button
-                      className="button secondary"
-                      type="button"
-                      onClick={() => {
-                        // TODO: 实现备份功能
-                        setNotice('备份功能开发中');
-                      }}
-                    >
-                      备份数据
-                    </button>
-                    <button
-                      className="button secondary"
-                      type="button"
-                      onClick={() => {
-                        // TODO: 实现恢复功能
-                        setNotice('恢复功能开发中');
-                      }}
-                    >
-                      恢复数据
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="settings-section">
-                <h3 className="settings-section-title">关于</h3>
-                <div className="about-info">
-                  <p>版本：v0.3.1</p>
-                  <p>构建信息：本地开发版</p>
-                </div>
-              </div>
-            </div>
+            <SettingsView
+              services={readiness?.services ?? []}
+              checkingHealth={checkingHealth}
+              onRecheck={() => void loadReadiness()}
+              onCheckUpdate={runUpdateCheck}
+              notice={notice}
+              error={error}
+              onDismiss={() => {
+                setError('');
+                setNotice('');
+              }}
+            />
           </div>
         );
 
