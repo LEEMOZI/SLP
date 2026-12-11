@@ -49,10 +49,10 @@ test.describe('PDF 原文', () => {
     expect(upload.status(), await upload.text()).toBe(201);
 
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
+    await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
-    await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click();
+    await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
 
     // 选中最新的 PDF 材料

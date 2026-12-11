@@ -82,12 +82,12 @@ export default function SidebarV2({
         </div>
 
         <nav className="sidebar-v2-nav">
-          {primaryItems.map(item => (
+          {primaryItems.filter(item => !item.pinned).map(item => (
             <div
               key={item.id}
               className={`sidebar-v2-nav-item tone-${item.tone ?? 'slate'} ${currentView === item.id ? 'active' : ''} ${item.pinned ? 'pinned' : ''}`}
               onClick={() => item.route && onNavigate(item.route)}
-              title={item.label}
+              data-label={item.label}
               role="button"
               tabIndex={0}
             >
@@ -97,6 +97,21 @@ export default function SidebarV2({
           ))}
         </nav>
 
+        <nav className="sidebar-v2-footer">
+          {primaryItems.filter(item => item.pinned).map(item => (
+            <div
+              key={item.id}
+              className={`sidebar-v2-nav-item pinned tone-${item.tone ?? 'slate'} ${currentView === item.id ? 'active' : ''}`}
+              onClick={() => item.route && onNavigate(item.route)}
+              data-label={item.label}
+              role="button"
+              tabIndex={0}
+            >
+              <div className="sidebar-v2-nav-icon">{item.icon}</div>
+              {item.badge ? <span className="sidebar-v2-badge">{item.badge}</span> : null}
+            </div>
+          ))}
+        </nav>
       </div>
 
       {/* 二级栏 (230px，可折叠) */}

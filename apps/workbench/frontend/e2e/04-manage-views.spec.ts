@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 
 async function gotoManageItem(page: import('@playwright/test').Page, label: string) {
   await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item[title="管理"]').click(); // 管理域
+  await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click(); // 管理域
   await page.locator('.sidebar-v2-secondary-item', { hasText: label }).click();
 }
 

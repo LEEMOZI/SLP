@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 
 async function openSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item[title="设置"]').click();
+  await page.locator('.sidebar-v2-nav-item[data-label="设置"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: '设置' }).click();
 }
 

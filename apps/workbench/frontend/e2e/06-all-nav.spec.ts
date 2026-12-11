@@ -52,7 +52,7 @@ test.describe('全菜单可用性', () => {
         const errors = await collectErrors(page);
         await page.goto('/');
 
-        await page.locator(`.sidebar-v2-nav-item[title="${domain.name}"]`).click();
+        await page.locator(`.sidebar-v2-nav-item[data-label="${domain.name}"]`).click();
         await page
           .locator('.sidebar-v2-secondary-item', { hasText: entry })
           .first()

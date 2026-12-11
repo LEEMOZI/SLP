@@ -17,21 +17,21 @@ test.describe('应用外壳', () => {
     await expect(page.locator('aside.sidebar')).toHaveCount(0);
   });
 
-  test('一级栏 6 个域、二级栏随当前视图切换', async ({ page }) => {
+  test('一级栏 8 个域（含消息中心/帮助/设置）、二级栏随视图切换', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(6);
+    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(8);
 
     // 概览域：二级栏只有「概览」
     await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(1);
 
     // 切到「管理」域：二级栏应有 5 个条目
-    await page.locator('.sidebar-v2-nav-item[title="管理"]').click();
+    await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
     await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(5);
   });
 
   test('未选案件时案件工具仍可进入，并给出选案引导', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click(); // 案件工具域
+    await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click(); // 案件工具域
     await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
     // 不再禁用入口，而是渲染该模块自己的入口面板
     await expect(page.locator('.module-entry')).toBeVisible();
@@ -54,10 +54,10 @@ test.describe('布局不重叠', () => {
 test.describe('布局细节', () => {
   test('设置固定在左侧最底部', async ({ page }) => {
     await page.goto('/');
-    const settings = page.locator('.sidebar-v2-nav-item[title="设置"]');
+    const settings = page.locator('.sidebar-v2-nav-item[data-label="设置"]');
     await expect(settings).toHaveClass(/pinned/);
 
-    const other = page.locator('.sidebar-v2-nav-item[title="概览"]');
+    const other = page.locator('.sidebar-v2-nav-item[data-label="概览"]');
     const settingsBox = await settings.boundingBox();
     const otherBox = await other.boundingBox();
     expect(settingsBox!.y).toBeGreaterThan(otherBox!.y);
@@ -82,7 +82,7 @@ test.describe('布局细节', () => {
 });
 
 test.describe('顶栏案件信息', () => {
-  test('案号与编号跟案件名同一行', async ({ page }) => {
+  test('案号跟案件名同一行且不显示编号', async ({ page }) => {
     const name = `顶栏验收-${Date.now()}`;
     const created = await page.request.post('/api/cases', {
       data: { name, case_no: '2026-TOP-001' },
@@ -91,14 +91,15 @@ test.describe('顶栏案件信息', () => {
     const body = await created.json();
 
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
+    await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
 
     const title = page.locator('.topbar-title');
     await expect(title).toContainText(name);
     await expect(title).toContainText('案号：2026-TOP-001');
-    await expect(title).toContainText('编号：');
+    // 顶栏不再显示案件编号
+    await expect(title).not.toContainText('编号：');
 
     // 同一行：标题、案号、编号的 y 坐标一致
     const centers = await title.locator('.topbar-title-text, .topbar-meta-item').evaluateAll(nodes =>
@@ -112,6 +113,33 @@ test.describe('顶栏案件信息', () => {
 
     // 不再有独立的副标题行
     await expect(page.locator('.topbar-subtitle')).toHaveCount(0);
+
+    await page.request.post(`/api/cases/${body.id}/archive`);
+  });
+});
+
+test.describe('顶栏空状态', () => {
+  test('未选案件时顶栏不显示「无案件选中」', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.topbar-title')).toHaveCount(0);
+    await expect(page.locator('.topbar')).not.toContainText('无案件选中');
+    await expect(page.locator('.topbar')).not.toContainText('案号：');
+  });
+
+  test('选中案件后才显示名称与案号', async ({ page }) => {
+    const name = `顶栏空态-${Date.now()}`;
+    const created = await page.request.post('/api/cases', {
+      data: { name, case_no: '2026-EMPTY-01' },
+    });
+    const body = await created.json();
+
+    await page.goto('/');
+    await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
+    await page.locator('.case-list-item', { hasText: name }).first().click();
+
+    await expect(page.locator('.topbar-title')).toContainText(name);
+    await expect(page.locator('.topbar-title')).toContainText('案号：2026-EMPTY-01');
 
     await page.request.post(`/api/cases/${body.id}/archive`);
   });

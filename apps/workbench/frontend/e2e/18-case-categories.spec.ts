@@ -19,7 +19,7 @@ test.afterEach(async ({ page }, testInfo) => {
 
 async function openMyCases(page: import('@playwright/test').Page) {
   await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
+  await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
 }
 

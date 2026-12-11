@@ -24,6 +24,7 @@ import {
   IconGrid, IconFolder, IconBriefcase, IconSparkles, IconSliders,
   IconFile, IconSearch, IconBook, IconPen, IconScale, IconList, IconLayers,
   IconFlow, IconTable, IconDatabase, IconBox, IconClock, IconScroll, IconUsers, IconCpu,
+  IconBell, IconHelp,
 } from './icons';
 import SidebarV2 from './SidebarV2';
 import ContextPane from './ContextPane';
@@ -35,6 +36,8 @@ import CasePackageView from './views/CasePackageView';
 import CasePickerPanel, { type ModuleIntro } from './CasePickerPanel';
 import SettingsView from './SettingsView';
 import CaseCreateDialog from './CaseCreateDialog';
+import InboxView from './views/InboxView';
+import HelpView from './views/HelpView';
 import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
@@ -80,6 +83,8 @@ type View =
   | 'knowledge'
   | 'workflow'
   | 'case-package'
+  | 'inbox'
+  | 'help'
   | 'settings';
 
 type NavEntry = {
@@ -89,7 +94,7 @@ type NavEntry = {
   needsCase?: boolean;
 };
 
-type NavTone = 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate';
+type NavTone = 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate' | 'rose' | 'sky';
 
 type NavDomain = {
   id: string;
@@ -155,6 +160,20 @@ const NAV_DOMAINS: NavDomain[] = [
       { id: 'audit-logs', label: '审计日志' },
       { id: 'playbook', label: 'Playbook 管理' },
     ],
+  },
+  {
+    id: 'domain-inbox',
+    label: '消息中心',
+    icon: <IconBell />,
+    tone: 'rose',
+    entries: [{ id: 'inbox', label: '消息中心' }],
+  },
+  {
+    id: 'domain-help',
+    label: '帮助',
+    icon: <IconHelp />,
+    tone: 'sky',
+    entries: [{ id: 'help', label: '帮助' }],
   },
   {
     id: 'domain-settings',
@@ -237,6 +256,7 @@ export default function App() {
   const [loadingCases, setLoadingCases] = useState(true);
   const [checkingHealth, setCheckingHealth] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [inboxUnread, setInboxUnread] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState<string>('');
   const [subFilter, setSubFilter] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
@@ -354,6 +374,17 @@ export default function App() {
 
   useEffect(() => {
     void loadReminders();
+  }, []);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const result = await api.getInboxUnreadCount();
+        setInboxUnread(result.count);
+      } catch {
+        // 未读数失败不阻塞界面
+      }
+    })();
   }, []);
     useEffect(() => {
     void loadHome();
@@ -618,9 +649,13 @@ export default function App() {
     icon: domain.icon,
     route: domain.entries[0].id,
     tone: domain.tone as 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate' | undefined,
-    pinned: domain.id === 'domain-settings',
+    pinned: ['domain-inbox', 'domain-help', 'domain-settings'].includes(domain.id),
     badge:
-      domain.id === 'domain-manage' && remindersCount > 0 ? remindersCount : undefined,
+      domain.id === 'domain-inbox' && inboxUnread > 0
+        ? inboxUnread
+        : domain.id === 'domain-manage' && remindersCount > 0
+          ? remindersCount
+          : undefined,
   }));
 
   const secondaryItems = activeDomain.entries.map(entry => {
@@ -637,12 +672,11 @@ export default function App() {
 
   // Render topbar
   const renderTopBar = () => {
-    const caseTitle = selectedCase ? selectedCase.name : '无案件选中';
+    const caseTitle = selectedCase ? selectedCase.name : '';
     const caseMeta = selectedCase ? (
       <>
         {selectedCase.archived_at && <span className="topbar-tag">已归档</span>}
         <span className="topbar-meta-item">案号：{selectedCase.case_no || '无'}</span>
-        <span className="topbar-meta-item">编号：{selectedCase.id.slice(0, 8)}</span>
       </>
     ) : null;
 
@@ -845,7 +879,7 @@ export default function App() {
                           </span>
                         )}
                       </div>
-                      <p>案件编号 {selectedCase.id}</p>
+
                       <div className="case-tags">
                         {selectedCase.case_no && (
                           <span className="case-tag">案号：{selectedCase.case_no}</span>
@@ -1051,6 +1085,20 @@ export default function App() {
           </div>
         );
 
+      case 'inbox':
+        return (
+          <div className="view-content">
+            <InboxView onUnreadChange={setInboxUnread} />
+          </div>
+        );
+
+      case 'help':
+        return (
+          <div className="view-content">
+            <HelpView />
+          </div>
+        );
+
       case 'case-package':
         return (
           <div className="view-content">
@@ -1195,7 +1243,11 @@ export default function App() {
   // 概览、设置与「我的案件」列表页不使用右栏：
   // 列表页是宽多列布局，被右栏挤压后会错位
   const contextPaneAvailable =
-    view !== 'overview' && view !== 'settings' && view !== 'my-cases';
+    view !== 'overview' &&
+    view !== 'settings' &&
+    view !== 'my-cases' &&
+    view !== 'inbox' &&
+    view !== 'help';
   const showContextPane = contextPaneAvailable && !contextPaneCollapsed;
 
   return (

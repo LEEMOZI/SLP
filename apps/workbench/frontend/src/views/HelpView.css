@@ -1,0 +1,33 @@
+.help-main { display: flex; flex-direction: column; gap: 18px; max-width: 860px; }
+.help-head h1 { margin: 0; font-size: 20px; color: #0F172A; }
+.help-head p { margin: 4px 0 0; font-size: 12px; color: #64748B; }
+.help-section { display: flex; flex-direction: column; gap: 10px; }
+.help-section h2 { margin: 0; font-size: 13px; color: #334155; }
+.help-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.help-flow li { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid #E2E8F0; border-radius: 10px; background: #FFFFFF; }
+.help-flow-step {
+  width: 24px; height: 24px; flex: 0 0 24px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: #EEF5F3; color: #12604F;
+  font-size: 12px; font-weight: 700;
+}
+.help-flow strong { font-size: 13px; color: #0F172A; }
+.help-flow p { margin: 3px 0 0; font-size: 12px; color: #64748B; line-height: 1.7; }
+.help-shortcuts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.help-shortcuts li { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #475569; }
+.help-shortcuts kbd {
+  min-width: 150px;
+  padding: 4px 8px;
+  border: 1px solid #E2E8F0; border-bottom-width: 2px;
+  border-radius: 6px;
+  background: #F8FAFC;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #334155;
+  text-align: center;
+}
+.help-faq { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.help-faq div { padding: 12px 14px; border: 1px solid #E2E8F0; border-radius: 10px; background: #FFFFFF; }
+.help-faq dt { font-size: 13px; font-weight: 600; color: #0F172A; }
+.help-faq dd { margin: 4px 0 0; font-size: 12px; color: #64748B; line-height: 1.7; }

@@ -114,6 +114,8 @@ from .extraction_tables import ExtractionTableRepository
 from .health import HealthChecker, ReadinessReport
 from .home import Home, HomeCounts
 from .ics_export import IcsExporter
+from .inbox import InboxRepository
+from .inbox_items import InboxItemRepository
 from .integrations import CapabilityError, CapabilityGateway, sanitize_capabilities
 from .knowledge import KnowledgeRepository
 from .litigation_documents import (
@@ -293,6 +295,8 @@ def create_app(
     extraction_repository = ExtractionTableRepository(repository.db_path)
     knowledge_repository = KnowledgeRepository(repository.db_path)
     ics_exporter = IcsExporter(repository.db_path)
+    inbox_repository = InboxRepository(repository.db_path)
+    inbox_item_repository = InboxItemRepository(repository.db_path)
     model_settings_repository = ModelSettingsRepository(repository.db_path)
     workflow_repository = WorkflowRepository(repository.db_path)
     audit_repository = AuditLogRepository(repository.db_path)
@@ -2042,6 +2046,68 @@ def create_app(
         if not workflow_repository.delete_run(run_id):
             raise HTTPException(status_code=404, detail="工作流实例不存在")
         return None
+
+    # ---------------- 消息中心（事项） ----------------
+    @app.post("/api/inbox/refresh")
+    def refresh_inbox_items():
+        return inbox_item_repository.refresh()
+
+    @app.get("/api/inbox/items")
+    def list_inbox_items(
+        status: str | None = Query(default=None),
+        kind: str | None = Query(default=None),
+        unread_only: bool = Query(default=False),
+    ):
+        return {
+            "items": inbox_item_repository.list(status=status, kind=kind, unread_only=unread_only),
+            "unread": inbox_item_repository.unread_count(),
+        }
+
+    @app.get("/api/inbox/unread-count")
+    def inbox_unread_count():
+        return {"count": inbox_item_repository.unread_count()}
+
+    @app.patch("/api/inbox/items/{item_id}")
+    def update_inbox_item(item_id: str, payload: dict):
+        try:
+            return inbox_item_repository.update(
+                item_id,
+                priority=payload.get("priority"),
+                status=payload.get("status"),
+                mark_read=bool(payload.get("read")),
+            )
+        except LookupError as error:
+            raise HTTPException(status_code=404, detail=str(error)) from error
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @app.post("/api/inbox/read-all")
+    def read_all_inbox_items():
+        return {"updated": inbox_item_repository.mark_all_read()}
+
+    @app.post("/api/inbox/items", status_code=201)
+    def create_inbox_item(payload: dict):
+        title = str(payload.get("title") or "").strip()
+        kind = str(payload.get("kind") or "manual")
+        if not title:
+            raise HTTPException(status_code=422, detail="title 不能为空")
+        try:
+            return inbox_item_repository.create(
+                kind=kind,
+                title=title,
+                body=str(payload.get("body") or ""),
+                ref_type=str(payload.get("ref_type") or "manual"),
+                ref_id=payload.get("ref_id"),
+                priority=payload.get("priority") or "normal",
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
+    # ---------------- 消息中心 ----------------
+    @app.get("/api/inbox")
+    def get_inbox(limit: int = Query(default=6, ge=1, le=20)):
+        """聚合逾期/临期期限、失败任务与最近活动（只读）。"""
+        return inbox_repository.summary(limit=limit)
 
     # ---------------- 期限导出 .ics ----------------
     @app.get("/api/deadlines/export.ics")

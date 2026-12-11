@@ -25,6 +25,7 @@ MIGRATION_VERSIONS = {
     20: "workflow_templates",
     21: "case_categories",
     22: "app_settings",
+    23: "inbox_items",
 }
 
 
@@ -897,4 +898,29 @@ def run_migrations(connection: sqlite3.Connection) -> None:
         connection.execute(
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (22, MIGRATION_VERSIONS[22]),
+        )
+    if 23 not in applied:
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS inbox_items (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL DEFAULT '',
+                case_id TEXT,
+                ref_type TEXT NOT NULL,
+                ref_id TEXT NOT NULL,
+                priority TEXT NOT NULL DEFAULT 'normal',
+                status TEXT NOT NULL DEFAULT 'todo',
+                read_at TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                UNIQUE(ref_type, ref_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_inbox_status ON inbox_items(status, read_at);
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (23, MIGRATION_VERSIONS[23]),
         )

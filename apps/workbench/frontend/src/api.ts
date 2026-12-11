@@ -57,6 +57,7 @@ import type {
   TimelinePage,
   Deadline,
   AuditLog,
+  InboxItem,
   ExtractionTable,
   ExtractionCell,
   PlaybookRule,
@@ -452,6 +453,36 @@ export const api = {
       "/api/cases/import",
       { method: "POST", body: JSON.stringify({ package: pkg }) },
     ),
+  // ---- 消息事项 ----
+  refreshInboxItems: () =>
+    request<{ created: number }>("/api/inbox/refresh", { method: "POST" }),
+  listInboxItems: (params: { status?: string; kind?: string; unreadOnly?: boolean } = {}) => {
+    const search = new URLSearchParams();
+    if (params.status) search.set("status", params.status);
+    if (params.kind) search.set("kind", params.kind);
+    if (params.unreadOnly) search.set("unread_only", "true");
+    const query = search.toString();
+    return request<{ items: InboxItem[]; unread: number }>(
+      `/api/inbox/items${query ? `?${query}` : ""}`,
+    );
+  },
+  updateInboxItem: (itemId: string, payload: { priority?: string; status?: string; read?: boolean }) =>
+    request<InboxItem>(`/api/inbox/items/${itemId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  readAllInbox: () => request<{ updated: number }>("/api/inbox/read-all", { method: "POST" }),
+  getInboxUnreadCount: () => request<{ count: number }>("/api/inbox/unread-count"),
+  // ---- 消息中心 ----
+  getInbox: () =>
+    request<{
+      overdue: Array<{ id: string; title: string; due_date: string; case_id: string; case_name: string }>;
+      upcoming: Array<{ id: string; title: string; due_date: string; case_id: string; case_name: string }>;
+      failed_tasks: Array<{ id: string; title: string; task_type: string; case_name: string | null; created_at: string }>;
+      recent_activity: Array<{ action_type: string; target_entity: string; target_id: string; created_by?: string; created_at: string; case_name: string | null }>;
+      pending_tasks: number;
+      total: number;
+    }>("/api/inbox"),
   // ---- 期限导出 .ics ----
   exportDeadlinesIcs: async (caseId?: string): Promise<string> => {
     const url = `/api/deadlines/export.ics${caseId ? `?case_id=${encodeURIComponent(caseId)}` : ""}`;

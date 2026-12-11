@@ -926,3 +926,20 @@ export interface ExtractionCell {
   locator: Record<string, unknown> | null;
   updated_at: string | null;
 }
+
+
+export interface InboxItem {
+  id: string;
+  kind: 'deadline' | 'task' | 'update' | 'manual';
+  title: string;
+  body: string;
+  case_id: string | null;
+  ref_type: string;
+  ref_id: string;
+  priority: 'important' | 'normal';
+  status: 'todo' | 'doing' | 'done';
+  read: boolean;
+  read_at: string | null;
+  created_at: string;
+  updated_at: string;
+}

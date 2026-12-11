@@ -201,3 +201,18 @@ export const IconPlug = (p: Props) => (
     <path d="M12 16v5" />
   </Svg>
 );
+
+export const IconBell = (p: Props) => (
+  <Svg {...p}>
+    <path d="M6 9a6 6 0 1 1 12 0c0 4.2 1.4 5.6 2 6H4c.6-.4 2-1.8 2-6z" />
+    <path d="M10 19a2 2 0 0 0 4 0" />
+  </Svg>
+);
+
+export const IconHelp = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M9.8 9.4a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2 1-1.2 2" />
+    <path d="M12 17h.01" />
+  </Svg>
+);

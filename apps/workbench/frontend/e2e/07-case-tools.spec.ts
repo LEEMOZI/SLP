@@ -9,7 +9,7 @@ test.afterEach(async ({ page }, testInfo) => {
 
 async function openCase(page: Page, name: string) {
   await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item[title="案件"]').click(); // 案件域
+  await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click(); // 案件域
   await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
   await page.locator('.case-list-item', { hasText: name }).first().click();
   await expect(page.locator('.case-workspace')).toBeVisible();
@@ -23,7 +23,7 @@ test.describe('选中案件后的工具面板', () => {
       const { name } = await createCase(page, `工具验收-${tool}`);
       await openCase(page, name);
 
-      await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click(); // 案件工具域
+      await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click(); // 案件工具域
       await page.locator('.sidebar-v2-secondary-item', { hasText: tool }).click();
 
       // 有案上下文条 + 具体面板必须出现（而不是空白页）
@@ -42,7 +42,7 @@ test.describe('期限中心闭环', () => {
     const title = `E2E 举证期限-${Date.now()}`;
 
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[title="管理"]').click(); // 管理域
+    await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click(); // 管理域
     await page.locator('.sidebar-v2-secondary-item', { hasText: '期限中心' }).click();
     await expect(page.locator('.deadlines-main')).toBeVisible();
 

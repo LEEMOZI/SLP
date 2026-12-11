@@ -36,7 +36,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // 所有用例共享同一个后端/SQLite；并行会触发写锁等待甚至超时，固定串行
+  workers: 1,
   reporter: [
     ['html', { outputFolder: './playwright-report' }],
     ['junit', { outputFile: './playwright-report/results.xml' }],

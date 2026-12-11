@@ -9,10 +9,10 @@ test.afterEach(async ({ page }, testInfo) => {
 
 async function openCaseTool(page: import('@playwright/test').Page, caseName: string, tool: string) {
   await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
+  await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
   await page.locator('.case-list-item', { hasText: caseName }).first().click();
-  await page.locator('.sidebar-v2-nav-item[title="高级工具"]').click();
+  await page.locator('.sidebar-v2-nav-item[data-label="高级工具"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: tool }).click();
 }
 
@@ -50,7 +50,7 @@ test.describe('案件包', () => {
   test('导出 JSON 后可导入为副本', async ({ page }) => {
     const { name } = await createCase(page, '案件包验收');
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[title="高级工具"]').click();
+    await page.locator('.sidebar-v2-nav-item[data-label="高级工具"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '案件包' }).click();
 
     await page.locator('.package-row select').selectOption({ label: name });

@@ -25,6 +25,8 @@ export type ContextPaneView =
   | 'knowledge'
   | 'workflow'
   | 'case-package'
+  | 'inbox'
+  | 'help'
   | 'settings';
 
 interface Props {
