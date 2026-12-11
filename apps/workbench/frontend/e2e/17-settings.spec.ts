@@ -11,8 +11,7 @@ async function openSettings(page: import('@playwright/test').Page) {
 test.describe('设置页', () => {
   test('四个分组都有图标与标题', async ({ page }) => {
     await openSettings(page);
-    const cards = page.locator('.settings-card');
-    await expect(cards).toHaveCount(4);
+    await expect(page.locator('.settings-card')).toHaveCount(4);
 
     for (const title of ['服务状态', '软件更新', '数据与备份', '关于']) {
       await expect(page.locator('.settings-card-heading h2', { hasText: title })).toHaveCount(1);
@@ -21,25 +20,50 @@ test.describe('设置页', () => {
     await expect(page.locator('.settings-card-icon')).toHaveCount(4);
   });
 
+  test('服务状态四项并排一行', async ({ page }) => {
+    await openSettings(page);
+    const tiles = page.locator('.service-tile');
+    const count = await tiles.count();
+    expect(count).toBe(4);
+
+    // 四个卡片的 top 坐标应一致（同一行）
+    const tops: number[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const box = await tiles.nth(index).boundingBox();
+      if (box) tops.push(Math.round(box.y));
+    }
+    expect(new Set(tops).size).toBe(1);
+  });
+
+  test('点击「软件更新」图标即触发检查（页面内不再有独立按钮）', async ({ page }) => {
+    await openSettings(page);
+    const card = page.locator('.settings-card', { hasText: '软件更新' });
+    await expect(card.locator('button', { hasText: '检查更新' })).toHaveCount(0);
+
+    const icon = card.locator('.settings-card-icon.as-button');
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveAttribute('aria-label', '检查更新');
+  });
+
   test('版本来自后端而非写死', async ({ page }) => {
     await openSettings(page);
     const version = page.locator('.settings-card', { hasText: '软件更新' }).locator('.settings-kv strong');
     await expect(version).toHaveText(/^v\d+\.\d+\.\d+$/);
   });
 
-  test('备份未接入时明确标注并禁用按钮', async ({ page }) => {
+  test('备份未接入时只给说明，不放假按钮', async ({ page }) => {
     await openSettings(page);
     const card = page.locator('.settings-card', { hasText: '数据与备份' });
-    await expect(card.locator('.settings-pill')).toHaveText('即将上线');
-    await expect(card.locator('button', { hasText: '备份数据' })).toBeDisabled();
-    await expect(card.locator('button', { hasText: '恢复数据' })).toBeDisabled();
+    await expect(card.locator('.settings-hint')).toContainText('尚未接入');
+    await expect(card.locator('button', { hasText: '备份数据' })).toHaveCount(0);
+    await expect(card.locator('button', { hasText: '恢复数据' })).toHaveCount(0);
   });
 
-  test('服务行显示状态与延迟', async ({ page }) => {
+  test('服务卡片显示状态与延迟', async ({ page }) => {
     await openSettings(page);
-    const rows = page.locator('.service-row');
-    const count = await rows.count();
-    expect(count).toBeGreaterThan(0);
-    await expect(rows.first().locator('.service-row-latency')).toHaveText(/\d+ ms/);
+    const tiles = page.locator('.service-tile');
+    expect(await tiles.count()).toBeGreaterThan(0);
+    await expect(tiles.first().locator('.service-tile-latency')).toHaveText(/\d+ ms/);
+    await expect(tiles.first().locator('.service-tile-status')).toBeVisible();
   });
 });
