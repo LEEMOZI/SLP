@@ -690,7 +690,8 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 
 /* ===== R2 首页概览 ===== */
 .home-overview { margin-bottom: 26px; }
-.home-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+/* 自适应：窗口变窄自动减少列数，卡片随之伸展 */
+.home-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 18px; }
 .home-count-card { padding: 16px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
 .home-count-card strong { display: block; color: var(--ink); font-family: Georgia, serif; font-size: 24px; }
 .home-count-card span { color: var(--muted); font-size: 12px; }

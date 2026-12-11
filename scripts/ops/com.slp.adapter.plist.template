@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.slp.adapter</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__REPO__/venv/bin/python</string>
+    <string>-m</string>
+    <string>uvicorn</string>
+    <string>apps.capability_adapter.app:app</string>
+    <string>--host</string><string>127.0.0.1</string>
+    <string>--port</string><string>8790</string>
+  </array>
+  <key>WorkingDirectory</key><string>__REPO__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>SLP_LAW_SEARCH_URL</key><string>http://127.0.0.1:8765</string>
+    <key>SLP_JUDGMENT_SEARCH_URL</key><string>http://127.0.0.1:8766</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/slp/adapter.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/slp/adapter.err.log</string>
+</dict>
+</plist>

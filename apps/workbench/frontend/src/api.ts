@@ -112,6 +112,19 @@ function baseToken(): string {
   return INTERNAL_TOKEN || apiToken();
 }
 
+const REQUEST_TIMEOUT_MS = 20_000;
+const GET_RETRIES = 1;
+
+async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (typeof init?.body === "string" && !headers.has("Content-Type")) {
@@ -121,7 +134,33 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   if (token) {
     headers.set("X-SLP-Token", token);
   }
-  const response = await fetch(apiUrl(url), { ...init, headers });
+
+  // 只对幂等的 GET 做一次重试，避免重复写入
+  const method = (init?.method ?? "GET").toUpperCase();
+  const attempts = method === "GET" ? GET_RETRIES + 1 : 1;
+  let response: Response | null = null;
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      response = await fetchWithTimeout(apiUrl(url), { ...init, headers });
+      if (response.status >= 500 && attempt < attempts - 1) {
+        continue;
+      }
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt >= attempts - 1) break;
+    }
+  }
+
+  if (!response) {
+    const aborted = lastError instanceof DOMException && lastError.name === "AbortError";
+    throw new ApiRequestError(
+      aborted ? "请求超时：请检查网络或后端服务" : "网络错误：无法连接后端",
+      0,
+    );
+  }
   if (!response.ok) {
     let message = `请求失败（${response.status}）`;
     let code: string | null = null;

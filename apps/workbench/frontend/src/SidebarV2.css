@@ -251,7 +251,7 @@
   background-color: #F4F6F9;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 860px) {
   .sidebar-v2-secondary {
     display: none;
   }

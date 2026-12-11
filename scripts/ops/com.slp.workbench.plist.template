@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  安装：
+    sed "s#__REPO__#$HOME/Documents/1-SLP#g; s#__HOME__#$HOME#g" \
+      scripts/ops/com.slp.workbench.plist.template \
+      > ~/Library/LaunchAgents/com.slp.workbench.plist
+    launchctl load -w ~/Library/LaunchAgents/com.slp.workbench.plist
+
+  卸载：launchctl unload -w ~/Library/LaunchAgents/com.slp.workbench.plist
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.slp.workbench</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__REPO__/venv/bin/python</string>
+    <string>-m</string>
+    <string>uvicorn</string>
+    <string>apps.workbench.backend.app:app</string>
+    <string>--host</string><string>0.0.0.0</string>
+    <string>--port</string><string>8780</string>
+  </array>
+  <key>WorkingDirectory</key><string>__REPO__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- 远程访问必填：客户端填同一个值 -->
+    <key>SLP_WORKBENCH_TOKEN</key><string>REPLACE_WITH_LONG_RANDOM_TOKEN</string>
+    <!-- 必须包含远程主机名，否则 403 -->
+    <key>SLP_WORKBENCH_ALLOWED_HOSTS</key>
+    <string>127.0.0.1:8780,localhost:8780,127.0.0.1,localhost,studio.local:8780</string>
+    <key>SLP_WORKBENCH_DATA_DIR</key><string>__HOME__/.slp-workbench/dev</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/slp/workbench.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/slp/workbench.err.log</string>
+</dict>
+</plist>

@@ -1,8 +1,8 @@
-.inbox-main { display: flex; flex-direction: column; gap: 16px; max-width: 900px; }
+.inbox-main { display: flex; flex-direction: column; gap: 16px; max-width: min(900px, 100%); }
 .inbox-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .inbox-head h1 { margin: 0; font-size: 20px; color: #0F172A; }
 .inbox-head p { margin: 4px 0 0; font-size: 12px; color: #64748B; }
-.inbox-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.inbox-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .inbox-stat { padding: 10px 12px; border: 1px solid #E2E8F0; border-radius: 10px; background: #FFFFFF; display: flex; flex-direction: column; gap: 2px; }
 .inbox-stat strong { font-size: 20px; color: #0F172A; line-height: 1.1; }
 .inbox-stat span { font-size: 11px; color: #64748B; }

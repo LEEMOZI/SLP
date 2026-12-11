@@ -2,7 +2,7 @@
 
 .context-pane {
   flex: 0 0 320px;
-  width: 320px;
+  width: clamp(260px, 24vw, 340px);
   display: flex;
   flex-direction: column;
   min-height: 0;

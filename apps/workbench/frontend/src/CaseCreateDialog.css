@@ -1,6 +1,6 @@
-.case-create { width: 520px; }
+.case-create { width: min(520px, calc(100vw - 32px)); }
 .case-create-form { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .case-create-field { display: flex; flex-direction: column; gap: 6px; }
 .case-create-field > span { font-size: 12px; color: #475569; font-weight: 600; }
-.case-create-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.case-create-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
 .case-create-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
