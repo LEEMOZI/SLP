@@ -41,6 +41,7 @@ test.describe('常用功能', () => {
       '进行中任务',
       '待审核成果',
     ]);
+    await expect(page.locator('.home-quote')).toContainText('——');
     await expect(page.locator('.home-overview')).not.toContainText('解析失败材料');
     await expect(page.locator('.home-overview')).not.toContainText('进行中咨询');
   });

@@ -1,6 +1,7 @@
 /** 客户与联系人：左侧「客户」菜单 + 第二列分类 + 列表 + 详情 */
 
 import { test, expect } from '@playwright/test';
+import { createCase } from './helpers';
 
 async function openClientCategory(page: import('@playwright/test').Page, label: string) {
   await page.goto('/');
@@ -101,6 +102,30 @@ test.describe('客户与联系人页', () => {
     await expect(page.locator('.client-info-grid')).toContainText('91110000MA00000000');
     await expect(page.locator('.client-info-grid')).toContainText('住所地');
     await expect(page.locator('.client-info-grid')).not.toContainText('身份证号码');
+  });
+
+  test('关联案件：从案件列表勾选并展示', async ({ page }) => {
+    const { name: caseName } = await createCase(page, '客户关联案件');
+    const clientName = `关联客户-${Date.now()}`;
+    const created = await page.request.post('/api/clients', {
+      data: {
+        name: clientName,
+        category: 'WORK_CLIENT',
+        entity_type: 'ORGANIZATION',
+      },
+    });
+    expect(created.ok()).toBeTruthy();
+
+    await openClientCategory(page, '工作客户');
+    await page.locator('.clients-list-item', { hasText: clientName }).click();
+    await page.locator('.client-related-head button', { hasText: '选择案件' }).click();
+
+    const option = page.locator('.client-case-option', { hasText: caseName });
+    await expect(option).toBeVisible();
+    await option.locator('input').check();
+    await page.locator('.client-case-dialog button', { hasText: '保存关联' }).click();
+
+    await expect(page.locator('.client-case-chip', { hasText: caseName })).toBeVisible();
   });
 
   test('分类筛选只显示对应类别', async ({ page }) => {

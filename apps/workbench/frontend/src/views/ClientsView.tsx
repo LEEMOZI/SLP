@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api';
 import { CLIENT_CATEGORIES, clientCategoryLabel } from '../clientCategories';
-import type { ClientItem, ContactItem } from '../types';
+import type { CaseItem, ClientItem, ContactItem } from '../types';
 import { IconSearch, IconUsers } from '../icons';
 import './ClientsView.css';
 
@@ -255,12 +255,17 @@ function EntityFields({
 
 export default function ClientsView({ category, onChanged }: Props) {
   const [clients, setClients] = useState<ClientItem[]>([]);
+  const [allCases, setAllCases] = useState<CaseItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [query, setQuery] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [createForm, setCreateForm] = useState<ClientForm>(() => emptyForm(category));
   const [editForm, setEditForm] = useState<ClientForm | null>(null);
+  const [showCasePicker, setShowCasePicker] = useState(false);
+  const [caseSelection, setCaseSelection] = useState<string[]>([]);
+  const [caseQuery, setCaseQuery] = useState('');
+  const [caseBusy, setCaseBusy] = useState(false);
   const [contactName, setContactName] = useState('');
   const [contactRole, setContactRole] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -298,7 +303,23 @@ export default function ClientsView({ category, onChanged }: Props) {
     void load();
   }, [category, load]);
 
+  const loadCases = useCallback(async () => {
+    try {
+      const result = await api.listCases(true);
+      setAllCases(result.items);
+    } catch {
+      setAllCases([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCases();
+  }, [loadCases]);
+
   const selected = clients.find(item => item.id === selectedId) ?? null;
+  const linkedCases = selected
+    ? allCases.filter(item => item.client_id === selected.id)
+    : [];
   const needle = query.trim().toLowerCase();
   const visible = needle
     ? clients.filter(item =>
@@ -384,7 +405,47 @@ export default function ClientsView({ category, onChanged }: Props) {
     }
   }
 
+  function openCasePicker() {
+    setCaseSelection(
+      linkedCases.filter(item => !item.archived_at).map(item => item.id),
+    );
+    setCaseQuery('');
+    setShowCasePicker(true);
+  }
+
+  async function handleSaveCaseLinks() {
+    if (!selected) return;
+    setCaseBusy(true);
+    try {
+      for (const item of allCases) {
+        if (item.archived_at) continue;
+        const wasLinked = item.client_id === selected.id;
+        const willLink = caseSelection.includes(item.id);
+        if (wasLinked === willLink) continue;
+        await api.updateCase(item.id, {
+          client_id: willLink ? selected.id : null,
+        });
+      }
+      await loadCases();
+      setShowCasePicker(false);
+      setNotice('关联案件已更新');
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '关联案件保存失败');
+    } finally {
+      setCaseBusy(false);
+    }
+  }
+
   const isPerson = selected?.entity_type === 'PERSON';
+  const caseNeedle = caseQuery.trim().toLowerCase();
+  const caseOptions = caseNeedle
+    ? allCases.filter(item =>
+        `${item.name} ${item.case_no} ${item.client_name ?? ''}`
+          .toLowerCase()
+          .includes(caseNeedle),
+      )
+    : allCases;
 
   return (
     <div className="clients-view">
@@ -593,6 +654,34 @@ export default function ClientsView({ category, onChanged }: Props) {
               </dl>
             )}
 
+            <section className="client-related-cases">
+              <div className="client-related-head">
+                <h3>
+                  关联案件
+                  <span className="clients-count">{linkedCases.length}</span>
+                </h3>
+                <button className="btn-secondary" type="button" onClick={openCasePicker}>
+                  选择案件
+                </button>
+              </div>
+              {linkedCases.length === 0 ? (
+                <div className="clients-empty compact">暂未关联案件。</div>
+              ) : (
+                <div className="client-case-chips">
+                  {linkedCases.map(item => (
+                    <span
+                      key={item.id}
+                      className="client-case-chip"
+                      title={item.case_no || item.name}
+                    >
+                      {item.name}
+                      {item.archived_at && <em>已归档</em>}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </section>
+
             {!isPerson && (
               <>
                 <section className="client-detail-block">
@@ -675,6 +764,99 @@ export default function ClientsView({ category, onChanged }: Props) {
           <div className="clients-empty">选择左侧联系人查看详细信息</div>
         )}
       </section>
+
+      {showCasePicker && selected && (
+        <div
+          className="dialog-backdrop"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) setShowCasePicker(false);
+          }}
+        >
+          <section
+            className="dialog client-case-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="client-case-title"
+          >
+            <div className="dialog-heading">
+              <div>
+                <span className="eyebrow">RELATED CASES</span>
+                <h2 id="client-case-title">关联案件</h2>
+              </div>
+              <button
+                className="icon-button"
+                type="button"
+                onClick={() => setShowCasePicker(false)}
+                aria-label="关闭"
+              >
+                ×
+              </button>
+            </div>
+            <p className="client-case-desc">
+              勾选与「{selected.name}」相关的案件；已被其他客户关联的案件会改挂到当前联系人。
+            </p>
+            <input
+              className="text-input"
+              value={caseQuery}
+              onChange={event => setCaseQuery(event.target.value)}
+              placeholder="搜索案件名称或案号…"
+              aria-label="搜索案件"
+            />
+            <div className="client-case-options">
+              {caseOptions.length === 0 ? (
+                <div className="clients-empty compact">没有匹配的案件。</div>
+              ) : (
+                caseOptions.map(item => (
+                  <label
+                    key={item.id}
+                    className={`client-case-option ${item.archived_at ? 'disabled' : ''}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={caseSelection.includes(item.id)}
+                      disabled={Boolean(item.archived_at) || caseBusy}
+                      onChange={event =>
+                        setCaseSelection(current =>
+                          event.target.checked
+                            ? [...current, item.id]
+                            : current.filter(id => id !== item.id),
+                        )
+                      }
+                    />
+                    <span className="client-case-text">
+                      <strong>{item.name}</strong>
+                      <small>
+                        {item.case_no || '无案号'} ·{' '}
+                        {item.client_name ? `当前：${item.client_name}` : '未关联客户'}
+                      </small>
+                    </span>
+                    {item.archived_at && <em>已归档</em>}
+                  </label>
+                ))
+              )}
+            </div>
+            <div className="quick-dialog-actions">
+              <button
+                className="btn-secondary"
+                type="button"
+                onClick={() => setShowCasePicker(false)}
+                disabled={caseBusy}
+              >
+                取消
+              </button>
+              <button
+                className="btn-primary"
+                type="button"
+                onClick={() => void handleSaveCaseLinks()}
+                disabled={caseBusy}
+              >
+                {caseBusy ? '保存中…' : '保存关联'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
