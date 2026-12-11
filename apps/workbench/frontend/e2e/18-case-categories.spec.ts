@@ -20,7 +20,6 @@ test.afterEach(async ({ page }, testInfo) => {
 async function openMyCases(page: import('@playwright/test').Page) {
   await page.goto('/');
   await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-  await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
 }
 
 test.describe('案件分类', () => {
@@ -45,6 +44,10 @@ test.describe('案件分类', () => {
     expect(hit.case_category).toBe('ARBITRATION');
     expect(hit.case_subcategory).toBe('LABOR');
     createdIds.push(hit.id);
+
+    // 建案后直接进入详情；返回列表再核对分类徽标
+    await expect(page.locator('.case-back')).toBeVisible();
+    await page.locator('.case-back').click();
 
     const item = page.locator('.case-list-item', { hasText: name }).first();
     await expect(item.locator('.case-category-badge')).toHaveText('仲裁案件 · 劳动仲裁');
@@ -71,12 +74,12 @@ test.describe('案件分类', () => {
     // 全部可见
     await expect(page.locator('.case-list-item', { hasText: unique })).toHaveCount(1);
 
-    // 切到「仲裁案件」后应不可见
-    await page.locator('.category-chip', { hasText: '仲裁案件' }).click();
+    // 第二列切到「仲裁案件」后应不可见
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '仲裁案件' }).click();
     await expect(page.locator('.case-list-item', { hasText: unique })).toHaveCount(0);
 
     // 切回「诉讼案件」，二级选「行政诉讼」应可见
-    await page.locator('.category-chip', { hasText: '诉讼案件' }).click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '诉讼案件' }).click();
     await page.locator('.category-filter.sub .category-chip', { hasText: '行政诉讼' }).click();
     await expect(page.locator('.case-list-item', { hasText: unique })).toHaveCount(1);
 

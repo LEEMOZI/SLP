@@ -1641,3 +1641,16 @@ input[type="file"]::file-selector-button:hover {
 /* 新增色调 */
 .sidebar-v2-nav-item.tone-rose { color: #E11D48; }
 .sidebar-v2-nav-item.tone-sky { color: #0284C7; }
+
+/* 我的案件：返回按钮与分类标题 */
+.case-back {
+  align-self: flex-start;
+  padding: 5px 11px;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #475569;
+  font-size: 12px;
+  cursor: pointer;
+}
+.case-back:hover { border-color: #C3D0DD; background: #F8FAFC; color: #0F172A; }

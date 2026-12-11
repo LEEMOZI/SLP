@@ -696,7 +696,18 @@ export default function App() {
           : undefined,
   }));
 
-  const secondaryItems = activeDomain.entries.map(entry => {
+  // 「案件」域的二级栏 = 案件分类；其余域保持原样
+  const secondaryItems =
+    activeDomainId === 'domain-cases'
+      ? [
+          { id: 'cat:', label: '全部案件', route: 'cat:' },
+          ...CASE_CATEGORIES.map(category => ({
+            id: `cat:${category.value}`,
+            label: category.label,
+            route: `cat:${category.value}`,
+          })),
+        ]
+      : activeDomain.entries.map(entry => {
     // 不再因「未选案件」禁用入口：点进去给出选案引导，比点不动更好
     const missingCase = Boolean(entry.needsCase) && !selectedCase;
     return {
@@ -704,9 +715,9 @@ export default function App() {
       label: entry.label,
       route: entry.id,
       disabledHint: missingCase ? '未选案件：进入后需先选择案件' : undefined,
-      badge: entry.id === 'deadlines' && remindersCount > 0 ? remindersCount : undefined,
-    };
-  });
+        badge: entry.id === 'deadlines' && remindersCount > 0 ? remindersCount : undefined,
+      };
+    });
 
   // Render topbar
   const renderTopBar = () => {
@@ -789,6 +800,7 @@ export default function App() {
         return (
           <div className="view-content">
             <div className="workspace-layout">
+              {!selectedCase && (
               <aside className="case-panel" aria-labelledby="case-list-title">
                 <div className="case-panel-heading">
                   <div>
@@ -806,31 +818,6 @@ export default function App() {
                 >
                   <span aria-hidden="true">＋</span> 新建案件
                 </button>
-                <div className="category-filter">
-                  <button
-                    type="button"
-                    className={`category-chip ${categoryFilter === '' ? 'active' : ''}`}
-                    onClick={() => {
-                      setCategoryFilter('');
-                      setSubFilter('');
-                    }}
-                  >
-                    全部
-                  </button>
-                  {CASE_CATEGORIES.map(item => (
-                    <button
-                      type="button"
-                      key={item.value}
-                      className={`category-chip ${categoryFilter === item.value ? 'active' : ''}`}
-                      onClick={() => {
-                        setCategoryFilter(item.value);
-                        setSubFilter('');
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
                 {filterNode && filterNode.children.length > 0 && (
                   <div className="category-filter sub">
                     {filterNode.children.map(child => (
@@ -865,7 +852,7 @@ export default function App() {
                   ) : (
                     filteredCases.map(item => (
                       <button
-                        className={`case-list-item ${selectedCase?.id === item.id ? 'selected' : ''} ${item.archived_at ? 'archived' : ''}`}
+                        className={`case-list-item ${item.archived_at ? 'archived' : ''}`}
                         type="button"
                         key={item.id}
                         onClick={() => {
@@ -899,9 +886,17 @@ export default function App() {
                   )}
                 </div>
               </aside>
+              )}
 
               {selectedCase && (
                 <section className="case-workspace" aria-label="案件详情">
+                  <button
+                    className="case-back"
+                    type="button"
+                    onClick={() => setSelectedCase(null)}
+                  >
+                    ← 返回案件列表
+                  </button>
                   <div className="workspace-heading">
                     <div>
                       <span className="eyebrow">CURRENT CASE</span>
@@ -1315,7 +1310,17 @@ export default function App() {
           primaryItems={primaryItems}
           secondaryItems={secondaryItems}
           currentView={view}
-          onNavigate={route => setView(route as View)}
+          activeSecondaryId={activeDomainId === 'domain-cases' ? `cat:${categoryFilter}` : undefined}
+          onNavigate={route => {
+            if (route.startsWith('cat:')) {
+              setCategoryFilter(route.slice(4));
+              setSubFilter('');
+              setSelectedCase(null);
+              setView('my-cases');
+              return;
+            }
+            setView(route as View);
+          }}
         />
       }
       topbar={renderTopBar()}

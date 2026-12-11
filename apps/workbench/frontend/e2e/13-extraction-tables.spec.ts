@@ -12,7 +12,6 @@ for (const tool of ['审查表']) {
     const { name } = await createCase(page, '审查表入口');
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
     await page.locator('.sidebar-v2-nav-item[data-label="高级工具"]').click();
     await expect(page.locator('.sidebar-v2-secondary-item', { hasText: tool })).toBeVisible();
@@ -23,7 +22,6 @@ test('新建审查表并写入单元格', async ({ page }) => {
   const { id: caseId, name } = await createCase(page, '审查表闭环');
   await page.goto('/');
   await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-  await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
   await page.locator('.case-list-item', { hasText: name }).first().click();
   await page.locator('.sidebar-v2-nav-item[data-label="高级工具"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: '审查表' }).click();

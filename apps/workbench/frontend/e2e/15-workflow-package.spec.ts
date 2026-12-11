@@ -10,7 +10,6 @@ test.afterEach(async ({ page }, testInfo) => {
 async function openCaseTool(page: import('@playwright/test').Page, caseName: string, tool: string) {
   await page.goto('/');
   await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-  await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
   await page.locator('.case-list-item', { hasText: caseName }).first().click();
   await page.locator('.sidebar-v2-nav-item[data-label="高级工具"]').click();
   await page.locator('.sidebar-v2-secondary-item', { hasText: tool }).click();

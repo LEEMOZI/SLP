@@ -92,7 +92,6 @@ test.describe('顶栏案件信息', () => {
 
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
 
     const title = page.locator('.topbar-title');
@@ -135,7 +134,6 @@ test.describe('顶栏空状态', () => {
 
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
 
     await expect(page.locator('.topbar-title')).toContainText(name);

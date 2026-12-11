@@ -26,6 +26,8 @@ interface SidebarV2Props {
   primaryItems: NavItem[];
   secondaryItems?: SecondaryItem[];
   currentView: string;
+  /** 覆盖二级栏的激活项（如案件分类） */
+  activeSecondaryId?: string;
   onNavigate: (route: string) => void;
 }
 
@@ -33,6 +35,7 @@ export default function SidebarV2({
   primaryItems,
   secondaryItems,
   currentView,
+  activeSecondaryId,
   onNavigate,
 }: SidebarV2Props) {
   const [isSecondaryCollapsed, setIsSecondaryCollapsed] = useState(false);
@@ -122,7 +125,7 @@ export default function SidebarV2({
         {secondaryItems && secondaryItems.length > 0 && (
           <nav className="sidebar-v2-secondary-nav">
             {secondaryItems.map(item => {
-              const active = item.route === currentView;
+              const active = item.id === activeSecondaryId || item.route === currentView;
               return (
                 <div
                   key={item.id}

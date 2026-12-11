@@ -19,7 +19,6 @@ test.describe('右栏', () => {
     await expect(page.locator('.context-pane')).toHaveCount(0);
 
     await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await expect(page.locator('.context-pane')).toHaveCount(0);
     await expect(page.locator('.app-shell-content')).toBeVisible();
   });
@@ -67,7 +66,6 @@ test.describe('右栏', () => {
 
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
     await expect(page.locator('.case-workspace')).toBeVisible();
 
