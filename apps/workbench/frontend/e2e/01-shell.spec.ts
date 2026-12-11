@@ -33,8 +33,9 @@ test.describe('应用外壳', () => {
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[title="案件工具"]').click(); // 案件工具域
     await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
-    // 不再禁用入口，而是展示"请选择案件"引导
-    await expect(page.locator('.guide-card')).toBeVisible();
+    // 不再禁用入口，而是渲染该模块自己的入口面板
+    await expect(page.locator('.module-entry')).toBeVisible();
+    await expect(page.locator('.module-entry-title')).toHaveText('材料管理');
   });
 });
 

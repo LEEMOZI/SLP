@@ -77,3 +77,18 @@ test.describe('跨案知识库', () => {
     await expect(page.locator('.knowledge-empty', { hasText: '没有匹配结果' })).toBeVisible();
   });
 });
+
+test('检索按钮不被压扁（回归：曾显示为两行）', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.sidebar-v2-nav-item[title="高级工具"]').click();
+  await page.locator('.sidebar-v2-secondary-item', { hasText: '跨案知识库' }).click();
+
+  const button = page.locator('.knowledge-search button');
+  const box = await button.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.height).toBeLessThan(44);
+  expect(box!.width).toBeGreaterThan(40);
+
+  const whiteSpace = await button.evaluate(el => getComputedStyle(el).whiteSpace);
+  expect(whiteSpace).toBe('nowrap');
+});

@@ -27,6 +27,7 @@ import ExtractionTablesView from './views/ExtractionTablesView';
 import KnowledgeView from './views/KnowledgeView';
 import WorkflowView from './views/WorkflowView';
 import CasePackageView from './views/CasePackageView';
+import CasePickerPanel, { type ModuleIntro } from './CasePickerPanel';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
 import type {
@@ -146,6 +147,64 @@ const NAV_DOMAINS: NavDomain[] = [
     entries: [{ id: 'settings', label: '设置' }],
   },
 ];
+
+/** 每个案件工具自己的面板说明，替代笼统的「请选择案件」 */
+const MODULE_INTROS: Partial<Record<View, ModuleIntro>> = {
+  materials: {
+    icon: '📄',
+    title: '材料管理',
+    description: '上传合同、判决、证据等材料，解析为可检索、可定位的段落。',
+    tips: ['支持 PDF / DOCX', '解析后可逐段引用', '可查看 PDF 原文并高亮'],
+  },
+  search: {
+    icon: '🔍',
+    title: '智能检索',
+    description: '在法条库与判例库中检索，命中结果可加入研究摘要作为来源。',
+    tips: ['法条 / 判例双库', '结果带 locator', '可批量加入研究'],
+  },
+  research: {
+    icon: '📚',
+    title: '研究摘要',
+    description: '基于本案材料与检索结果生成摘要，每个结论都能回到来源。',
+    tips: ['强制引用来源', '支持人工确认', '可导出交付'],
+  },
+  contract: {
+    icon: '📝',
+    title: '合同审查',
+    description: '逐条审查合同风险，按 Playbook 检查缺失条款，并生成修订建议。',
+    tips: ['条款锚点定位', 'Playbook 缺失检测', '可导出 Word 修订'],
+  },
+  litigation: {
+    icon: '⚖️',
+    title: '诉讼文书',
+    description: '基于事实与证据生成起诉状、代理词等文书初稿。',
+    tips: ['事实时间线驱动', '模板变量填充', '可导出 DOCX'],
+  },
+  facts: {
+    icon: '🧾',
+    title: '案件事实',
+    description: '维护事实要素表，标注每项事实的来源材料与位置。',
+    tips: ['事实与来源绑定', '可生成时间线', '供文书引用'],
+  },
+  'template-tasks': {
+    icon: '🗂️',
+    title: '模板任务',
+    description: '按模板批量创建任务，例如证据整理、期限提醒、材料清单。',
+    tips: ['模板可复用', '任务可追踪', '与期限联动'],
+  },
+  'extraction-tables': {
+    icon: '📊',
+    title: '审查表',
+    description: '把多份材料的关键字段横向拉平对比，每个单元格都能回溯来源。',
+    tips: ['自定义字段', '单元格可溯源', '适合批量比对'],
+  },
+  workflow: {
+    icon: '🧭',
+    title: '工作流',
+    description: '用模板固化办案流程，按步骤推进并记录完成情况。',
+    tips: ['模板复用', '步骤可关联任务类型', '进度可视化'],
+  },
+};
 
 /** 当前视图所属的域 */
 function findDomainId(view: View): string {
@@ -883,29 +942,23 @@ export default function App() {
                 </div>
               </>
             ) : (
-              <div className="guide-card">
-                <div className="guide-card-icon">🔍</div>
-                <h3 className="guide-card-title">请选择案件</h3>
-                <p className="guide-card-description">
-                  请先在“我的案件”中选择一个案件，或创建新案件。
-                </p>
-                <div className="guide-card-actions">
-                  <button
-                    className="button primary"
-                    type="button"
-                    onClick={() => setCreateDialogOpen(true)}
-                  >
-                    创建新案件
-                  </button>
-                  <button
-                    className="button secondary"
-                    type="button"
-                    onClick={() => setView('my-cases')}
-                  >
-                    我的案件
-                  </button>
-                </div>
-              </div>
+              <CasePickerPanel
+                intro={
+                  MODULE_INTROS[view] ?? {
+                    icon: '🗂️',
+                    title: '案件工具',
+                    description: '选择一个案件后使用该工具。',
+                    tips: [],
+                  }
+                }
+                cases={cases}
+                onPick={caseId => {
+                  const picked = cases.find(item => item.id === caseId) ?? null;
+                  if (picked) setSelectedCase(picked);
+                }}
+                onNewCase={() => setCreateDialogOpen(true)}
+                onOpenCases={() => setView('my-cases')}
+              />
             )}
           </div>
         );

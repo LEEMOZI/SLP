@@ -1422,3 +1422,133 @@ button:disabled { cursor: not-allowed; opacity: .58; }
   gap: 10px;
   margin: 12px 0;
 }
+
+/* ---------- 统一控件外观（v0.5） ---------- */
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+  min-height: 34px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  /* flex 容器里不被压扁：否则「检索」会被挤成两行 */
+  flex: 0 0 auto;
+  white-space: nowrap;
+  transition: background-color .16s ease, border-color .16s ease,
+              box-shadow .16s ease, transform .08s ease;
+}
+
+.btn-primary {
+  border: 1px solid #176B5D;
+  background: linear-gradient(180deg, #1B7C6B 0%, #176B5D 100%);
+  color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(23, 107, 93, 0.24);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1E8A76 0%, #19745F 100%);
+  box-shadow: 0 2px 8px rgba(23, 107, 93, 0.28);
+}
+
+.btn-secondary {
+  border: 1px solid #DFE6EE;
+  background: #FFFFFF;
+  color: #334155;
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: #C3D0DD;
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+.btn-danger {
+  border: 1px solid #F5C2C2;
+  background: #FFFFFF;
+  color: #B42318;
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: #EDA3A3;
+  background: #FEF3F2;
+}
+
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-danger:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-danger:focus-visible,
+.text-input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+input[type="file"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(23, 107, 93, 0.16);
+  border-color: #176B5D;
+}
+
+.text-input {
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid #DFE6EE;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 13px;
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+
+.text-input::placeholder { color: #A6B3C2; }
+
+textarea.text-input {
+  height: auto;
+  padding: 9px 11px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+select.text-input { padding-right: 30px; cursor: pointer; }
+
+input[type="file"] {
+  font-size: 12px;
+  color: #475569;
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 7px 12px;
+  border: 1px solid #DFE6EE;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  border-color: #C3D0DD;
+  background: #F8FAFC;
+}
+
+/* 输入框与按钮同排时，输入框吃掉剩余宽度，按钮保持原尺寸 */
+.module-entry-panel > .text-input,
+.knowledge-search .text-input,
+.package-row .text-input,
+.extraction-create .text-input,
+.workflow-create .text-input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
