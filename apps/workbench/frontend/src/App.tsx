@@ -38,6 +38,7 @@ import SettingsView from './SettingsView';
 import CaseCreateDialog from './CaseCreateDialog';
 import InboxView from './views/InboxView';
 import HelpView from './views/HelpView';
+import QuickActions, { type AssociationChoice } from './QuickActions';
 import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
@@ -257,6 +258,7 @@ export default function App() {
   const [checkingHealth, setCheckingHealth] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [inboxUnread, setInboxUnread] = useState(0);
+  const [pendingQuickView, setPendingQuickView] = useState<View | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('');
   const [subFilter, setSubFilter] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
@@ -458,11 +460,47 @@ export default function App() {
       setError('');
       await loadCases();
       await loadHome();
+      if (pendingQuickView) {
+        setView(pendingQuickView);
+        setPendingQuickView(null);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '案件创建失败');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleQuickAction(choice: AssociationChoice) {
+    const needsCase = choice.action === 'draft' || choice.action === 'revise' || choice.action === 'consult';
+
+    const target =
+      choice.action === 'law-search' || choice.action === 'case-search'
+        ? choice.mode === 'none'
+          ? 'knowledge'
+          : 'search'
+        : choice.action === 'draft'
+          ? 'litigation'
+          : choice.action === 'revise'
+            ? 'contract'
+            : 'clients';
+
+    if (choice.mode === 'new') {
+      setPendingQuickView(target);
+      setCreateDialogOpen(true);
+      return;
+    }
+
+    if (choice.mode === 'existing') {
+      const picked = cases.find(item => item.id === choice.caseId) ?? null;
+      if (picked) setSelectedCase(picked);
+      setView(target);
+      return;
+    }
+
+    // 不关联：清空案件；需要案件上下文的功能会显示各自的入口面板
+    setSelectedCase(null);
+    setView(needsCase ? target : target);
   }
 
   async function handleOpen(caseId: string) {
@@ -743,6 +781,7 @@ export default function App() {
               }}
               onOpenTemplates={() => setView('templates')}
             />
+            <QuickActions cases={cases} onConfirm={handleQuickAction} />
           </div>
         );
 
