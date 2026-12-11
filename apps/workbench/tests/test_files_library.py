@@ -36,6 +36,7 @@ def test_upload_listing_filters_and_download(client):
     assert item["name"] == "起诉状草稿.txt"
     assert item["filename"] == "起诉状草稿.txt"
     assert item["ext"] == "txt"
+    assert item["type_group"] == "text"
     assert item["case_id"] == case["id"]
     assert item["case_name"] == case["name"]
     assert item["category"] == "材料"
@@ -99,6 +100,7 @@ def test_generated_listing_download_and_missing_file(client, repository, tmp_pat
     assert item["id"] == f"generated:{delivery_id}"
     assert item["source"] == "generated"
     assert item["category"] == "研究摘要"
+    assert item["type_group"] == "doc"
     assert item["version"] == 1
     assert item["status"] == "official"
     assert item["filename"] == "合同审查要点_v1_summary_official.docx"

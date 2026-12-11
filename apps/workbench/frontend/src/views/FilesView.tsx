@@ -304,9 +304,15 @@ export default function FilesView({ onNotify }: Props) {
                     </button>
                   </td>
                   <td>
-                    <span className="file-ext" data-ext={item.ext}>
+                    <button
+                      type="button"
+                      className="file-ext"
+                      data-ext={item.ext}
+                      onClick={() => setExt(item.type_group)}
+                      title={`只看 ${EXT_LABELS[item.type_group] ?? item.type_group.toUpperCase()} 类型`}
+                    >
                       {EXT_LABELS[item.ext] ?? item.ext.toUpperCase()}
-                    </span>
+                    </button>
                   </td>
                   <td className="files-size">{formatSize(item.size_bytes)}</td>
                   <td className="files-date">{formatTime(item.modified_at)}</td>

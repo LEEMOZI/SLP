@@ -156,7 +156,7 @@ export default function TemplatesDialog({ onClose, asPage = false }: Props) {
         <div className="dialog-heading">
           <div>
             <span className="eyebrow">DOCUMENT TEMPLATES</span>
-            <h2 id="templates-title">文书模板库</h2>
+            <h2 id="templates-title">模板库</h2>
           </div>
           {!asPage && (
             <button

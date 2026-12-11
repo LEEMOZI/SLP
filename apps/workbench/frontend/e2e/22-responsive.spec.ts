@@ -30,14 +30,21 @@ test.describe('自适应布局', () => {
     await expect(page.locator('.settings-card').first()).toBeVisible();
   });
 
-  test('1440 宽：快捷卡片同一行铺满', async ({ page }) => {
+  test('1440 宽：快捷卡片 2 大 + 3 小分两行，无横向溢出', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
+    await assertNoOverflow(page);
     const tiles = page.locator('.quick-action');
     const tops = await tiles.evaluateAll(nodes =>
       nodes.map(node => Math.round(node.getBoundingClientRect().top)),
     );
-    expect(new Set(tops).size).toBe(1);
+    expect(new Set(tops).size).toBe(2);
+
+    const widths = await tiles.evaluateAll(nodes =>
+      nodes.map(node => Math.round(node.getBoundingClientRect().width)),
+    );
+    // 第一行两张检索卡明显宽于第二行三张
+    expect(widths[0]).toBeGreaterThan(widths[2]);
   });
 
   test('1280 宽：消息中心与帮助无横向溢出', async ({ page }) => {

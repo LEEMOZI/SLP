@@ -4,20 +4,21 @@ import { test, expect, type Page } from '@playwright/test';
 
 /** 域名索引 → 条目文案（与 App.tsx 的 NAV_DOMAINS 对应） */
 const DOMAINS: Array<{ name: string; entries: string[] }> = [
-  { name: '概览', entries: ['概览'] },
+  // 概览、文件为单入口页面，不显示二级栏，点击一级图标即进入
+  { name: '概览', entries: [''] },
   { name: '案件', entries: ['全部案件'] },
-  { name: '文件', entries: ['文件'] },
+  { name: '文件', entries: [''] },
   {
     name: '案件工具',
     entries: ['材料管理', '智能检索', '研究摘要', '合同审查', '诉讼文书', '案件事实', '模板任务', '任务中心'],
   },
   {
     name: '高级工具',
-    entries: ['审查表', '工作流', '跨案知识库', '案件包'],
+    entries: ['审查表', '工作流', '知识库', '案件包'],
   },
   {
     name: '管理',
-    entries: ['客户与联系人', '文书模板库', '期限中心', '审计日志', 'Playbook 管理'],
+    entries: ['客户与联系人', '法律咨询', '模板库', '期限中心', '审计日志', 'Playbook 管理'],
   },
   { name: '设置', entries: ['设置'] },
 ];
@@ -49,15 +50,18 @@ async function collectErrors(page: Page): Promise<string[]> {
 test.describe('全菜单可用性', () => {
   for (const domain of DOMAINS) {
     for (const entry of domain.entries) {
-      test(`${domain.name} / ${entry} 可打开且无错误`, async ({ page }) => {
+      const title = entry ? `${domain.name} / ${entry}` : domain.name;
+      test(`${title} 可打开且无错误`, async ({ page }) => {
         const errors = await collectErrors(page);
         await page.goto('/');
 
         await page.locator(`.sidebar-v2-nav-item[data-label="${domain.name}"]`).click();
-        await page
-          .locator('.sidebar-v2-secondary-item', { hasText: entry })
-          .first()
-          .click();
+        if (entry) {
+          await page
+            .locator('.sidebar-v2-secondary-item', { hasText: entry })
+            .first()
+            .click();
+        }
 
         // 1) 页面有可见主内容（不是白屏）
         await expect(page.locator('.app-shell-content')).toBeVisible();

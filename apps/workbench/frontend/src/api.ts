@@ -234,8 +234,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  listConsultations: (status = "open") =>
-    request<ConsultationList>(`/api/consultations?status=${encodeURIComponent(status)}`),
+  listConsultations: (status?: string) =>
+    request<ConsultationList>(
+      `/api/consultations${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+    ),
+  createConsultation: (payload: {
+    title: string;
+    summary?: string;
+    client_id?: string | null;
+  }) =>
+    request<ConsultationItem>("/api/consultations", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   convertConsultation: (consultationId: string, name?: string) =>
     request<CaseItem>(`/api/consultations/${consultationId}/convert`, {
       method: "POST",
@@ -576,7 +587,7 @@ export const api = {
     }
     return response.text();
   },
-  // ---- 跨案知识库 ----
+  // ---- 知识库 ----
   searchKnowledge: (q: string, limit = 20) =>
     request<
       Array<{

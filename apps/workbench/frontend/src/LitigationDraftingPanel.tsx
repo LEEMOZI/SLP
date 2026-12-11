@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   DeliveryVersion,
   LitigationDocType,
@@ -18,9 +18,17 @@ interface Props {
   caseId: string;
   archived: boolean;
   refreshToken: number;
+  initialTitle?: string;
+  onInitialConsumed?: () => void;
 }
 
-export default function LitigationDraftingPanel({ caseId, archived, refreshToken }: Props) {
+export default function LitigationDraftingPanel({
+  caseId,
+  archived,
+  refreshToken,
+  initialTitle,
+  onInitialConsumed,
+}: Props) {
   const [docs, setDocs] = useState<LitigationDocument[]>([]);
   const [detail, setDetail] = useState<LitigationDocumentDetail | null>(null);
   const [error, setError] = useState('');
@@ -38,11 +46,19 @@ export default function LitigationDraftingPanel({ caseId, archived, refreshToken
 
   // 创建表单
   const [draftType, setDraftType] = useState<LitigationDocType>('complaint');
-  const [draftTitle, setDraftTitle] = useState('');
+  const [draftTitle, setDraftTitle] = useState(initialTitle ?? '');
   const [draftParties, setDraftParties] = useState('');
   const [draftClaims, setDraftClaims] = useState('');
   const [draftFacts, setDraftFacts] = useState('');
   const [draftFocus, setDraftFocus] = useState('');
+  const seedConsumed = useRef(false);
+
+  useEffect(() => {
+    if (!initialTitle || seedConsumed.current) return;
+    seedConsumed.current = true;
+    setDraftTitle(initialTitle);
+    onInitialConsumed?.();
+  }, [initialTitle, onInitialConsumed]);
 
   useEffect(() => {
     if (!caseId) return;

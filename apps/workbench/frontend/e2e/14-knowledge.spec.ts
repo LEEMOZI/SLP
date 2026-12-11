@@ -1,4 +1,4 @@
-/** D2 跨案知识库：检索与结果渲染 */
+/** D2 知识库：检索与结果渲染 */
 
 import { test, expect } from '@playwright/test';
 
@@ -25,7 +25,7 @@ const HITS = [
   },
 ];
 
-test.describe('跨案知识库', () => {
+test.describe('知识库', () => {
   test('检索后按案件与类型展示结果', async ({ page }) => {
     await page.route('**/api/knowledge/search**', route =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(HITS) }),
@@ -33,7 +33,7 @@ test.describe('跨案知识库', () => {
 
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="高级工具"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '跨案知识库' }).click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '知识库' }).click();
 
     await page.locator('.knowledge-search input').fill('试用期');
     await page.locator('.knowledge-search button').click();
@@ -54,7 +54,7 @@ test.describe('跨案知识库', () => {
 
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="高级工具"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '跨案知识库' }).click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '知识库' }).click();
 
     await page.locator('.knowledge-search input').fill('试');
     await page.locator('.knowledge-search button').click();
@@ -70,7 +70,7 @@ test.describe('跨案知识库', () => {
 
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="高级工具"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '跨案知识库' }).click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '知识库' }).click();
     await page.locator('.knowledge-search input').fill('不存在的词');
     await page.locator('.knowledge-search button').click();
 
@@ -81,7 +81,7 @@ test.describe('跨案知识库', () => {
 test('检索按钮不被压扁（回归：曾显示为两行）', async ({ page }) => {
   await page.goto('/');
   await page.locator('.sidebar-v2-nav-item[data-label="高级工具"]').click();
-  await page.locator('.sidebar-v2-secondary-item', { hasText: '跨案知识库' }).click();
+  await page.locator('.sidebar-v2-secondary-item', { hasText: '知识库' }).click();
 
   const button = page.locator('.knowledge-search button');
   const box = await button.boundingBox();

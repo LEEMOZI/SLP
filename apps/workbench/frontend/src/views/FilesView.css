@@ -390,12 +390,19 @@
   justify-content: center;
   min-width: 54px;
   padding: 3px 7px;
+  border: none;
   border-radius: 6px;
   background: #f1f5f9;
   color: #475569;
+  font-family: inherit;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.3px;
+  cursor: pointer;
+}
+
+.file-ext:hover {
+  box-shadow: 0 0 0 1px #c3d0dd;
 }
 
 .file-ext[data-ext='pdf'] {

@@ -28,6 +28,8 @@ interface SidebarV2Props {
   currentView: string;
   /** 覆盖二级栏的激活项（如案件分类） */
   activeSecondaryId?: string;
+  /** 单入口页面（概览、文件）不显示第二列 */
+  hideSecondary?: boolean;
   onNavigate: (route: string) => void;
 }
 
@@ -36,6 +38,7 @@ export default function SidebarV2({
   secondaryItems,
   currentView,
   activeSecondaryId,
+  hideSecondary = false,
   onNavigate,
 }: SidebarV2Props) {
   const [isSecondaryCollapsed, setIsSecondaryCollapsed] = useState(false);
@@ -117,49 +120,53 @@ export default function SidebarV2({
         </nav>
       </div>
 
-      {/* 二级栏 (230px，可折叠) */}
-      <div
-        className={`sidebar-v2-secondary ${isSecondaryCollapsed ? 'collapsed' : ''}`}
-        style={{ width: isSecondaryCollapsed ? 0 : '230px' }}
-      >
-        {secondaryItems && secondaryItems.length > 0 && (
-          <nav className="sidebar-v2-secondary-nav">
-            {secondaryItems.map(item => {
-              const active = item.id === activeSecondaryId || item.route === currentView;
-              return (
-                <div
-                  key={item.id}
-                  className={`sidebar-v2-secondary-item ${active ? 'active' : ''} ${item.disabled ? 'disabled' : ''}`}
-                  onClick={() => {
-                    if (item.disabled) return;
-                    if (item.route) onNavigate(item.route);
-                  }}
-                  title={item.disabled ? item.disabledHint : item.label}
-                  role="button"
-                  tabIndex={item.disabled ? -1 : 0}
-                >
-                  <span className="sidebar-v2-secondary-label">{item.label}</span>
-                  {item.badge ? <span className="sidebar-v2-secondary-badge">{item.badge}</span> : null}
-                </div>
-              );
-            })}
-          </nav>
-        )}
-      </div>
+      {/* 二级栏 (230px，可折叠)；单入口页面不渲染 */}
+      {!hideSecondary && (
+        <div
+          className={`sidebar-v2-secondary ${isSecondaryCollapsed ? 'collapsed' : ''}`}
+          style={{ width: isSecondaryCollapsed ? 0 : '230px' }}
+        >
+          {secondaryItems && secondaryItems.length > 0 && (
+            <nav className="sidebar-v2-secondary-nav">
+              {secondaryItems.map(item => {
+                const active = item.id === activeSecondaryId || item.route === currentView;
+                return (
+                  <div
+                    key={item.id}
+                    className={`sidebar-v2-secondary-item ${active ? 'active' : ''} ${item.disabled ? 'disabled' : ''}`}
+                    onClick={() => {
+                      if (item.disabled) return;
+                      if (item.route) onNavigate(item.route);
+                    }}
+                    title={item.disabled ? item.disabledHint : item.label}
+                    role="button"
+                    tabIndex={item.disabled ? -1 : 0}
+                  >
+                    <span className="sidebar-v2-secondary-label">{item.label}</span>
+                    {item.badge ? <span className="sidebar-v2-secondary-badge">{item.badge}</span> : null}
+                  </div>
+                );
+              })}
+            </nav>
+          )}
+        </div>
+      )}
 
-      <div
-        className="sidebar-v2-toggle"
-        onClick={toggleSecondary}
-        title="折叠/展开二级栏 (Ctrl+\\)"
-        role="button"
-        tabIndex={0}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2">
-          <path d="M15 19L8 12L15 5" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M20 19H4" strokeLinecap="round" strokeLinejoin="round"/>
-          <path d="M20 5H4" strokeLinecap="round" strokeLinejoin="round"/>
-        </svg>
-      </div>
+      {!hideSecondary && (
+        <div
+          className="sidebar-v2-toggle"
+          onClick={toggleSecondary}
+          title="折叠/展开二级栏 (Ctrl+\\)"
+          role="button"
+          tabIndex={0}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2">
+            <path d="M15 19L8 12L15 5" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M20 19H4" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M20 5H4" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </div>
+      )}
     </aside>
   );
 }

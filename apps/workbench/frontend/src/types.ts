@@ -951,6 +951,7 @@ export interface FileEntry {
   name: string;
   filename: string;
   ext: string;
+  type_group: string;
   size_bytes: number;
   created_at: string;
   modified_at: string;

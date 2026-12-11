@@ -57,6 +57,11 @@ test('上传的文件出现在列表，支持搜索、来源与类型筛选', as
   await page.locator('.files-type[data-type="text"]').click();
   await expect(row).toBeVisible();
 
+  // 点击行内类型标签同样触发筛选
+  await row.locator('.file-ext').click();
+  await expect(page.locator('.files-type[data-type="text"]')).toHaveClass(/active/);
+  await expect(row).toBeVisible();
+
   // 来源筛选：任务生成为空，本地上传仍命中
   await page.getByRole('tab', { name: /任务生成/ }).click();
   await expect(page.locator('.files-empty')).toContainText('没有匹配的文件');

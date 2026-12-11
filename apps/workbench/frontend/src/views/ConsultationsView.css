@@ -1,0 +1,239 @@
+/** 法律咨询：白色主题、录入表单与咨询卡片 */
+
+.consultations-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: min(1000px, 100%);
+}
+
+.consultations-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.consultations-head h1 {
+  margin: 4px 0 0;
+  color: #0f172a;
+  font-size: 21px;
+}
+
+.consultations-head p {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.consultations-count {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.consultation-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(180px, 0.8fr);
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.consultation-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.consultation-field > span {
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.consultation-field.grow {
+  min-width: 0;
+}
+
+.consultation-field.full {
+  grid-column: 1 / -1;
+}
+
+.consultation-field textarea {
+  resize: vertical;
+  min-height: 58px;
+}
+
+.consultation-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.consultation-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.consultation-tab {
+  padding: 4px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.consultation-tab:hover {
+  border-color: #c3d0dd;
+  color: #0f172a;
+}
+
+.consultation-tab.active {
+  border-color: #176b5d;
+  background: #eef5f3;
+  color: #12604f;
+  font-weight: 600;
+}
+
+.consultations-empty {
+  padding: 22px 14px;
+  border: 1px dashed #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+}
+
+.consultations-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.consultation-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #ffffff;
+}
+
+.consultation-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.consultation-card-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.consultation-status {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.consultation-status.open {
+  background: #eef5f3;
+  color: #12604f;
+}
+
+.consultation-status.converted {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.consultation-status.closed {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.consultation-time {
+  flex: 0 0 auto;
+  color: #94a3b8;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.consultation-summary {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.consultation-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.consultation-meta {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.consultation-convert {
+  padding: 4px 11px;
+  border: 1px solid #176b5d;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #12604f;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.consultation-convert:hover:not(:disabled) {
+  background: #eef5f3;
+}
+
+.consultation-convert:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 720px) {
+  .consultations-head {
+    flex-direction: column;
+  }
+
+  .consultation-create {
+    grid-template-columns: 1fr;
+  }
+}

@@ -39,7 +39,8 @@ import CaseCreateDialog from './CaseCreateDialog';
 import InboxView from './views/InboxView';
 import HelpView from './views/HelpView';
 import FilesView from './views/FilesView';
-import QuickActions, { type AssociationChoice } from './QuickActions';
+import ConsultationsView from './views/ConsultationsView';
+import type { AssociationChoice } from './QuickActions';
 import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
 import TopBar from './TopBar';
 import AppShell from './AppShell';
@@ -47,7 +48,6 @@ import type {
   CaseItem,
   CaseUpdatePayload,
   ClientItem,
-  ConsultationItem,
   HomeData,
   ReadinessReport,
   SourceReference,
@@ -82,6 +82,7 @@ type View =
   | 'deadlines'
   | 'audit-logs'
   | 'playbook'
+  | 'consultations'
   | 'knowledge'
   | 'workflow'
   | 'case-package'
@@ -154,7 +155,7 @@ const NAV_DOMAINS: NavDomain[] = [
     entries: [
       { id: 'extraction-tables', label: '审查表', needsCase: true },
       { id: 'workflow', label: '工作流', needsCase: true },
-      { id: 'knowledge', label: '跨案知识库' },
+      { id: 'knowledge', label: '知识库' },
       { id: 'case-package', label: '案件包' },
     ],
   },
@@ -165,7 +166,8 @@ const NAV_DOMAINS: NavDomain[] = [
     tone: 'amber',
     entries: [
       { id: 'clients', label: '客户与联系人' },
-      { id: 'templates', label: '文书模板库' },
+      { id: 'consultations', label: '法律咨询' },
+      { id: 'templates', label: '模板库' },
       { id: 'deadlines', label: '期限中心' },
       { id: 'audit-logs', label: '审计日志' },
       { id: 'playbook', label: 'Playbook 管理' },
@@ -291,8 +293,13 @@ export default function App() {
   const [clients, setClients] = useState<ClientItem[]>([]);
   const [caseEditorOpen, setCaseEditorOpen] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
-  const [convertingId, setConvertingId] = useState<string | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  // 概览页快捷输入带入目标页面
+  const [searchSeed, setSearchSeed] = useState<{ question: string; mode: 'law' | 'cases' } | null>(null);
+  const [knowledgeSeed, setKnowledgeSeed] = useState('');
+  const [draftSeed, setDraftSeed] = useState('');
+  const [reviewSeed, setReviewSeed] = useState('');
+  const [consultSeed, setConsultSeed] = useState('');
 
   const loadCases = useCallback(async () => {
     setLoadingCases(true);
@@ -481,8 +488,6 @@ export default function App() {
   }
 
   function handleQuickAction(choice: AssociationChoice) {
-    const needsCase = choice.action === 'draft' || choice.action === 'revise' || choice.action === 'consult';
-
     const target =
       choice.action === 'law-search' || choice.action === 'case-search'
         ? choice.mode === 'none'
@@ -492,7 +497,23 @@ export default function App() {
           ? 'litigation'
           : choice.action === 'revise'
             ? 'contract'
-            : 'clients';
+            : 'consultations';
+
+    const text = choice.text.trim();
+    if (choice.action === 'law-search' || choice.action === 'case-search') {
+      const mode = choice.action === 'law-search' ? 'law' : 'cases';
+      if (choice.mode === 'none') {
+        setKnowledgeSeed(text);
+      } else {
+        setSearchSeed({ question: text, mode });
+      }
+    } else if (choice.action === 'draft') {
+      setDraftSeed(text);
+    } else if (choice.action === 'revise') {
+      setReviewSeed(text);
+    } else {
+      setConsultSeed(text);
+    }
 
     if (choice.mode === 'new') {
       setPendingQuickView(target);
@@ -509,7 +530,7 @@ export default function App() {
 
     // 不关联：清空案件；需要案件上下文的功能会显示各自的入口面板
     setSelectedCase(null);
-    setView(needsCase ? target : target);
+    setView(target);
   }
 
   async function handleOpen(caseId: string) {
@@ -535,24 +556,6 @@ export default function App() {
       await loadHome();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '案件归档失败');
-    }
-  }
-
-  async function handleConvertConsultation(item: ConsultationItem) {
-    if (!window.confirm(`将咨询"${item.title}"转为案件？`)) return;
-    setConvertingId(item.id);
-    try {
-      const created = await api.convertConsultation(item.id);
-      const opened = await api.openCase(created.id);
-      setSelectedCase(opened);
-      setNotice(`咨询"${item.title}"已转为案件`);
-      setError('');
-      await loadCases();
-      await loadHome();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '咨询转案件失败');
-    } finally {
-      setConvertingId(null);
     }
   }
 
@@ -792,16 +795,16 @@ export default function App() {
             <HomeOverview
               home={home}
               loading={loadingHome}
-              convertingId={convertingId}
+              cases={cases}
+              selectedCaseId={selectedCase?.id ?? null}
+              onQuickAction={handleQuickAction}
               onOpenCase={caseId => void handleOpen(caseId)}
-              onConvert={item => void handleConvertConsultation(item)}
               onOpenClients={() => {
                 setView('clients');
                 void loadClients();
               }}
               onOpenTemplates={() => setView('templates')}
             />
-            <QuickActions cases={cases} onConfirm={handleQuickAction} />
           </div>
         );
 
@@ -1055,6 +1058,9 @@ export default function App() {
                       addingResearch={addingResearch}
                       onToggleResearchSource={handleToggleResearchSource}
                       onAddResearchSources={handleAddResearchSources}
+                      initialQuestion={searchSeed?.question}
+                      initialMode={searchSeed?.mode}
+                      onInitialConsumed={() => setSearchSeed(null)}
                     />
                   )}
                   {view === 'research' && selectedCase && !selectedCase.archived_at && (
@@ -1073,6 +1079,8 @@ export default function App() {
                       caseId={selectedCase.id}
                       archived={Boolean(selectedCase.archived_at)}
                       refreshToken={researchRefreshToken}
+                      initialFocus={reviewSeed}
+                      onInitialConsumed={() => setReviewSeed('')}
                     />
                   )}
                   {view === 'litigation' && (
@@ -1080,6 +1088,8 @@ export default function App() {
                       caseId={selectedCase.id}
                       archived={Boolean(selectedCase.archived_at)}
                       refreshToken={researchRefreshToken}
+                      initialTitle={draftSeed}
+                      onInitialConsumed={() => setDraftSeed('')}
                     />
                   )}
                   {view === 'facts' && (
@@ -1179,7 +1189,24 @@ export default function App() {
       case 'knowledge':
         return (
           <div className="view-content">
-            <KnowledgeView />
+            <KnowledgeView
+              initialQuery={knowledgeSeed}
+              onInitialConsumed={() => setKnowledgeSeed('')}
+            />
+          </div>
+        );
+
+      case 'consultations':
+        return (
+          <div className="view-content">
+            <ConsultationsView
+              initialTitle={consultSeed}
+              onInitialConsumed={() => setConsultSeed('')}
+              onConverted={() => {
+                void loadCases();
+                void loadHome();
+              }}
+            />
           </div>
         );
 
@@ -1317,6 +1344,7 @@ export default function App() {
     view !== 'settings' &&
     view !== 'my-cases' &&
     view !== 'files' &&
+    view !== 'consultations' &&
     view !== 'inbox' &&
     view !== 'help';
   const showContextPane = contextPaneAvailable && !contextPaneCollapsed;
@@ -1348,6 +1376,7 @@ export default function App() {
           secondaryItems={secondaryItems}
           currentView={view}
           activeSecondaryId={activeDomainId === 'domain-cases' ? `cat:${categoryFilter}` : undefined}
+          hideSecondary={activeDomainId === 'domain-home' || activeDomainId === 'domain-files'}
           onNavigate={route => {
             if (route.startsWith('cat:')) {
               setCategoryFilter(route.slice(4));

@@ -55,6 +55,7 @@ class FileEntry(BaseModel):
     name: str
     filename: str
     ext: str
+    type_group: str
     size_bytes: int
     created_at: str
     modified_at: str
@@ -136,13 +137,15 @@ class FileLibrary:
         for row in rows:
             created_at = str(row["created_at"])
             available, path, modified_at = self._file_meta(row["storage_key"], created_at)
+            ext = str(row["format"]).lower()
             entries.append(
                 FileEntry(
                     id=f"{SOURCE_UPLOAD}:{row['id']}",
                     source=SOURCE_UPLOAD,
                     name=row["original_name"],
                     filename=row["original_name"],
-                    ext=str(row["format"]).lower(),
+                    ext=ext,
+                    type_group=EXT_TO_GROUP.get(ext, ext),
                     size_bytes=int(row["size_bytes"]),
                     created_at=created_at,
                     modified_at=modified_at,
@@ -182,6 +185,7 @@ class FileLibrary:
                     name=str(row["summary_title"]),
                     filename=filename,
                     ext=ext,
+                    type_group=EXT_TO_GROUP.get(ext, ext),
                     size_bytes=int(row["size_bytes"]),
                     created_at=created_at,
                     modified_at=modified_at,

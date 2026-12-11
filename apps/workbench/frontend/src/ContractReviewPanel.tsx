@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PlaybookCheck from './PlaybookCheck';
 import type {
   ContractReview,
@@ -23,9 +23,17 @@ interface Props {
   caseId: string;
   archived: boolean;
   refreshToken: number;
+  initialFocus?: string;
+  onInitialConsumed?: () => void;
 }
 
-export default function ContractReviewPanel({ caseId, archived, refreshToken }: Props) {
+export default function ContractReviewPanel({
+  caseId,
+  archived,
+  refreshToken,
+  initialFocus,
+  onInitialConsumed,
+}: Props) {
   const [reviews, setReviews] = useState<ContractReview[]>([]);
   const [detail, setDetail] = useState<ContractReviewDetail | null>(null);
   const [error, setError] = useState('');
@@ -50,6 +58,14 @@ export default function ContractReviewPanel({ caseId, archived, refreshToken }: 
   const [editingRisk, setEditingRisk] = useState<number | null>(null);
   const [editRevision, setEditRevision] = useState('');
   const [decisionBusy, setDecisionBusy] = useState<number | null>(null);
+  const seedConsumed = useRef(false);
+
+  useEffect(() => {
+    if (!initialFocus || seedConsumed.current) return;
+    seedConsumed.current = true;
+    setDraftFocus(initialFocus);
+    onInitialConsumed?.();
+  }, [initialFocus, onInitialConsumed]);
 
   useEffect(() => {
     if (!caseId) return;

@@ -99,6 +99,9 @@ interface SearchPanelProps {
   addingResearch: boolean;
   onToggleResearchSource: (source: SourceReference) => void;
   onAddResearchSources: (sources: SourceReference[]) => void;
+  initialQuestion?: string;
+  initialMode?: 'law' | 'cases';
+  onInitialConsumed?: () => void;
 }
 
 export default function SearchPanel({
@@ -110,8 +113,16 @@ export default function SearchPanel({
   addingResearch,
   onToggleResearchSource,
   onAddResearchSources,
+  initialQuestion,
+  initialMode,
+  onInitialConsumed,
 }: SearchPanelProps) {
-  const [form, setForm] = useState<SearchFormState>(emptyForm);
+  const [form, setForm] = useState<SearchFormState>(() => {
+    const base = emptyForm();
+    if (initialQuestion) base.question = initialQuestion;
+    if (initialMode) base.mode = initialMode;
+    return base;
+  });
   const [versionOptions, setVersionOptions] = useState<VersionOption[]>([]);
   const [history, setHistory] = useState<TaskItem[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -126,6 +137,18 @@ export default function SearchPanel({
   const [notice, setNotice] = useState('');
   const submissionRef = useRef({ fingerprint: '', key: '' });
   const attemptRequestRef = useRef(0);
+  const seedConsumed = useRef(false);
+
+  useEffect(() => {
+    if (!initialQuestion || seedConsumed.current) return;
+    seedConsumed.current = true;
+    setForm(current => ({
+      ...current,
+      question: initialQuestion,
+      mode: initialMode ?? current.mode,
+    }));
+    onInitialConsumed?.();
+  }, [initialQuestion, initialMode, onInitialConsumed]);
 
   const loadHistory = useCallback(
     async (showLoading = false) => {
