@@ -11,13 +11,13 @@ async function openSettings(page: import('@playwright/test').Page) {
 test.describe('设置页', () => {
   test('四个分组都有图标与标题', async ({ page }) => {
     await openSettings(page);
-    await expect(page.locator('.settings-card')).toHaveCount(4);
+    await expect(page.locator('.settings-card')).toHaveCount(5);
 
-    for (const title of ['服务状态', '软件更新', '数据与备份', '关于']) {
+    for (const title of ['服务状态', '软件更新', '数据与备份', '关于', '本地模型']) {
       await expect(page.locator('.settings-card-heading h2', { hasText: title })).toHaveCount(1);
     }
     // 每个分组标题前都有图标
-    await expect(page.locator('.settings-card-icon')).toHaveCount(4);
+    await expect(page.locator('.settings-card-icon')).toHaveCount(5);
   });
 
   test('服务状态四项并排一行', async ({ page }) => {
@@ -65,5 +65,31 @@ test.describe('设置页', () => {
     expect(await tiles.count()).toBeGreaterThan(0);
     await expect(tiles.first().locator('.service-tile-latency')).toHaveText(/\d+ ms/);
     await expect(tiles.first().locator('.service-tile-status')).toBeVisible();
+  });
+});
+
+test.describe('本地模型配置', () => {
+  test('设置页包含模型配置四项与操作按钮', async ({ page }) => {
+    await openSettings(page);
+    const card = page.locator('.model-settings');
+    await expect(card).toBeVisible();
+    await expect(card.locator('.model-field')).toHaveCount(4);
+    await expect(card.locator('button', { hasText: '测试连接' })).toBeVisible();
+    await expect(card.locator('button', { hasText: '保存配置' })).toBeVisible();
+  });
+
+  test('测试连接失败时给出可读提示', async ({ page }) => {
+    await page.route('**/api/settings/model/test', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: false, message: '连接失败：Connection refused', models: [] }),
+      }),
+    );
+
+    await openSettings(page);
+    const card = page.locator('.model-settings');
+    await card.locator('button', { hasText: '测试连接' }).click();
+    await expect(card.locator('.model-test.bad')).toContainText('连接失败');
   });
 });

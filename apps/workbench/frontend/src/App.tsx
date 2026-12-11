@@ -603,6 +603,7 @@ export default function App() {
     label: domain.label,
     icon: domain.icon,
     route: domain.entries[0].id,
+    pinned: domain.id === 'domain-settings',
     badge:
       domain.id === 'domain-manage' && remindersCount > 0 ? remindersCount : undefined,
   }));
@@ -652,14 +653,20 @@ export default function App() {
             >
               <span aria-hidden="true">＋</span> 新建案件
             </button>
-            <button
-              className="topbar-action"
-              onClick={() => setView('settings')}
-              type="button"
-              title="设置"
-            >
-              ⚙️
-            </button>
+            <div className="topbar-services" role="group" aria-label="服务状态">
+              {(readiness?.services ?? []).map(service => (
+                <button
+                  key={service.name}
+                  type="button"
+                  className={`topbar-service-dot ${service.status === 'healthy' ? 'ok' : 'bad'}`}
+                  title={`${service.label}：${service.status === 'healthy' ? '正常' : '不可用'}${
+                    service.status === 'healthy' ? ` · ${service.latency_ms} ms` : ` · ${service.detail}`
+                  }`}
+                  aria-label={`${service.label} ${service.status === 'healthy' ? '正常' : '不可用'}`}
+                  onClick={() => setView('settings')}
+                />
+              ))}
+            </div>
           </>
         }
       />
@@ -1092,6 +1099,15 @@ export default function App() {
           <div className="view-content">
             <SettingsView
               services={readiness?.services ?? []}
+              onNotify={(message, isError) => {
+                if (isError) {
+                  setError(message);
+                  setNotice('');
+                } else {
+                  setNotice(message);
+                  setError('');
+                }
+              }}
               checkingHealth={checkingHealth}
               onRecheck={() => void loadReadiness()}
               onCheckUpdate={runUpdateCheck}
@@ -1191,10 +1207,6 @@ export default function App() {
           secondaryItems={secondaryItems}
           currentView={view}
           onNavigate={route => setView(route as View)}
-          serviceStatus={{
-            healthy: serviceStatus?.healthy ?? 0,
-            total: (serviceStatus?.healthy ?? 0) + (serviceStatus?.unavailable ?? 0),
-          }}
         />
       }
       topbar={renderTopBar()}

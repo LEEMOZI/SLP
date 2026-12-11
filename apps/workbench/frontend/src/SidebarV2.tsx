@@ -7,6 +7,8 @@ export interface NavItem {
   icon: React.ReactNode;
   route?: string;
   badge?: number;
+  /** 固定在图标栏最底部（如「设置」） */
+  pinned?: boolean;
 }
 
 export interface SecondaryItem {
@@ -23,7 +25,6 @@ interface SidebarV2Props {
   secondaryItems?: SecondaryItem[];
   currentView: string;
   onNavigate: (route: string) => void;
-  serviceStatus: { healthy: number; total: number };
 }
 
 export default function SidebarV2({
@@ -31,7 +32,6 @@ export default function SidebarV2({
   secondaryItems,
   currentView,
   onNavigate,
-  serviceStatus,
 }: SidebarV2Props) {
   const [isSecondaryCollapsed, setIsSecondaryCollapsed] = useState(false);
 
@@ -83,7 +83,7 @@ export default function SidebarV2({
           {primaryItems.map(item => (
             <div
               key={item.id}
-              className={`sidebar-v2-nav-item ${currentView === item.id ? 'active' : ''}`}
+              className={`sidebar-v2-nav-item ${currentView === item.id ? 'active' : ''} ${item.pinned ? 'pinned' : ''}`}
               onClick={() => item.route && onNavigate(item.route)}
               title={item.label}
               role="button"
@@ -95,22 +95,6 @@ export default function SidebarV2({
           ))}
         </nav>
 
-        <div className="sidebar-v2-service">
-          <div
-            className="sidebar-v2-service-dot"
-            style={{
-              backgroundColor:
-                serviceStatus.healthy === serviceStatus.total
-                  ? '#3D927A'
-                  : serviceStatus.healthy > 0
-                    ? '#C49B4A'
-                    : '#BB5D53',
-            }}
-          />
-          <span className="sidebar-v2-service-text">
-            {serviceStatus.healthy}/{serviceStatus.total}
-          </span>
-        </div>
       </div>
 
       {/* 二级栏 (230px，可折叠) */}

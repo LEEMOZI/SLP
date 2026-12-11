@@ -142,6 +142,15 @@ from .materials import (
     MaterialValidationError,
     SegmentList,
 )
+from .model_settings import (
+    ModelSettingsRepository,
+)
+from .model_settings import (
+    public_view as model_public_view,
+)
+from .model_settings import (
+    test_connection as model_test_connection,
+)
 from .playbook import PlaybookRepository
 from .playbook_check import PlaybookChecker
 from .redline import (
@@ -282,6 +291,7 @@ def create_app(
     deadline_repository = DeadlineRepository(repository.db_path)
     extraction_repository = ExtractionTableRepository(repository.db_path)
     knowledge_repository = KnowledgeRepository(repository.db_path)
+    model_settings_repository = ModelSettingsRepository(repository.db_path)
     workflow_repository = WorkflowRepository(repository.db_path)
     audit_repository = AuditLogRepository(repository.db_path)
     playbook_repository = PlaybookRepository(repository.db_path)
@@ -1903,6 +1913,22 @@ def create_app(
             )
         except LookupError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
+
+    # ---------------- 本地模型配置 ----------------
+    @app.get("/api/settings/model")
+    def get_model_settings():
+        return model_public_view(model_settings_repository.load())
+
+    @app.put("/api/settings/model")
+    def update_model_settings(payload: dict):
+        config = model_settings_repository.save(payload)
+        return model_public_view(config)
+
+    @app.post("/api/settings/model/test")
+    def test_model_settings(payload: dict):
+        current = model_settings_repository.load()
+        merged = {**current, **{k: v for k, v in payload.items() if v not in (None, "")}}
+        return model_test_connection(merged)
 
     # ---------------- 案件包 ----------------
     @app.get("/api/cases/{case_id}/package")

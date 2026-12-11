@@ -24,6 +24,7 @@ MIGRATION_VERSIONS = {
     19: "extraction_tables",
     20: "workflow_templates",
     21: "case_categories",
+    22: "app_settings",
 }
 
 
@@ -883,3 +884,17 @@ def run_migrations(connection: sqlite3.Connection) -> None:
                 "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
                 (21, MIGRATION_VERSIONS[21]),
             )
+    if 22 not in applied:
+        connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            """
+        )
+        connection.execute(
+            "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+            (22, MIGRATION_VERSIONS[22]),
+        )

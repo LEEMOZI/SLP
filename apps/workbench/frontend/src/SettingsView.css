@@ -131,3 +131,21 @@
 
 .settings-hint { margin: 0; font-size: 11px; line-height: 1.7; color: #94A3B8; }
 .settings-empty { padding: 12px; border: 1px dashed #E2E8F0; border-radius: 9px; color: #94A3B8; font-size: 12px; }
+
+/* 本地模型配置 */
+.model-settings { gap: 14px; }
+.model-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+@media (max-width: 760px) { .model-grid { grid-template-columns: 1fr; } }
+.model-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.model-field > span { font-size: 11px; font-weight: 600; color: #475569; }
+.model-test {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 9px 12px; border-radius: 9px; font-size: 12px;
+}
+.model-test.ok { border: 1px solid #BBF7D0; background: #F0FDF4; color: #166534; }
+.model-test.bad { border: 1px solid #FECACA; background: #FEF2F2; color: #991B1B; }
+.model-test-list { color: #64748B; font-size: 11px; line-height: 1.6; word-break: break-all; }

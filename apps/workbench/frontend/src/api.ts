@@ -414,6 +414,32 @@ export const api = {
     }),
   deleteWorkflowRun: (runId: string) =>
     request<void>(`/api/workflow-runs/${runId}`, { method: "DELETE" }),
+  // ---- 本地模型配置 ----
+  getModelSettings: () =>
+    request<{
+      base_url: string;
+      model: string;
+      quality_model: string;
+      timeout_s: number;
+      api_key_set: boolean;
+      api_key_hint: string;
+    }>("/api/settings/model"),
+  saveModelSettings: (payload: {
+    base_url: string;
+    model: string;
+    quality_model: string;
+    api_key?: string;
+    timeout_s?: number;
+  }) =>
+    request<{ base_url: string; model: string; quality_model: string }>("/api/settings/model", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  testModelSettings: (payload: { base_url: string; model: string; quality_model: string; api_key?: string }) =>
+    request<{ ok: boolean; message: string; models: string[]; missing?: string[] }>(
+      "/api/settings/model/test",
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
   // ---- 案件包 ----
   exportCasePackage: (caseId: string) =>
     request<Record<string, unknown>>(`/api/cases/${caseId}/package`),

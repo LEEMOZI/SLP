@@ -50,3 +50,33 @@ test.describe('布局不重叠', () => {
     expect(main!.x).toBeGreaterThanOrEqual(sidebar!.x + sidebar!.width - 1);
   });
 });
+
+test.describe('布局细节', () => {
+  test('设置固定在左侧最底部', async ({ page }) => {
+    await page.goto('/');
+    const settings = page.locator('.sidebar-v2-nav-item[title="设置"]');
+    await expect(settings).toHaveClass(/pinned/);
+
+    const other = page.locator('.sidebar-v2-nav-item[title="概览"]');
+    const settingsBox = await settings.boundingBox();
+    const otherBox = await other.boundingBox();
+    expect(settingsBox!.y).toBeGreaterThan(otherBox!.y);
+
+    // 必须贴近图标栏底部（而不是仅仅排在最后）
+    const railBox = await page.locator('.sidebar-v2-primary').boundingBox();
+    expect(settingsBox!.y + settingsBox!.height).toBeGreaterThan(railBox!.y + railBox!.height - 30);
+  });
+
+  test('右上角显示四个服务指示灯，且不再有设置按钮', async ({ page }) => {
+    await page.goto('/');
+    const dots = page.locator('.topbar-service-dot');
+    await expect(dots).toHaveCount(4);
+
+    // 每个指示灯都有可读的状态标签
+    const labels = await dots.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
+    expect(labels.every(label => label && label.length > 0)).toBe(true);
+
+    // 右上角不再有设置按钮
+    await expect(page.locator('.topbar-action[title="设置"]')).toHaveCount(0);
+  });
+});

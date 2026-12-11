@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import ModelSettingsCard from './ModelSettingsCard';
 import './SettingsView.css';
 
 interface ServiceInfo {
@@ -14,6 +15,7 @@ interface ServiceInfo {
 
 interface Props {
   services: ServiceInfo[];
+  onNotify: (message: string, isError?: boolean) => void;
   checkingHealth: boolean;
   onRecheck: () => void;
   onCheckUpdate: () => Promise<void> | void;
@@ -24,6 +26,7 @@ interface Props {
 
 export default function SettingsView({
   services,
+  onNotify,
   checkingHealth,
   onRecheck,
   onCheckUpdate,
@@ -181,6 +184,8 @@ export default function SettingsView({
           </div>
         </section>
       </div>
+
+      <ModelSettingsCard onNotify={onNotify} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import json
 import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal
 
 import httpx
@@ -52,6 +53,17 @@ _DEFAULT_QUALITY_MODEL = "qwen/qwen3.8-27b"
 _DEFAULT_API_KEY = "lm-studio"
 
 
+def _load_shared_config() -> dict:
+    """读取工作台「本地模型」设置页写入的共享配置；缺失时返回空字典。"""
+    raw_path = os.getenv("SLP_MODEL_CONFIG_FILE", "").strip()
+    path = Path(raw_path) if raw_path else Path.home() / ".slp-workbench" / "model_config.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 @dataclass(frozen=True)
 class SummarySettings:
     provider: str = "openai-compatible"
@@ -64,17 +76,26 @@ class SummarySettings:
 
     @classmethod
     def from_env(cls) -> "SummarySettings":
+        # 优先级：内置默认 < 界面保存的共享配置 < 环境变量（便于 CI/临时覆盖）
+        shared = _load_shared_config()
+        base_url = shared.get("base_url") or _DEFAULT_BASE_URL
+        model = shared.get("model") or _DEFAULT_MODEL
+        quality = shared.get("quality_model") or _DEFAULT_QUALITY_MODEL
+        api_key = shared.get("api_key") or _DEFAULT_API_KEY
+        shared_timeout = shared.get("timeout_s")
+
+        default_timeout = str(shared_timeout) if shared_timeout else "180"
         try:
-            timeout = float(os.getenv("SLP_SUMMARY_OPENAI_TIMEOUT_S", "180"))
+            timeout = float(os.getenv("SLP_SUMMARY_OPENAI_TIMEOUT_S", default_timeout))
         except ValueError:
             timeout = 180.0
         fallback = os.getenv("SLP_SUMMARY_FALLBACK_TO_EXTRACTIVE", "true").strip().lower()
         return cls(
             provider=os.getenv("SLP_SUMMARY_PROVIDER", "openai-compatible").strip(),
-            openai_base_url=os.getenv("SLP_SUMMARY_OPENAI_BASE_URL", _DEFAULT_BASE_URL).strip(),
-            openai_model=os.getenv("SLP_SUMMARY_OPENAI_MODEL", _DEFAULT_MODEL).strip(),
-            openai_api_key=os.getenv("SLP_SUMMARY_OPENAI_API_KEY", _DEFAULT_API_KEY).strip(),
-            quality_model=os.getenv("SLP_SUMMARY_OPENAI_QUALITY_MODEL", _DEFAULT_QUALITY_MODEL).strip(),
+            openai_base_url=os.getenv("SLP_SUMMARY_OPENAI_BASE_URL", base_url).strip(),
+            openai_model=os.getenv("SLP_SUMMARY_OPENAI_MODEL", model).strip(),
+            openai_api_key=os.getenv("SLP_SUMMARY_OPENAI_API_KEY", api_key).strip(),
+            quality_model=os.getenv("SLP_SUMMARY_OPENAI_QUALITY_MODEL", quality).strip(),
             timeout_s=timeout if timeout > 0 else 180.0,
             fallback_to_extractive=fallback not in ("false", "0", "no"),
         )

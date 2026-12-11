@@ -47,6 +47,9 @@
   align-items: center;
   gap: 4px;
   width: 100%;
+  /* 撑满剩余高度，让 pinned 项（设置）能贴到底部 */
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 4px 0 12px;
   overflow-y: auto;
   overflow-x: hidden;
@@ -121,33 +124,13 @@
 }
 
 /* 服务状态 */
-.sidebar-v2-service {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 40px;
-  padding: 6px 0;
-  border-radius: 9px;
-  transition: background-color 0.16s ease;
-}
 
-.sidebar-v2-service:hover {
-  background-color: #F4F6F9;
-}
 
-.sidebar-v2-service-text {
-  font-size: 9px;
-  font-weight: 600;
-  color: #64748B;
-}
 
-.sidebar-v2-service-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
+
+
+
+
 
 /* ---------- 二级栏 ---------- */
 .sidebar-v2-secondary {
@@ -272,4 +255,10 @@
   .sidebar-v2-secondary {
     display: none;
   }
+}
+
+
+/* 固定在图标栏底部（设置） */
+.sidebar-v2-nav-item.pinned {
+  margin-top: auto;
 }
