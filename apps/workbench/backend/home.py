@@ -6,6 +6,7 @@ from .health import ReadinessReport
 
 
 class HomeCounts(BaseModel):
+    todos: int
     active_tasks: int
     unconfirmed_outputs: int
     failed_materials: int

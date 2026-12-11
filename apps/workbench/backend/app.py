@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -529,12 +530,17 @@ def create_app(
         open_consultations = consultation_repository.list(status="open")[:5]
         with repository.connect() as connection:
 
-            def count(sql: str) -> int:
-                row = connection.execute(sql).fetchone()
+            def count(sql: str, params: tuple = ()) -> int:
+                row = connection.execute(sql, params).fetchone()
                 return row["c"] if row else 0
 
             active_tasks = count("SELECT COUNT(*) AS c FROM tasks WHERE status IN ('queued', 'running')")
             failed_materials = count("SELECT COUNT(*) AS c FROM materials WHERE status = 'failed'")
+            overdue_deadlines = count(
+                "SELECT COUNT(*) AS c FROM deadlines WHERE is_completed = 0 AND due_date < ?",
+                (date.today().isoformat(),),
+            )
+            todos = failed_materials + overdue_deadlines
             unconfirmed_outputs = 0
             for parent, versions in (
                 ("research_summaries", "research_summary_versions"),
@@ -550,6 +556,7 @@ def create_app(
             recent_cases=recent_cases,
             open_consultations=open_consultations,
             counts=HomeCounts(
+                todos=todos,
                 active_tasks=active_tasks,
                 unconfirmed_outputs=unconfirmed_outputs,
                 failed_materials=failed_materials,

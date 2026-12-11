@@ -109,10 +109,10 @@ export default function QuickActions({ cases, selectedCaseId, onConfirm }: Props
   return (
     <section className="quick-actions" aria-label="常用功能">
       <div className="quick-actions-head">
-        <div>
-          <h3>常用功能</h3>
-          <p>直接输入要处理的内容，点击执行进入对应功能页</p>
-        </div>
+        <h3>
+          常用功能
+          <small>直接输入要处理的内容，点击执行进入对应功能页</small>
+        </h3>
         <label className="quick-actions-bind">
           <span>绑定案件（可选）</span>
           <select

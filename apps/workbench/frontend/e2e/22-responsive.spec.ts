@@ -50,11 +50,9 @@ test.describe('自适应布局', () => {
 
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="消息中心"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '消息中心' }).click();
     await assertNoOverflow(page);
 
     await page.locator('.sidebar-v2-nav-item[data-label="帮助"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '帮助' }).click();
     await assertNoOverflow(page);
   });
 });

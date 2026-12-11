@@ -41,6 +41,12 @@ export default function HomeOverview({
       </div>
 
       <div className="home-counts">
+        <div
+          className={`home-count-card ${home && home.counts.todos > 0 ? 'danger' : ''}`}
+        >
+          <strong>{loading ? '…' : (home?.counts.todos ?? 0)}</strong>
+          <span>待办事项</span>
+        </div>
         <div className="home-count-card">
           <strong>{loading ? '…' : (home?.counts.active_tasks ?? 0)}</strong>
           <span>进行中任务</span>
@@ -50,12 +56,6 @@ export default function HomeOverview({
         >
           <strong>{loading ? '…' : (home?.counts.unconfirmed_outputs ?? 0)}</strong>
           <span>待审核成果</span>
-        </div>
-        <div
-          className={`home-count-card ${home && home.counts.failed_materials > 0 ? 'danger' : ''}`}
-        >
-          <strong>{loading ? '…' : (home?.counts.failed_materials ?? 0)}</strong>
-          <span>解析失败材料</span>
         </div>
       </div>
 

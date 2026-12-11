@@ -8,6 +8,7 @@ def test_home_empty_state(client):
     assert body["recent_cases"] == []
     assert body["open_consultations"] == []
     assert body["counts"] == {
+        "todos": 0,
         "active_tasks": 0,
         "unconfirmed_outputs": 0,
         "failed_materials": 0,
@@ -62,6 +63,7 @@ def test_home_aggregates_cases_consultations_and_counts(client, repository):
     assert [item["id"] for item in body["recent_cases"]] == [case["id"]]
     assert [item["id"] for item in body["open_consultations"]] == [consultation["id"]]
     assert body["counts"] == {
+        "todos": 1,
         "active_tasks": 1,
         "unconfirmed_outputs": 1,
         "failed_materials": 1,

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import appIcon from '../src-tauri/icons/icon-128x128@2x.png';
 import './SidebarV2.css';
 
 export interface NavItem {
@@ -17,6 +18,7 @@ export interface SecondaryItem {
   id: string;
   label: string;
   route?: string;
+  icon?: React.ReactNode;
   disabled?: boolean;
   disabledHint?: string;
   badge?: number;
@@ -73,21 +75,15 @@ export default function SidebarV2({
     <aside className="sidebar-v2">
       {/* 一级 Icon 栏 (52px) */}
       <div className="sidebar-v2-primary">
-        <div className="sidebar-v2-brand">
-          <div className="sidebar-v2-logo">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="url(#logo-gradient)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              <path d="M2 17L12 22L22 17" stroke="url(#logo-gradient)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              <path d="M2 12L12 17L22 12" stroke="url(#logo-gradient)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              <defs>
-                <linearGradient id="logo-gradient" x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#176B5D"/>
-                  <stop offset="1" stopColor="#1E3A8A"/>
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
-        </div>
+        <button
+          className="sidebar-v2-brand"
+          type="button"
+          onClick={() => onNavigate('overview')}
+          title="返回概览"
+          aria-label="返回概览"
+        >
+          <img src={appIcon} alt="" className="sidebar-v2-logo" />
+        </button>
 
         <nav className="sidebar-v2-nav">
           {primaryItems.filter(item => !item.pinned).map(item => (
@@ -144,6 +140,11 @@ export default function SidebarV2({
                     role="button"
                     tabIndex={item.disabled ? -1 : 0}
                   >
+                    {item.icon && (
+                      <span className="sidebar-v2-secondary-icon" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                    )}
                     <span className="sidebar-v2-secondary-label">{item.label}</span>
                     {item.badge ? <span className="sidebar-v2-secondary-badge">{item.badge}</span> : null}
                   </div>

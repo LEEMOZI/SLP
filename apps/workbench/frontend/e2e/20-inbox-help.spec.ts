@@ -30,7 +30,7 @@ test.describe('消息中心', () => {
 
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="消息中心"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '消息中心' }).click();
+    await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
 
     const item = page.locator('.inbox-item', { hasText: title });
     await expect(item).toBeVisible();
@@ -67,7 +67,7 @@ test.describe('消息中心', () => {
     // 界面：进入后未读徽标不再显示
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="消息中心"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '消息中心' }).click();
+    await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
     await expect(page.locator('.inbox-unread-badge')).toHaveCount(0);
   });
 });
@@ -76,7 +76,7 @@ test.describe('帮助', () => {
   test('展示推荐流程与常见问题，不再有快捷键', async ({ page }) => {
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="帮助"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '帮助' }).click();
+    await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
 
     await expect(page.locator('.help-main')).toBeVisible();
     await expect(page.locator('.help-flow li')).toHaveCount(5);
@@ -100,7 +100,7 @@ test.describe('帮助', () => {
 
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="帮助"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '帮助' }).click();
+    await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
 
     await expect(page.locator('.help-mode')).toHaveCount(2);
     await page.locator('.help-mode', { hasText: '云端模型' }).click();

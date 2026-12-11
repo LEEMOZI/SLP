@@ -36,6 +36,12 @@ test.describe('常用功能', () => {
     await expect(page.locator('.quick-action-input-row .quick-action-run')).toHaveCount(5);
 
     await expect(page.locator('.home-count-card')).toHaveCount(3);
+    await expect(page.locator('.home-count-card span')).toHaveText([
+      '待办事项',
+      '进行中任务',
+      '待审核成果',
+    ]);
+    await expect(page.locator('.home-overview')).not.toContainText('解析失败材料');
     await expect(page.locator('.home-overview')).not.toContainText('进行中咨询');
   });
 

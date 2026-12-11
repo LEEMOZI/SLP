@@ -85,7 +85,9 @@ export default function SettingsView({
       {/* 服务状态：一行四列 */}
       <section className="settings-card settings-card-services">
         <div className="settings-card-head">
-          <span className="settings-card-icon" aria-hidden="true">🔌</span>
+          <span className="settings-card-icon" aria-hidden="true">
+            <IconPlug size={18} />
+          </span>
           <div className="settings-card-heading">
             <h2>服务状态</h2>
             <p>本地检索与模型服务的连通性</p>
@@ -151,7 +153,9 @@ export default function SettingsView({
 
         <section className="settings-card">
           <div className="settings-card-head">
-            <span className="settings-card-icon" aria-hidden="true">💾</span>
+            <span className="settings-card-icon" aria-hidden="true">
+              <IconDrive size={18} />
+            </span>
             <div className="settings-card-heading">
               <h2>数据与备份</h2>
               <p>本地数据目录</p>
@@ -169,7 +173,9 @@ export default function SettingsView({
 
         <section className="settings-card">
           <div className="settings-card-head">
-            <span className="settings-card-icon" aria-hidden="true">ℹ️</span>
+            <span className="settings-card-icon" aria-hidden="true">
+              <IconInfo size={18} />
+            </span>
             <div className="settings-card-heading">
               <h2>关于</h2>
               <p>版本与构建</p>

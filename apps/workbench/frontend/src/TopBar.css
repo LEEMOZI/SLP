@@ -51,6 +51,30 @@
   gap: 12px;
 }
 
+/* 日期 / 星期 / 时间：统一字体，参考 macOS 菜单栏 */
+.topbar-clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 4px;
+  color: #1F2937;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC',
+    'Helvetica Neue', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.topbar-clock span {
+  color: inherit;
+  font: inherit;
+  background: none;
+  padding: 0;
+  letter-spacing: inherit;
+}
+
 /* Action buttons */
 .topbar-action {
   display: flex;

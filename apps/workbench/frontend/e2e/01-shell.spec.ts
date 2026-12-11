@@ -33,6 +33,28 @@ test.describe('应用外壳', () => {
     await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(5);
   });
 
+  test('二级菜单每个功能项标题前都有图标', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click();
+    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(8);
+    await expect(page.locator('.sidebar-v2-secondary-icon')).toHaveCount(8);
+    await expect(page.locator('.sidebar-v2-secondary-icon svg')).toHaveCount(8);
+
+    await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
+    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(5);
+    await expect(page.locator('.sidebar-v2-secondary-icon')).toHaveCount(5);
+  });
+
+  test('左上角应用图标点击回到概览', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
+    await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(1);
+
+    await page.getByRole('button', { name: '返回概览' }).click();
+    await expect(page.locator('.home-overview')).toBeVisible();
+    await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
+  });
+
   test('未选案件时案件工具仍可进入，并给出选案引导', async ({ page }) => {
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click(); // 案件工具域
@@ -71,14 +93,15 @@ test.describe('布局细节', () => {
     expect(settingsBox!.y + settingsBox!.height).toBeGreaterThan(railBox!.y + railBox!.height - 30);
   });
 
-  test('右上角显示四个服务指示灯，且不再有设置按钮', async ({ page }) => {
+  test('右上角显示日期、星期、时间，服务指示灯已移除', async ({ page }) => {
     await page.goto('/');
-    const dots = page.locator('.topbar-service-dot');
-    await expect(dots).toHaveCount(4);
+    await expect(page.locator('.topbar-service-dot')).toHaveCount(0);
 
-    // 每个指示灯都有可读的状态标签
-    const labels = await dots.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
-    expect(labels.every(label => label && label.length > 0)).toBe(true);
+    const clock = page.locator('.topbar-clock');
+    await expect(clock).toBeVisible();
+    await expect(clock).toContainText(/\d{4}年\d{1,2}月\d{1,2}日/);
+    await expect(clock).toContainText(/周[日一二三四五六]/);
+    await expect(clock).toContainText(/\d{2}:\d{2}/);
 
     // 右上角不再有设置按钮
     await expect(page.locator('.topbar-action[title="设置"]')).toHaveCount(0);

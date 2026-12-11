@@ -25,16 +25,28 @@
 }
 
 .sidebar-v2-brand {
-  padding-bottom: 14px;
+  padding: 0 0 14px;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.sidebar-v2-brand:hover {
+  opacity: 0.88;
+}
+
+.sidebar-v2-brand:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #C7D2FE;
 }
 
 .sidebar-v2-logo {
   width: 34px;
   height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #E8F2EE 0%, #EFF6FF 100%);
+  display: block;
+  border-radius: 9px;
+  object-fit: cover;
 }
 
 .sidebar-v2-brand-text {
@@ -208,6 +220,19 @@
   height: 16px;
   border-radius: 0 3px 3px 0;
   background-color: #176B5D;
+}
+
+.sidebar-v2-secondary-icon {
+  flex: 0 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94A3B8;
+}
+
+.sidebar-v2-secondary-item:hover .sidebar-v2-secondary-icon,
+.sidebar-v2-secondary-item.active .sidebar-v2-secondary-icon {
+  color: #176B5D;
 }
 
 .sidebar-v2-secondary-label {

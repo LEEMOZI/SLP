@@ -21,7 +21,7 @@ import AuditView from './views/AuditView';
 import PlaybookView from './views/PlaybookView';
 import TemplatesDialog from './TemplatesDialog';
 import {
-  IconGrid, IconFolder, IconBriefcase, IconSparkles, IconSliders,
+  IconGrid, IconFolder, IconBriefcase, IconSparkles, IconGear,
   IconFile, IconSearch, IconBook, IconPen, IconScale, IconList, IconLayers,
   IconFlow, IconTable, IconDatabase, IconBox, IconClock, IconScroll, IconUsers, IconCpu,
   IconBell, IconHelp,
@@ -43,6 +43,7 @@ import ConsultationsView from './views/ConsultationsView';
 import type { AssociationChoice } from './QuickActions';
 import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
 import TopBar from './TopBar';
+import TopBarClock from './TopBarClock';
 import AppShell from './AppShell';
 import type {
   CaseItem,
@@ -192,11 +193,40 @@ const NAV_DOMAINS: NavDomain[] = [
   {
     id: 'domain-settings',
     label: '设置',
-    icon: <IconSliders />,
+    icon: <IconGear />,
     tone: 'slate',
     entries: [{ id: 'settings', label: '设置' }],
   },
 ];
+
+/** 二级菜单图标：每个功能项标题前统一展示 */
+const SECONDARY_ICONS: Record<string, React.ReactNode> = {
+  'cat:': <IconGrid size={15} />,
+  'cat:ANNUAL_COUNSEL': <IconBriefcase size={15} />,
+  'cat:SPECIAL_COUNSEL': <IconSparkles size={15} />,
+  'cat:LITIGATION_CASE': <IconScale size={15} />,
+  'cat:ARBITRATION': <IconScale size={15} />,
+  'my-cases': <IconFolder size={15} />,
+  consultations: <IconUsers size={15} />,
+  materials: <IconFile size={15} />,
+  search: <IconSearch size={15} />,
+  research: <IconBook size={15} />,
+  contract: <IconFile size={15} />,
+  litigation: <IconPen size={15} />,
+  facts: <IconList size={15} />,
+  'template-tasks': <IconLayers size={15} />,
+  tasks: <IconClock size={15} />,
+  'extraction-tables': <IconTable size={15} />,
+  workflow: <IconFlow size={15} />,
+  knowledge: <IconDatabase size={15} />,
+  'case-package': <IconBox size={15} />,
+  clients: <IconUsers size={15} />,
+  templates: <IconLayers size={15} />,
+  deadlines: <IconClock size={15} />,
+  'audit-logs': <IconScroll size={15} />,
+  playbook: <IconScale size={15} />,
+  settings: <IconGear size={15} />,
+};
 
 /** 每个案件工具自己的面板说明，替代笼统的「请选择案件」 */
 const MODULE_INTROS: Partial<Record<View, ModuleIntro>> = {
@@ -669,17 +699,6 @@ export default function App() {
   });
   const filterNode = CASE_CATEGORIES.find(item => item.value === categoryFilter);
 
-  // 服务状态计算
-  const serviceStatus = readiness?.services.reduce(
-    (acc, svc) => {
-      if (svc.status === 'healthy') acc.healthy++;
-      else acc.unavailable++;
-      return acc;
-    },
-    { healthy: 0, unavailable: 0 }
-  );
-
-  const allServicesHealthy = serviceStatus?.unavailable === 0;
 
   // Sidebar item click handler
   const handleSidebarItemClick = useCallback((itemId: View) => {
@@ -714,13 +733,25 @@ export default function App() {
   const secondaryItems =
     activeDomainId === 'domain-cases'
       ? [
-          { id: 'cat:', label: '全部案件', route: 'cat:' },
+          {
+            id: 'cat:',
+            label: '全部案件',
+            route: 'cat:',
+            icon: SECONDARY_ICONS['cat:'],
+          },
           ...CASE_CATEGORIES.map(category => ({
             id: `cat:${category.value}`,
             label: category.label,
             route: `cat:${category.value}`,
+            icon: SECONDARY_ICONS[`cat:${category.value}`],
           })),
-          { id: 'consultations', label: '法律咨询', route: 'consultations', divider: true },
+          {
+            id: 'consultations',
+            label: '法律咨询',
+            route: 'consultations',
+            divider: true,
+            icon: SECONDARY_ICONS.consultations,
+          },
         ]
       : activeDomain.entries.map(entry => {
     // 不再因「未选案件」禁用入口：点进去给出选案引导，比点不动更好
@@ -729,6 +760,7 @@ export default function App() {
       id: entry.id,
       label: entry.label,
       route: entry.id,
+      icon: SECONDARY_ICONS[entry.id],
       disabledHint: missingCase ? '未选案件：进入后需先选择案件' : undefined,
         badge: entry.id === 'deadlines' && remindersCount > 0 ? remindersCount : undefined,
       };
@@ -769,20 +801,7 @@ export default function App() {
             >
               <span aria-hidden="true">＋</span> 新建案件
             </button>
-            <div className="topbar-services" role="group" aria-label="服务状态">
-              {(readiness?.services ?? []).map(service => (
-                <button
-                  key={service.name}
-                  type="button"
-                  className={`topbar-service-dot ${service.status === 'healthy' ? 'ok' : 'bad'}`}
-                  title={`${service.label}：${service.status === 'healthy' ? '正常' : '不可用'}${
-                    service.status === 'healthy' ? ` · ${service.latency_ms} ms` : ` · ${service.detail}`
-                  }`}
-                  aria-label={`${service.label} ${service.status === 'healthy' ? '正常' : '不可用'}`}
-                  onClick={() => setView('settings')}
-                />
-              ))}
-            </div>
+            <TopBarClock />
           </>
         }
       />
@@ -1384,7 +1403,12 @@ export default function App() {
               ? `cat:${categoryFilter}`
               : undefined
           }
-          hideSecondary={activeDomainId === 'domain-home' || activeDomainId === 'domain-files'}
+          hideSecondary={[
+            'domain-home',
+            'domain-files',
+            'domain-inbox',
+            'domain-help',
+          ].includes(activeDomainId)}
           onNavigate={route => {
             if (route.startsWith('cat:')) {
               setCategoryFilter(route.slice(4));

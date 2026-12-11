@@ -88,6 +88,7 @@ export interface ConsultationList {
 }
 
 export interface HomeCounts {
+  todos: number;
   active_tasks: number;
   unconfirmed_outputs: number;
   failed_materials: number;
