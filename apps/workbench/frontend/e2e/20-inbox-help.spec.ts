@@ -8,7 +8,7 @@ test.describe('侧栏悬浮提示', () => {
     const labels = await page
       .locator('.sidebar-v2-nav-item')
       .evaluateAll(nodes => nodes.map(node => node.getAttribute('data-label')));
-    expect(labels).toEqual(['概览', '案件', '案件工具', '高级工具', '管理', '消息中心', '帮助', '设置']);
+    expect(labels).toEqual(['概览', '案件', '文件', '案件工具', '高级工具', '管理', '消息中心', '帮助', '设置']);
 
     // 悬停后提示层可见（::after 由 data-label 生成）
     const first = page.locator('.sidebar-v2-nav-item').first();

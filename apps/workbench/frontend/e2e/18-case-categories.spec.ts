@@ -45,11 +45,17 @@ test.describe('案件分类', () => {
     expect(hit.case_subcategory).toBe('LABOR');
     createdIds.push(hit.id);
 
-    // 建案后直接进入详情；返回列表再核对分类徽标
+    // 建案后直接进入详情；列表保持可见，详情展示在右侧
     await expect(page.locator('.case-back')).toBeVisible();
-    await page.locator('.case-back').click();
+    await expect(page.locator('.case-panel')).toBeVisible();
+    const panel = await page.locator('.case-panel').boundingBox();
+    const detail = await page.locator('.case-workspace').boundingBox();
+    expect(panel).not.toBeNull();
+    expect(detail).not.toBeNull();
+    expect(detail!.x).toBeGreaterThanOrEqual(panel!.x + panel!.width - 1);
 
     const item = page.locator('.case-list-item', { hasText: name }).first();
+    await expect(item).toHaveClass(/selected/);
     await expect(item.locator('.case-category-badge')).toHaveText('仲裁案件 · 劳动仲裁');
   });
 

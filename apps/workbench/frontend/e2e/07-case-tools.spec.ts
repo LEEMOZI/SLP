@@ -9,8 +9,7 @@ test.afterEach(async ({ page }, testInfo) => {
 
 async function openCase(page: Page, name: string) {
   await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click(); // 案件域
-  await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
+  await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click(); // 案件域（默认全部案件）
   await page.locator('.case-list-item', { hasText: name }).first().click();
   await expect(page.locator('.case-workspace')).toBeVisible();
 }

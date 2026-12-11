@@ -1654,3 +1654,23 @@ input[type="file"]::file-selector-button:hover {
   cursor: pointer;
 }
 .case-back:hover { border-color: #C3D0DD; background: #F8FAFC; color: #0F172A; }
+
+/* 我的案件：列表与详情并排，未选中时右侧给出引导 */
+.case-list { max-height: min(620px, calc(100vh - 340px)); }
+.case-list-title { color: #0F172A; }
+.case-list-date { color: #64748B; }
+.case-list-item.selected { background: #EEF5F3; border-color: #B7D4CB; }
+.case-detail-empty {
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 48px 32px;
+  background: #FFFFFF;
+  color: #64748B;
+  text-align: center;
+}
+.case-detail-empty h2 { margin: 0; color: #0F172A; font-size: 18px; }
+.case-detail-empty p { margin: 0; max-width: 380px; font-size: 12px; line-height: 1.7; }

@@ -38,6 +38,7 @@ import SettingsView from './SettingsView';
 import CaseCreateDialog from './CaseCreateDialog';
 import InboxView from './views/InboxView';
 import HelpView from './views/HelpView';
+import FilesView from './views/FilesView';
 import QuickActions, { type AssociationChoice } from './QuickActions';
 import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
 import TopBar from './TopBar';
@@ -84,6 +85,7 @@ type View =
   | 'knowledge'
   | 'workflow'
   | 'case-package'
+  | 'files'
   | 'inbox'
   | 'help'
   | 'settings';
@@ -120,6 +122,13 @@ const NAV_DOMAINS: NavDomain[] = [
     icon: <IconFolder />,
     tone: 'blue',
     entries: [{ id: 'my-cases', label: '我的案件' }],
+  },
+  {
+    id: 'domain-files',
+    label: '文件',
+    icon: <IconFile />,
+    tone: 'sky',
+    entries: [{ id: 'files', label: '文件' }],
   },
   {
     id: 'domain-tools',
@@ -800,7 +809,6 @@ export default function App() {
         return (
           <div className="view-content">
             <div className="workspace-layout">
-              {!selectedCase && (
               <aside className="case-panel" aria-labelledby="case-list-title">
                 <div className="case-panel-heading">
                   <div>
@@ -852,7 +860,13 @@ export default function App() {
                   ) : (
                     filteredCases.map(item => (
                       <button
-                        className={`case-list-item ${item.archived_at ? 'archived' : ''}`}
+                        className={[
+                          'case-list-item',
+                          item.archived_at ? 'archived' : '',
+                          selectedCase?.id === item.id ? 'selected' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
                         type="button"
                         key={item.id}
                         onClick={() => {
@@ -886,16 +900,15 @@ export default function App() {
                   )}
                 </div>
               </aside>
-              )}
 
-              {selectedCase && (
+              {selectedCase ? (
                 <section className="case-workspace" aria-label="案件详情">
                   <button
                     className="case-back"
                     type="button"
                     onClick={() => setSelectedCase(null)}
                   >
-                    ← 返回案件列表
+                    ← 收起详情
                   </button>
                   <div className="workspace-heading">
                     <div>
@@ -977,6 +990,12 @@ export default function App() {
                     事实表与模板任务已移至左侧「案件工具」下的独立入口。
                   </div>
                 </section>
+              ) : (
+                <div className="case-detail-empty">
+                  <span className="eyebrow">CASE DETAIL</span>
+                  <h2>选择一个案件查看详情</h2>
+                  <p>左侧列表保持可见；点击任一案件，在右侧查看案件概览与时间线。</p>
+                </div>
               )}
             </div>
           </div>
@@ -1116,6 +1135,23 @@ export default function App() {
                 onOpenCases={() => setView('my-cases')}
               />
             )}
+          </div>
+        );
+
+      case 'files':
+        return (
+          <div className="view-content">
+            <FilesView
+              onNotify={(message, isError) => {
+                if (isError) {
+                  setError(message);
+                  setNotice('');
+                } else {
+                  setNotice(message);
+                  setError('');
+                }
+              }}
+            />
           </div>
         );
 
@@ -1274,12 +1310,13 @@ export default function App() {
     },
   ];
 
-  // 概览、设置与「我的案件」列表页不使用右栏：
+  // 概览、设置、文件与「我的案件」列表页不使用右栏：
   // 列表页是宽多列布局，被右栏挤压后会错位
   const contextPaneAvailable =
     view !== 'overview' &&
     view !== 'settings' &&
     view !== 'my-cases' &&
+    view !== 'files' &&
     view !== 'inbox' &&
     view !== 'help';
   const showContextPane = contextPaneAvailable && !contextPaneCollapsed;

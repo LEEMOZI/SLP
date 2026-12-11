@@ -943,3 +943,29 @@ export interface InboxItem {
   created_at: string;
   updated_at: string;
 }
+
+/** 文件总览：本地上传材料 + 任务生成交付物，只索引不复制 */
+export interface FileEntry {
+  id: string;
+  source: 'upload' | 'generated';
+  name: string;
+  filename: string;
+  ext: string;
+  size_bytes: number;
+  created_at: string;
+  case_id: string;
+  case_name: string;
+  category: string;
+  version: number | null;
+  status: string | null;
+  available: boolean;
+  storage_hint: string;
+}
+
+export interface FileEntryList {
+  items: FileEntry[];
+  total: number;
+  uploads: number;
+  generated: number;
+  exts: Record<string, number>;
+}

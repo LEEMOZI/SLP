@@ -5,7 +5,8 @@ import { test, expect, type Page } from '@playwright/test';
 /** 域名索引 → 条目文案（与 App.tsx 的 NAV_DOMAINS 对应） */
 const DOMAINS: Array<{ name: string; entries: string[] }> = [
   { name: '概览', entries: ['概览'] },
-  { name: '案件', entries: ['我的案件'] },
+  { name: '案件', entries: ['全部案件'] },
+  { name: '文件', entries: ['文件'] },
   {
     name: '案件工具',
     entries: ['材料管理', '智能检索', '研究摘要', '合同审查', '诉讼文书', '案件事实', '模板任务', '任务中心'],

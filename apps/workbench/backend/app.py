@@ -2,6 +2,8 @@ import asyncio
 import json
 import logging
 import os
+import subprocess
+import sys
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -111,6 +113,7 @@ from .document_templates import (
     TemplateList as DocumentTemplateList,
 )
 from .extraction_tables import ExtractionTableRepository
+from .files_library import FileEntryList, FileLibrary, FileLibraryError
 from .health import HealthChecker, ReadinessReport
 from .help_assistant import HelpAssistant, HelpAssistantError
 from .home import Home, HomeCounts
@@ -353,6 +356,7 @@ def create_app(
     task_service.register_handler("litigation", litigation_handler)
     delivery_repository = DeliveryRepository(repository)
     delivery_storage = DeliveryStorage(data_dir)
+    file_library = FileLibrary(repository.db_path, data_dir)
     if enable_task_demo:
         register_demo_handler(task_service)
 
@@ -1678,6 +1682,45 @@ def create_app(
             media_type="application/octet-stream",
             headers={"X-Content-Type-Options": "nosniff"},
         )
+
+    @app.get("/api/files", response_model=FileEntryList)
+    def list_files(
+        q: str = Query(default="", max_length=200),
+        source: str = Query(default="all"),
+        ext: str = Query(default="", max_length=12),
+        case_id: str | None = Query(default=None),
+    ):
+        try:
+            return file_library.list(query=q, source=source, ext=ext, case_id=case_id)
+        except FileLibraryError as error:
+            raise HTTPException(status_code=422, detail=error.message) from error
+
+    @app.get("/api/files/{file_id}/download")
+    def download_file(file_id: str):
+        try:
+            path, filename = file_library.resolve(file_id)
+        except FileLibraryError as error:
+            raise HTTPException(status_code=404, detail=error.message) from error
+        return FileResponse(
+            path,
+            filename=filename,
+            media_type="application/octet-stream",
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
+
+    @app.post("/api/files/{file_id}/open")
+    def open_file(file_id: str):
+        try:
+            path, filename = file_library.resolve(file_id)
+        except FileLibraryError as error:
+            raise HTTPException(status_code=404, detail=error.message) from error
+        if sys.platform != "darwin":
+            raise HTTPException(status_code=501, detail="当前系统不支持应用内打开，请改用下载")
+        try:
+            subprocess.Popen(["open", str(path)])
+        except OSError as error:
+            raise HTTPException(status_code=500, detail="无法调用系统默认应用打开") from error
+        return {"opened": True, "name": filename}
 
     @app.get("/api/cases", response_model=CaseList)
     def list_cases(

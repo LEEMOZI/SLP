@@ -32,10 +32,13 @@ test.describe('命令面板', () => {
 
   test('包含全部导航入口与常用动作', async ({ page }) => {
     await page.goto('/');
+    // 等外层挂载完成，避免 Ctrl+K 早于快捷键监听注册
+    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(9);
     await page.keyboard.press('Control+k');
+    await expect(page.locator('.legal-command-palette')).toBeVisible();
     const items = page.locator('.legal-command-palette li');
-    // 22 个导航入口 + 新建案件 + 切换右栏
-    await expect(items).toHaveCount(24);
+    // 23 个导航入口 + 新建案件 + 切换右栏
+    await expect(items).toHaveCount(25);
     await expect(page.locator('.legal-command-palette li', { hasText: '新建案件' })).toHaveCount(1);
   });
 });

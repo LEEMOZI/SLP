@@ -23,6 +23,7 @@ import type {
   FactSheet,
   FactSheetList,
   CaseFacts,
+  FileEntryList,
   HomeData,
   LitigationDocumentCreate,
   LitigationDocumentDetail,
@@ -709,6 +710,41 @@ export const api = {
     request<void>(`/api/playbook/rules/${ruleId}`, { method: "DELETE" }),
   deleteDeadline: (caseId: string, deadlineId: string) =>
     request<void>(`/api/cases/${caseId}/deadlines/${deadlineId}`, { method: "DELETE" }),
+  // ---- 文件总览 ----
+  listFiles: (params: { q?: string; source?: string; ext?: string; caseId?: string } = {}) => {
+    const search = new URLSearchParams();
+    if (params.q) search.set("q", params.q);
+    if (params.source && params.source !== "all") search.set("source", params.source);
+    if (params.ext) search.set("ext", params.ext);
+    if (params.caseId) search.set("case_id", params.caseId);
+    const query = search.toString();
+    return request<FileEntryList>(`/api/files${query ? `?${query}` : ""}`);
+  },
+  openFile: (fileId: string) =>
+    request<{ opened: boolean; name: string }>(
+      `/api/files/${encodeURIComponent(fileId)}/open`,
+      { method: "POST" },
+    ),
+  downloadFile: async (fileId: string, filename: string): Promise<void> => {
+    const headers = new Headers();
+    const token = baseToken();
+    if (token) headers.set("X-SLP-Token", token);
+    const response = await fetch(apiUrl(`/api/files/${encodeURIComponent(fileId)}/download`), {
+      headers,
+    });
+    if (!response.ok) {
+      throw new ApiRequestError("文件下载失败", response.status);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename || "download";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  },
   checkAndNotify: () => request<{ status: string; message: string }>(`/api/reminders/check-and-notify`, { method: 'POST' }),
   streamTask: (taskId: string, onEvent: (task: TaskDetail) => void, onDone: () => void) => {
     // EventSource 无法自定义请求头，SSE 端点接受 ?token= 查询参数（后端仅对 /stream 放行）

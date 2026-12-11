@@ -17,9 +17,9 @@ test.describe('应用外壳', () => {
     await expect(page.locator('aside.sidebar')).toHaveCount(0);
   });
 
-  test('一级栏 8 个域（含消息中心/帮助/设置）、二级栏随视图切换', async ({ page }) => {
+  test('一级栏 9 个域（含文件/消息中心/帮助/设置）、二级栏随视图切换', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(8);
+    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(9);
 
     // 概览域：二级栏只有「概览」
     await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(1);
