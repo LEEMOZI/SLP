@@ -6,14 +6,17 @@ interface TopBarProps {
   /** 与标题同行的次要信息（案号、编号等） */
   meta?: ReactNode;
   subtitle?: string;
+  /** 顶栏最左侧、紧邻 APP 图标的内容（如法律格言） */
+  lead?: ReactNode;
   rightActions?: ReactNode;
   className?: string;
 }
 
-export default function TopBar({ title, meta, subtitle, rightActions, className = '' }: TopBarProps) {
+export default function TopBar({ title, meta, subtitle, lead, rightActions, className = '' }: TopBarProps) {
   return (
     <header className={`topbar ${className}`}>
       <div className="topbar-content">
+        {lead && <div className="topbar-lead">{lead}</div>}
         <div className="topbar-left">
           {(title || meta || subtitle) && (
             <h1 className="topbar-title">

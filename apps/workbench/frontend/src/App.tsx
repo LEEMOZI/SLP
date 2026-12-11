@@ -43,8 +43,8 @@ import ConsultationsView from './views/ConsultationsView';
 import type { AssociationChoice } from './QuickActions';
 import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
 import { CLIENT_CATEGORIES } from './clientCategories';
-import { HOME_QUOTE } from './legalQuotes';
 import TopBar from './TopBar';
+import TopBarQuote from './TopBarQuote';
 import AppShell from './AppShell';
 import type {
   CaseItem,
@@ -812,6 +812,7 @@ export default function App() {
         title={caseTitle}
         meta={caseMeta}
         subtitle={undefined}
+        lead={<TopBarQuote />}
         rightActions={
           <>
             {contextPaneAvailable && contextPaneCollapsed && (
@@ -825,13 +826,6 @@ export default function App() {
                 ◧
               </button>
             )}
-            <span
-              className="topbar-quote"
-              title={`${HOME_QUOTE.text} —— ${HOME_QUOTE.source}`}
-            >
-              “{HOME_QUOTE.text}”
-              <em>—— {HOME_QUOTE.source}</em>
-            </span>
             <button
               className="topbar-action"
               onClick={() => setCreateDialogOpen(true)}

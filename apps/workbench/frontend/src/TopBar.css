@@ -15,12 +15,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 14px;
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
 }
 
+.topbar-lead {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(420px, 38vw);
+}
+
 .topbar-left {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -51,26 +59,37 @@
   gap: 12px;
 }
 
-/* 法律格言：位于「新建案件」左侧 */
+/* 法律格言：顶栏最左侧、紧邻 APP 图标 */
 .topbar-quote {
-  max-width: min(420px, 34vw);
+  display: inline-block;
+  max-width: 100%;
   overflow: hidden;
-  color: #64748B;
-  font-size: 12px;
+  color: #475569;
+  font-family: "Kaiti SC", "STKaiti", "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
+  animation: topbar-quote-in 0.45s ease;
 }
 
 .topbar-quote em {
   margin-left: 6px;
   color: #94A3B8;
+  font-family: inherit;
   font-size: 11px;
   font-style: normal;
 }
 
-@media (max-width: 1180px) {
-  .topbar-quote { display: none; }
+@keyframes topbar-quote-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 900px) {
+  .topbar-lead { display: none; }
 }
 
 /* Action buttons */

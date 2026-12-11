@@ -15,6 +15,3 @@ export const LEGAL_QUOTES: LegalQuote[] = [
   { text: '法律的生命不在于逻辑，而在于经验。', source: '霍姆斯' },
   { text: '法律必须被信仰，否则它将形同虚设。', source: '伯尔曼' },
 ];
-
-export const HOME_QUOTE: LegalQuote =
-  LEGAL_QUOTES[Math.floor(Math.random() * LEGAL_QUOTES.length)];
