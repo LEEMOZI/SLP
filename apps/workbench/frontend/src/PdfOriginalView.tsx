@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { apiUrl } from './connection';
 import './PdfOriginalView.css';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
@@ -35,7 +36,7 @@ export default function PdfOriginalView({ materialId, focusText, focusPage }: Pr
     setError('');
     setHits(0);
 
-    const task = pdfjsLib.getDocument({ url: `/api/materials/${materialId}/original` });
+    const task = pdfjsLib.getDocument({ url: apiUrl(`/api/materials/${materialId}/original`) });
     const needle = (focusText || '').replace(/\s+/g, '');
     const probe = needle.slice(0, Math.min(24, Math.max(MIN_NEEDLE, needle.length)));
 

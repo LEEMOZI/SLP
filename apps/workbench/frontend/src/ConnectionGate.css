@@ -1,0 +1,66 @@
+.gate-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: radial-gradient(circle at 20% 0%, #EEF5F3 0%, #F8FAFC 45%, #FFFFFF 100%);
+}
+.gate-card {
+  width: 460px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  background: #FFFFFF;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.10);
+}
+.gate-card-checking { align-items: center; text-align: center; padding: 40px 24px; }
+.gate-card-checking p { margin: 8px 0 0; font-size: 13px; color: #334155; }
+.gate-card-checking small { font-size: 11px; color: #94A3B8; }
+.gate-spinner {
+  width: 26px; height: 26px;
+  border: 2.5px solid #C7D2FE;
+  border-top-color: #176B5D;
+  border-radius: 50%;
+  animation: gate-spin .8s linear infinite;
+}
+@keyframes gate-spin { to { transform: rotate(360deg); } }
+.gate-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #EEF5F3;
+  color: #12604F;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.gate-head h1 { margin: 8px 0 0; font-size: 20px; color: #0F172A; }
+.gate-error {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #FECACA;
+  border-radius: 8px;
+  background: #FEF2F2;
+  color: #991B1B;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.gate-hint { margin: 0; font-size: 12px; color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 8px 10px; }
+.gate-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gate-mode {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid #E2E8F0; border-radius: 10px;
+  cursor: pointer;
+}
+.gate-mode input { display: none; }
+.gate-mode span { font-size: 13px; font-weight: 600; color: #0F172A; }
+.gate-mode small { font-size: 11px; color: #94A3B8; }
+.gate-mode.active { border-color: #176B5D; background: #EEF5F3; }
+.gate-field { display: flex; flex-direction: column; gap: 5px; }
+.gate-field > span { font-size: 12px; font-weight: 600; color: #475569; }
+.gate-submit { width: 100%; margin-top: 4px; }

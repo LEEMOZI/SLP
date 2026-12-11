@@ -105,15 +105,23 @@ function resolveInternalToken(): string {
 
 const INTERNAL_TOKEN = resolveInternalToken();
 
+// 连接层：Tauri 本机/远程模式需要绝对地址；浏览器保持相对路径
+import { apiToken, apiUrl } from './connection';
+
+function baseToken(): string {
+  return INTERNAL_TOKEN || apiToken();
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (typeof init?.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  if (INTERNAL_TOKEN) {
-    headers.set("X-SLP-Token", INTERNAL_TOKEN);
+  const token = baseToken();
+  if (token) {
+    headers.set("X-SLP-Token", token);
   }
-  const response = await fetch(url, { ...init, headers });
+  const response = await fetch(apiUrl(url), { ...init, headers });
   if (!response.ok) {
     let message = `请求失败（${response.status}）`;
     let code: string | null = null;
@@ -487,8 +495,9 @@ export const api = {
   exportDeadlinesIcs: async (caseId?: string): Promise<string> => {
     const url = `/api/deadlines/export.ics${caseId ? `?case_id=${encodeURIComponent(caseId)}` : ""}`;
     const headers = new Headers();
-    if (INTERNAL_TOKEN) headers.set("X-SLP-Token", INTERNAL_TOKEN);
-    const response = await fetch(url, { headers });
+    const token = baseToken();
+    if (token) headers.set("X-SLP-Token", token);
+    const response = await fetch(apiUrl(url), { headers });
     if (!response.ok) {
       throw new ApiRequestError("导出失败", response.status);
     }
