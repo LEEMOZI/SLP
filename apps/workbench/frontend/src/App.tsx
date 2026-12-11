@@ -750,7 +750,7 @@ export default function App() {
       ? [
           {
             id: 'cat:',
-            label: '全部案件',
+            label: '案件管理',
             route: 'cat:',
             icon: SECONDARY_ICONS['cat:'],
           },
@@ -1435,6 +1435,7 @@ export default function App() {
             'domain-files',
             'domain-inbox',
             'domain-help',
+            'domain-settings',
           ].includes(activeDomainId)}
           onNavigate={route => {
             if (route.startsWith('cat:')) {

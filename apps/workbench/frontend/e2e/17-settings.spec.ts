@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 async function openSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
   await page.locator('.sidebar-v2-nav-item[data-label="设置"]').click();
-  await page.locator('.sidebar-v2-secondary-item', { hasText: '设置' }).click();
+  await expect(page.locator('.settings-page-head h1')).toBeVisible();
 }
 
 test.describe('设置页', () => {
@@ -20,8 +20,18 @@ test.describe('设置页', () => {
     await expect(page.locator('.settings-card-icon')).toHaveCount(6);
   });
 
+  test('数据与备份、关于与更新卡片等高', async ({ page }) => {
+    await openSettings(page);
+    const heights = await page
+      .locator('.settings-row .settings-card')
+      .evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().height)));
+    expect(heights).toHaveLength(3);
+    expect(new Set(heights).size).toBe(1);
+  });
+
   test('服务状态四项并排一行', async ({ page }) => {
     await openSettings(page);
+    await expect(page.locator('.service-tile')).toHaveCount(4);
     const tiles = page.locator('.service-tile');
     const count = await tiles.count();
     expect(count).toBe(4);

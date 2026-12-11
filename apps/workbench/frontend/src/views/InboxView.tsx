@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import type { InboxItem } from '../types';
+import { IconBell } from '../icons';
 import './InboxView.css';
 
 interface Props {
@@ -109,7 +110,8 @@ export default function InboxView({ onUnreadChange }: Props) {
     <div className="inbox-main">
       <header className="inbox-head">
         <div>
-          <h1>
+          <h1 className="page-heading">
+            <IconBell size={20} />
             消息中心
             {unread > 0 && <span className="inbox-unread-badge">{unread}</span>}
           </h1>

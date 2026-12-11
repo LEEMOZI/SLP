@@ -6,7 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 const DOMAINS: Array<{ name: string; entries: string[] }> = [
   // 概览、文件为单入口页面，不显示二级栏，点击一级图标即进入
   { name: '概览', entries: [''] },
-  { name: '案件', entries: ['全部案件', '法律咨询'] },
+  { name: '案件', entries: ['案件管理', '法律咨询'] },
   {
     name: '客户',
     entries: [
@@ -33,7 +33,7 @@ const DOMAINS: Array<{ name: string; entries: string[] }> = [
     name: '管理',
     entries: ['模板库', '审查规则', '期限中心', '审计日志'],
   },
-  { name: '设置', entries: ['设置'] },
+  { name: '设置', entries: [''] },
 ];
 
 /** 忽略与业务无关的噪声：浏览器里没有 Tauri 运行时、favicon */

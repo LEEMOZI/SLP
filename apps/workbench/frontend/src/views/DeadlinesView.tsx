@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import type { Deadline, CaseItem } from '../types';
 import DeadlineCalendar from '../DeadlineCalendar';
+import { IconClock } from '../icons';
 import './DeadlinesView.css';
 
 export default function DeadlinesView() {
@@ -132,7 +133,10 @@ export default function DeadlinesView() {
   return (
     <main className="deadlines-main">
         <div className="deadlines-header">
-          <h1>期限中心</h1>
+          <h1 className="page-heading">
+            <IconClock size={20} />
+            期限中心
+          </h1>
           <div className="deadlines-header-actions">
             <button
               className="btn-secondary"

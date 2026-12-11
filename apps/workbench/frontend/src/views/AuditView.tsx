@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import type { AuditLog, CaseItem } from '../types';
+import { IconScroll } from '../icons';
 import './AuditView.css';
 
 export default function AuditView() {
@@ -97,7 +98,10 @@ export default function AuditView() {
   return (
     <main className="audit-main">
         <div className="audit-header">
-          <h1>审计日志</h1>
+          <h1 className="page-heading">
+            <IconScroll size={20} />
+            审计日志
+          </h1>
         </div>
 
         <div className="audit-filters">

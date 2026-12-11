@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from './api';
+import { IconClock } from './icons';
 import type { CaseItem, DemoOutcome, TaskAttempt, TaskDetail, TaskItem, TaskStatus } from './types';
 
 const statusLabels: Record<TaskStatus, string> = {
@@ -221,7 +222,8 @@ export default function TaskCenter({ cases, caseId, onRetryTask }: TaskCenterPro
       <div className="task-center-heading">
         <div>
           <span className="eyebrow">TASK CENTER</span>
-          <h2 id={caseId ? 'case-tasks-title' : 'global-tasks-title'}>
+          <h2 id={caseId ? 'case-tasks-title' : 'global-tasks-title'} className="page-heading">
+            <IconClock size={20} />
             {caseId ? '案件任务' : '统一任务中心'}
           </h2>
           <p>查看执行阶段、已用时和每次执行记录；无法确认的百分比不会显示。</p>

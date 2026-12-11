@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import type { PlaybookRule } from '../types';
+import { IconScale } from '../icons';
 import './PlaybookView.css';
 
 export default function PlaybookView() {
@@ -124,7 +125,10 @@ export default function PlaybookView() {
   return (
     <main className="playbook-main">
         <div className="playbook-header">
-          <h1>审查规则</h1>
+          <h1 className="page-heading">
+            <IconScale size={20} />
+            审查规则
+          </h1>
           <button
             className="btn-primary"
             onClick={() => setShowCreateModal(true)}

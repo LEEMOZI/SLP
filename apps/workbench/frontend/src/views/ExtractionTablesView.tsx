@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import type { ExtractionCell, ExtractionTable } from '../types';
+import { IconTable } from '../icons';
 import './ExtractionTablesView.css';
 
 interface Props {
@@ -139,7 +140,10 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
   return (
     <div className="extraction-main">
       <div className="extraction-header">
-        <h2>审查表</h2>
+        <h2 className="page-heading">
+          <IconTable size={20} />
+          审查表
+        </h2>
         <span className="extraction-sub">按字段横向对比多份材料，每格可回溯来源</span>
       </div>
 

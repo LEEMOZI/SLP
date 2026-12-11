@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from './api';
+import { IconLayers } from './icons';
 import type { TemplateDetail, TemplateItem, TemplateVariable } from './types';
 
 interface Props {
@@ -156,7 +157,10 @@ export default function TemplatesDialog({ onClose, asPage = false }: Props) {
         <div className="dialog-heading">
           <div>
             <span className="eyebrow">DOCUMENT TEMPLATES</span>
-            <h2 id="templates-title">模板库</h2>
+            <h2 id="templates-title" className="page-heading">
+              <IconLayers size={20} />
+              模板库
+            </h2>
           </div>
           {!asPage && (
             <button

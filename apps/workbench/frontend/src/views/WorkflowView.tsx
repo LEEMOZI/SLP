@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
+import { IconFlow } from '../icons';
 import './WorkflowView.css';
 
 interface Props {
@@ -138,7 +139,10 @@ export default function WorkflowView({ caseId, archived }: Props) {
   return (
     <div className="workflow-main">
       <div className="workflow-header">
-        <h2>工作流</h2>
+        <h2 className="page-heading">
+          <IconFlow size={20} />
+          工作流
+        </h2>
         <span className="workflow-sub">按模板推进案件流程，步骤可关联任务类型</span>
       </div>
 

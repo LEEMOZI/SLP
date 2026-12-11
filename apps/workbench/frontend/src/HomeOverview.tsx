@@ -1,4 +1,5 @@
 import type { CaseItem, HomeData } from './types';
+import { IconGrid } from './icons';
 import QuickActions, { type AssociationChoice } from './QuickActions';
 
 const LEGAL_QUOTES = [
@@ -37,7 +38,10 @@ export default function HomeOverview({
       <div className="section-heading">
         <div>
           <span className="eyebrow">WORKBENCH OVERVIEW</span>
-          <h2 id="home-title">工作台概览</h2>
+          <h2 id="home-title" className="page-heading">
+            <IconGrid size={20} />
+            工作台概览
+          </h2>
           <p>汇总进行中的工作任务与待审核成果，常用功能可直接在下方开始。</p>
           <p className="home-quote">
             “{HOME_QUOTE.text}”

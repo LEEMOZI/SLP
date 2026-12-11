@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api';
 import type { ClientItem, ConsultationItem } from '../types';
+import { IconUsers } from '../icons';
 import './ConsultationsView.css';
 
 type StatusFilter = 'open' | 'converted' | 'all';
@@ -146,7 +147,10 @@ export default function ConsultationsView({
       <header className="consultations-head">
         <div>
           <span className="eyebrow">LEGAL CONSULTATION</span>
-          <h1>法律咨询</h1>
+          <h1 className="page-heading">
+            <IconUsers size={20} />
+            法律咨询
+          </h1>
           <p>录入咨询问题，沉淀沟通记录；需要立案时可直接转为案件。</p>
         </div>
         <span className="consultations-count">{items.length} 条</span>

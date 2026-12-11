@@ -24,7 +24,6 @@ test.describe('自适应布局', () => {
     expect(new Set(tops).size).toBe(5);
 
     await page.locator('.sidebar-v2-nav-item[data-label="设置"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '设置' }).click();
     await assertNoOverflow(page);
     await expect(page.locator('.settings-card').first()).toBeVisible();
   });

@@ -154,7 +154,10 @@ export default function FilesView({ onNotify }: Props) {
     <div className="files-main">
       <header className="files-head">
         <div>
-          <h1>文件</h1>
+          <h1 className="page-heading">
+            <IconFile size={20} />
+            文件
+          </h1>
           <p>跨任务汇总的本地上传与生成文件，点击直接用默认应用打开原文件。</p>
         </div>
         <div className="files-head-actions">

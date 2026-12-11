@@ -1,5 +1,5 @@
-.inbox-main { display: flex; flex-direction: column; gap: 16px; max-width: min(900px, 100%); }
-.inbox-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.inbox-main { display: flex; flex-direction: column; gap: 16px; max-width: min(1100px, 100%); }
+.inbox-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .inbox-head h1 { margin: 0; font-size: 20px; color: #0F172A; }
 .inbox-head p { margin: 4px 0 0; font-size: 12px; color: #64748B; }
 .inbox-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
@@ -30,7 +30,7 @@
 .inbox-empty { padding: 12px; border: 1px dashed #E2E8F0; border-radius: 9px; color: #94A3B8; font-size: 12px; }
 
 /* 事项卡片（v2） */
-.inbox-head-actions { display: flex; gap: 8px; }
+.inbox-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .inbox-unread-badge {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 20px; height: 20px; margin-left: 8px; padding: 0 7px;
@@ -50,7 +50,7 @@
 .inbox-item.unread { box-shadow: inset 3px 0 0 #176B5D; }
 .inbox-item.done { opacity: .62; }
 .inbox-item.done .inbox-item-title { text-decoration: line-through; color: #94A3B8; }
-.inbox-item-top { display: flex; align-items: center; gap: 8px; }
+.inbox-item-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .inbox-item-title { font-size: 13px; font-weight: 600; color: #0F172A; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-dot { width: 7px; height: 7px; border-radius: 50%; background: #DC2626; flex: 0 0 7px; }
 .inbox-kind { padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; flex: 0 0 auto; background: #F1F5F9; color: #475569; }
@@ -73,3 +73,11 @@
 .inbox-status:last-child { border-right: none; }
 .inbox-status.active { background: #EEF5F3; color: #12604F; font-weight: 600; }
 .inbox-time { margin-left: auto; font-size: 11px; color: #94A3B8; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+  .inbox-head { flex-direction: column; }
+  .inbox-head-actions { width: 100%; }
+  .inbox-head-actions > button { flex: 1 1 auto; }
+  .inbox-item-title { flex-basis: 100%; }
+  .inbox-time { margin-left: 0; }
+}

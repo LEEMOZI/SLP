@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api';
 import ModelSettingsCard from './ModelSettingsCard';
 import ICloudCard from './ICloudCard';
-import { IconPlug, IconRefresh, IconDrive, IconInfo } from './icons';
+import { IconPlug, IconRefresh, IconDrive, IconInfo, IconGear } from './icons';
 import './SettingsView.css';
 
 interface ServiceInfo {
@@ -71,7 +71,10 @@ export default function SettingsView({
   return (
     <div className="settings-page">
       <header className="settings-page-head">
-        <h1>设置</h1>
+        <h1 className="page-heading">
+          <IconGear size={20} />
+          设置
+        </h1>
         <p>服务连通性、版本更新与本地数据管理</p>
       </header>
 

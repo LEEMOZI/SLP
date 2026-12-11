@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { IconDatabase } from '../icons';
 import './KnowledgeView.css';
 
 type Hit = Awaited<ReturnType<typeof api.searchKnowledge>>[number];
@@ -46,7 +47,10 @@ export default function KnowledgeView({ initialQuery, onInitialConsumed }: Props
   return (
     <main className="knowledge-main">
       <div className="knowledge-header">
-        <h1>知识库</h1>
+        <h1 className="page-heading">
+          <IconDatabase size={20} />
+          知识库
+        </h1>
         <p className="knowledge-sub">在全部案件的材料段落与检索证据中查找，只返回可回溯结果</p>
       </div>
 

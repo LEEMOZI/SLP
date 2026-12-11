@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import type { CaseItem } from '../types';
+import { IconBox } from '../icons';
 import './CasePackageView.css';
 
 export default function CasePackageView() {
@@ -64,7 +65,10 @@ export default function CasePackageView() {
   return (
     <main className="package-main">
       <div className="package-header">
-        <h1>案件包</h1>
+        <h1 className="page-heading">
+          <IconBox size={20} />
+          案件包
+        </h1>
         <p className="package-sub">导出或导入案件的结构化数据。不含材料原件与解析结果。</p>
       </div>
 
