@@ -18,7 +18,7 @@ async function runQuick(page: Page, label: string, text: string) {
 }
 
 test.describe('常用功能', () => {
-  test('概览页：五个可输入入口，咨询列表已移除', async ({ page }) => {
+  test('概览页：五个入口纵向排列，执行按钮在输入框内', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.quick-action')).toHaveCount(5);
     for (const label of ['法律检索', '案例检索', '文书起草', '文件修改', '法律咨询']) {
@@ -27,6 +27,14 @@ test.describe('常用功能', () => {
       await expect(item.locator('.quick-action-input')).toBeVisible();
       await expect(item.locator('.quick-action-run')).toBeVisible();
     }
+    // 五项从上到下排列，且没有第三行
+    const tops = await page
+      .locator('.quick-action')
+      .evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(5);
+    await expect(page.locator('.quick-action-footer')).toHaveCount(0);
+    await expect(page.locator('.quick-action-input-row .quick-action-run')).toHaveCount(5);
+
     await expect(page.locator('.home-count-card')).toHaveCount(3);
     await expect(page.locator('.home-overview')).not.toContainText('进行中咨询');
   });
@@ -39,17 +47,18 @@ test.describe('常用功能', () => {
     await expect(page.locator('.knowledge-search input')).toHaveValue('试用期解除劳动合同');
   });
 
-  test('文书起草：未选案件时先关联已有案件，标题带入', async ({ page }) => {
+  test('文书起草：不绑定案件时直接进入选案页', async ({ page }) => {
+    await page.goto('/');
+    await runQuick(page, '文书起草', '劳动合同纠纷起诉状');
+    await expect(page.locator('.module-entry')).toBeVisible();
+  });
+
+  test('绑定案件后：进入对应功能并带入标题', async ({ page }) => {
     const { name } = await createCase(page, '快捷入口案件');
     await page.goto('/');
 
+    await page.getByLabel('绑定案件（可选）').selectOption({ label: name });
     await runQuick(page, '文书起草', '劳动合同纠纷起诉状');
-    await expect(page.locator('.quick-dialog')).toBeVisible();
-    await expect(page.locator('.quick-dialog-seed')).toContainText('劳动合同纠纷起诉状');
-
-    await page.locator('.quick-mode', { hasText: '已有案件' }).click();
-    await page.locator('.quick-case-field select').selectOption({ label: name });
-    await page.locator('.quick-dialog-actions button', { hasText: '进入功能' }).click();
 
     await expect(page.locator('.case-context-bar')).toContainText(name);
     await expect(page.locator('input[placeholder^="标题（默认：文书类型名）"]')).toHaveValue(
@@ -69,16 +78,9 @@ test.describe('常用功能', () => {
     await expect(page.locator('.consultation-card', { hasText: title })).toBeVisible();
   });
 
-  test('文件修改：未选案件时选择新建案件', async ({ page }) => {
+  test('文件修改：不绑定案件也可进入', async ({ page }) => {
     await page.goto('/');
     await runQuick(page, '文件修改', '违约责任与解除条件');
-    await expect(page.locator('.quick-dialog')).toBeVisible();
-
-    await page.locator('.quick-mode', { hasText: '新建案件' }).click();
-    await page.locator('.quick-dialog-actions button', { hasText: '去新建案件' }).click();
-
-    await expect(page.locator('.quick-dialog')).toHaveCount(0);
-    await expect(page.locator('.case-create')).toBeVisible();
-    await page.locator('.case-create button', { hasText: '取消' }).click();
+    await expect(page.locator('.module-entry')).toBeVisible();
   });
 });

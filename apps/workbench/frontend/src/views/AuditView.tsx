@@ -79,9 +79,9 @@ export default function AuditView() {
     'RISK_DECISION': '风险决策',
     'DELIVERY_EXPORTED': '导出交付物',
     'DEADLINE_COMPLETED': '完成期限',
-    'PLAYBOOK_RULE_CREATED': '创建 Playbook 规则',
-    'PLAYBOOK_RULE_UPDATED': '更新 Playbook 规则',
-    'PLAYBOOK_RULE_DELETED': '删除 Playbook 规则',
+    'PLAYBOOK_RULE_CREATED': '创建审查规则',
+    'PLAYBOOK_RULE_UPDATED': '更新审查规则',
+    'PLAYBOOK_RULE_DELETED': '删除审查规则',
   };
 
   const filteredLogs = logs.filter((log) => {

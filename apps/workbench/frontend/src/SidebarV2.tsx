@@ -20,6 +20,8 @@ export interface SecondaryItem {
   disabled?: boolean;
   disabledHint?: string;
   badge?: number;
+  /** 与上方分类之间显示分隔线 */
+  divider?: boolean;
 }
 
 interface SidebarV2Props {
@@ -133,7 +135,7 @@ export default function SidebarV2({
                 return (
                   <div
                     key={item.id}
-                    className={`sidebar-v2-secondary-item ${active ? 'active' : ''} ${item.disabled ? 'disabled' : ''}`}
+                    className={`sidebar-v2-secondary-item ${active ? 'active' : ''} ${item.disabled ? 'disabled' : ''} ${item.divider ? 'divider' : ''}`}
                     onClick={() => {
                       if (item.disabled) return;
                       if (item.route) onNavigate(item.route);

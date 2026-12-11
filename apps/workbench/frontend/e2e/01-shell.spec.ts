@@ -28,9 +28,9 @@ test.describe('应用外壳', () => {
     // 概览、文件为单入口页面：不渲染第二列
     await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
 
-    // 切到「管理」域：二级栏应有 6 个条目
+    // 切到「管理」域：二级栏应有 5 个条目（法律咨询已移至案件域）
     await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
-    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(6);
+    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(5);
   });
 
   test('未选案件时案件工具仍可进入，并给出选案引导', async ({ page }) => {

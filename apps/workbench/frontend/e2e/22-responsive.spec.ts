@@ -11,7 +11,7 @@ async function assertNoOverflow(page: import('@playwright/test').Page) {
 }
 
 test.describe('自适应布局', () => {
-  test('1024 宽：概览与设置无横向溢出，快捷卡片换行', async ({ page }) => {
+  test('1024 宽：概览与设置无横向溢出，快捷卡片纵向排列', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 720 });
     await page.goto('/');
     await assertNoOverflow(page);
@@ -21,8 +21,7 @@ test.describe('自适应布局', () => {
     const tops = await tiles.evaluateAll(nodes =>
       nodes.map(node => Math.round(node.getBoundingClientRect().top)),
     );
-    // 窄窗口下必然换成多行
-    expect(new Set(tops).size).toBeGreaterThan(1);
+    expect(new Set(tops).size).toBe(5);
 
     await page.locator('.sidebar-v2-nav-item[data-label="设置"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '设置' }).click();
@@ -30,7 +29,7 @@ test.describe('自适应布局', () => {
     await expect(page.locator('.settings-card').first()).toBeVisible();
   });
 
-  test('1440 宽：快捷卡片 2 大 + 3 小分两行，无横向溢出', async ({ page }) => {
+  test('1440 宽：五项常用功能纵向等宽、无横向溢出', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await assertNoOverflow(page);
@@ -38,13 +37,12 @@ test.describe('自适应布局', () => {
     const tops = await tiles.evaluateAll(nodes =>
       nodes.map(node => Math.round(node.getBoundingClientRect().top)),
     );
-    expect(new Set(tops).size).toBe(2);
+    expect(new Set(tops).size).toBe(5);
 
     const widths = await tiles.evaluateAll(nodes =>
       nodes.map(node => Math.round(node.getBoundingClientRect().width)),
     );
-    // 第一行两张检索卡明显宽于第二行三张
-    expect(widths[0]).toBeGreaterThan(widths[2]);
+    expect(new Set(widths).size).toBe(1);
   });
 
   test('1280 宽：消息中心与帮助无横向溢出', async ({ page }) => {

@@ -184,6 +184,20 @@
   font-weight: 600;
 }
 
+.sidebar-v2-secondary-item.divider {
+  margin-top: 9px;
+}
+
+.sidebar-v2-secondary-item.divider::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: -5px;
+  height: 1px;
+  background-color: #EEF1F5;
+}
+
 .sidebar-v2-secondary-item.active::before {
   content: '';
   position: absolute;

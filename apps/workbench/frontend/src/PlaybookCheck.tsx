@@ -1,4 +1,4 @@
-/** C2：按 Playbook 规则检查合同条款（确定性，不调模型） */
+/** C2：按审查规则检查合同条款（确定性，不调模型） */
 
 import { useState } from 'react';
 import { api } from './api';
@@ -9,6 +9,7 @@ interface Props {
   materialId: string;
   archived: boolean;
   ourRole?: string;
+  onManageRules?: () => void;
 }
 
 type CheckResult = Awaited<ReturnType<typeof api.runPlaybookCheck>>;
@@ -19,7 +20,13 @@ const SEVERITY_LABEL: Record<string, string> = {
   LOW: '提示',
 };
 
-export default function PlaybookCheck({ caseId, materialId, archived, ourRole }: Props) {
+export default function PlaybookCheck({
+  caseId,
+  materialId,
+  archived,
+  ourRole,
+  onManageRules,
+}: Props) {
   const [result, setResult] = useState<CheckResult | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
@@ -51,8 +58,13 @@ export default function PlaybookCheck({ caseId, materialId, archived, ourRole }:
           onClick={() => void run()}
           disabled={running || archived}
         >
-          {running ? '检查中…' : '按 Playbook 检查'}
+          {running ? '检查中…' : '按审查规则检查'}
         </button>
+        {onManageRules && (
+          <button className="playbook-manage-link" type="button" onClick={onManageRules}>
+            管理审查规则
+          </button>
+        )}
         {result && (
           <button className="playbook-check-toggle" type="button" onClick={() => setOpen(v => !v)}>
             {open ? '收起结果' : '展开结果'}
@@ -72,7 +84,7 @@ export default function PlaybookCheck({ caseId, materialId, archived, ourRole }:
         <div className="playbook-check-body">
           {result.rule_count === 0 && (
             <div className="playbook-check-empty">
-              没有启用中的 Playbook 规则。请到「Playbook 管理」新增或启用规则后重试。
+              没有启用中的 Playbook 规则。请到「审查规则」新增或启用规则后重试。
             </div>
           )}
 

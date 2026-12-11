@@ -6,7 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 const DOMAINS: Array<{ name: string; entries: string[] }> = [
   // 概览、文件为单入口页面，不显示二级栏，点击一级图标即进入
   { name: '概览', entries: [''] },
-  { name: '案件', entries: ['全部案件'] },
+  { name: '案件', entries: ['全部案件', '法律咨询'] },
   { name: '文件', entries: [''] },
   {
     name: '案件工具',
@@ -18,7 +18,7 @@ const DOMAINS: Array<{ name: string; entries: string[] }> = [
   },
   {
     name: '管理',
-    entries: ['客户与联系人', '法律咨询', '模板库', '期限中心', '审计日志', 'Playbook 管理'],
+    entries: ['客户与联系人', '模板库', '期限中心', '审计日志', '审查规则'],
   },
   { name: '设置', entries: ['设置'] },
 ];

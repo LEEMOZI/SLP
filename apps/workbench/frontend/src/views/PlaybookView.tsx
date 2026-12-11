@@ -1,4 +1,4 @@
-/** H4 Playbook 管理：前端页面 */
+/** 审查规则：前端页面 */
 
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
@@ -124,7 +124,7 @@ export default function PlaybookView() {
   return (
     <main className="playbook-main">
         <div className="playbook-header">
-          <h1>Playbook 管理</h1>
+          <h1>审查规则</h1>
           <button
             className="btn-primary"
             onClick={() => setShowCreateModal(true)}
@@ -169,7 +169,7 @@ export default function PlaybookView() {
 
         <div className="playbook-list">
           {filteredRules.length === 0 ? (
-            <div className="playbook-empty">暂无 Playbook 规则</div>
+            <div className="playbook-empty">暂无审查规则</div>
           ) : (
             filteredRules.map((rule) => (
               <div
@@ -245,7 +245,7 @@ export default function PlaybookView() {
         {showCreateModal && (
           <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
             <div className="modal" onClick={(e) => e.stopPropagation()}>
-              <h2>创建 Playbook 规则</h2>
+              <h2>创建审查规则</h2>
               <div className="form-group">
                 <label>规则名称</label>
                 <input type="text" placeholder="请输入规则名称" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />

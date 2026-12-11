@@ -122,7 +122,10 @@ const NAV_DOMAINS: NavDomain[] = [
     label: '案件',
     icon: <IconFolder />,
     tone: 'blue',
-    entries: [{ id: 'my-cases', label: '我的案件' }],
+    entries: [
+      { id: 'my-cases', label: '我的案件' },
+      { id: 'consultations', label: '法律咨询' },
+    ],
   },
   {
     id: 'domain-files',
@@ -166,11 +169,10 @@ const NAV_DOMAINS: NavDomain[] = [
     tone: 'amber',
     entries: [
       { id: 'clients', label: '客户与联系人' },
-      { id: 'consultations', label: '法律咨询' },
       { id: 'templates', label: '模板库' },
       { id: 'deadlines', label: '期限中心' },
       { id: 'audit-logs', label: '审计日志' },
-      { id: 'playbook', label: 'Playbook 管理' },
+      { id: 'playbook', label: '审查规则' },
     ],
   },
   {
@@ -708,7 +710,7 @@ export default function App() {
           : undefined,
   }));
 
-  // 「案件」域的二级栏 = 案件分类；其余域保持原样
+  // 「案件」域的二级栏 = 案件分类 + 法律咨询
   const secondaryItems =
     activeDomainId === 'domain-cases'
       ? [
@@ -718,6 +720,7 @@ export default function App() {
             label: category.label,
             route: `cat:${category.value}`,
           })),
+          { id: 'consultations', label: '法律咨询', route: 'consultations', divider: true },
         ]
       : activeDomain.entries.map(entry => {
     // 不再因「未选案件」禁用入口：点进去给出选案引导，比点不动更好
@@ -1081,6 +1084,7 @@ export default function App() {
                       refreshToken={researchRefreshToken}
                       initialFocus={reviewSeed}
                       onInitialConsumed={() => setReviewSeed('')}
+                      onOpenPlaybook={() => setView('playbook')}
                     />
                   )}
                   {view === 'litigation' && (
@@ -1375,7 +1379,11 @@ export default function App() {
           primaryItems={primaryItems}
           secondaryItems={secondaryItems}
           currentView={view}
-          activeSecondaryId={activeDomainId === 'domain-cases' ? `cat:${categoryFilter}` : undefined}
+          activeSecondaryId={
+            activeDomainId === 'domain-cases' && view === 'my-cases'
+              ? `cat:${categoryFilter}`
+              : undefined
+          }
           hideSecondary={activeDomainId === 'domain-home' || activeDomainId === 'domain-files'}
           onNavigate={route => {
             if (route.startsWith('cat:')) {

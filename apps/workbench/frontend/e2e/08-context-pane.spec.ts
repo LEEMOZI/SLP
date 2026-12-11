@@ -52,7 +52,7 @@ test.describe('右栏', () => {
   });
 
   test('Tab 可切换到助手面板', async ({ page }) => {
-    await gotoManage(page, 'Playbook 管理');
+    await gotoManage(page, '审查规则');
     await page.locator('.context-pane-tab', { hasText: '助手' }).click();
     // 未选案件时给出选案提示，而不是空白
     await expect(page.locator('.context-empty', { hasText: '请先选择案件' })).toBeVisible();

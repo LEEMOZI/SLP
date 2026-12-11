@@ -25,6 +25,7 @@ interface Props {
   refreshToken: number;
   initialFocus?: string;
   onInitialConsumed?: () => void;
+  onOpenPlaybook?: () => void;
 }
 
 export default function ContractReviewPanel({
@@ -33,6 +34,7 @@ export default function ContractReviewPanel({
   refreshToken,
   initialFocus,
   onInitialConsumed,
+  onOpenPlaybook,
 }: Props) {
   const [reviews, setReviews] = useState<ContractReview[]>([]);
   const [detail, setDetail] = useState<ContractReviewDetail | null>(null);
@@ -418,6 +420,7 @@ export default function ContractReviewPanel({
               caseId={caseId}
               materialId={detail.review.material_id}
               archived={archived}
+              onManageRules={onOpenPlaybook}
             />
             <header className="panel-section-heading">
               <h4>{detail.review.title}</h4>
