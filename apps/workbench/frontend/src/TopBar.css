@@ -51,6 +51,28 @@
   gap: 12px;
 }
 
+/* 法律格言：位于「新建案件」左侧 */
+.topbar-quote {
+  max-width: min(420px, 34vw);
+  overflow: hidden;
+  color: #64748B;
+  font-size: 12px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-quote em {
+  margin-left: 6px;
+  color: #94A3B8;
+  font-size: 11px;
+  font-style: normal;
+}
+
+@media (max-width: 1180px) {
+  .topbar-quote { display: none; }
+}
+
 /* Action buttons */
 .topbar-action {
   display: flex;

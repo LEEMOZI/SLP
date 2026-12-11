@@ -71,6 +71,7 @@ test.describe('设置页', () => {
 
   test('服务卡片显示状态与延迟', async ({ page }) => {
     await openSettings(page);
+    await expect(page.locator('.service-tile')).toHaveCount(4);
     const tiles = page.locator('.service-tile');
     expect(await tiles.count()).toBeGreaterThan(0);
     await expect(tiles.first().locator('.service-tile-latency')).toHaveText(/\d+ ms/);

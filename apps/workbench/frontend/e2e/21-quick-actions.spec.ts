@@ -41,7 +41,14 @@ test.describe('常用功能', () => {
       '进行中任务',
       '待审核成果',
     ]);
-    await expect(page.locator('.home-quote')).toContainText('——');
+    await expect(page.locator('.topbar-quote')).toContainText('——');
+    const quoteBox = await page.locator('.topbar-quote').boundingBox();
+    const createBox = await page
+      .locator('.topbar-action', { hasText: '新建案件' })
+      .boundingBox();
+    expect(quoteBox).not.toBeNull();
+    expect(createBox).not.toBeNull();
+    expect(quoteBox!.x + quoteBox!.width).toBeLessThanOrEqual(createBox!.x);
     await expect(page.locator('.home-overview')).not.toContainText('解析失败材料');
     await expect(page.locator('.home-overview')).not.toContainText('进行中咨询');
   });

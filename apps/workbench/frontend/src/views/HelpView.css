@@ -28,7 +28,19 @@
   text-transform: none;
 }
 .help-section-title svg { flex: 0 0 auto; color: #176B5D; }
-.help-consult-card { align-self: start; }
+.help-consult-card {
+  align-self: stretch;
+  height: 100%;
+}
+
+.help-consult-card .help-consult {
+  flex: 1;
+}
+
+.help-consult-input {
+  flex: 1;
+  min-height: 160px;
+}
 
 /* 流程：单行紧凑 */
 .help-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

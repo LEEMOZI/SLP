@@ -81,6 +81,14 @@ test.describe('帮助', () => {
     await expect(page.locator('.help-main')).toBeVisible();
     await expect(page.locator('.help-flow li')).toHaveCount(5);
     await expect(page.locator('.help-faq div')).toHaveCount(4);
+
+    // 使用咨询在右侧，并自动撑满右侧可用高度
+    const left = await page.locator('.help-left').boundingBox();
+    const consult = await page.locator('.help-consult-card').boundingBox();
+    expect(left).not.toBeNull();
+    expect(consult).not.toBeNull();
+    expect(consult!.x).toBeGreaterThanOrEqual(left!.x + left!.width - 1);
+    expect(consult!.height).toBeGreaterThanOrEqual(left!.height - 2);
     // 快捷键区块已移除
     await expect(page.locator('.help-shortcuts')).toHaveCount(0);
   });
