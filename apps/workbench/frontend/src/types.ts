@@ -953,6 +953,8 @@ export interface FileEntry {
   ext: string;
   size_bytes: number;
   created_at: string;
+  modified_at: string;
+  path: string;
   case_id: string;
   case_name: string;
   category: string;

@@ -41,8 +41,20 @@ test('上传的文件出现在列表，支持搜索、来源与类型筛选', as
   await expect(row.locator('.file-source')).toHaveText('本地上传');
   await expect(row.locator('.file-ext')).toHaveText('TXT');
 
-  // 类型筛选：文本命中，PDF 选项此时不存在
-  await page.locator('.files-type[data-ext="txt"]').click();
+  // 表格列：序号 / 名称 / 类型 / 大小 / 修改日期 / 存储路径 / 操作
+  await expect(row.locator('td')).toHaveCount(7);
+  await expect(row.locator('.files-index')).toHaveText('1');
+  await expect(row.locator('.files-date')).not.toBeEmpty();
+  await expect(row.locator('.files-path')).toContainText('files/cases');
+  await expect(row.locator('.files-path')).toContainText('original.txt');
+
+  // 固定类型标签始终存在；PDF 无匹配，TXT/MD 命中
+  for (const type of ['doc', 'ppt', 'xls', 'pdf', 'wps', 'image', 'text']) {
+    await expect(page.locator(`.files-type[data-type="${type}"]`)).toBeVisible();
+  }
+  await page.locator('.files-type[data-type="pdf"]').click();
+  await expect(page.locator('.files-empty')).toContainText('没有匹配的文件');
+  await page.locator('.files-type[data-type="text"]').click();
   await expect(row).toBeVisible();
 
   // 来源筛选：任务生成为空，本地上传仍命中

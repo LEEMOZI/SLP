@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, UTC
 from pathlib import Path
 from typing import Literal
 
@@ -19,6 +20,18 @@ from .db import connect as db_connect
 SOURCE_UPLOAD = "upload"
 SOURCE_GENERATED = "generated"
 SOURCES = ("all", SOURCE_UPLOAD, SOURCE_GENERATED)
+
+# 列表筛选按常见办公类型分组，标签一次覆盖多个扩展名
+EXT_GROUPS = {
+    "doc": {"doc", "docx"},
+    "ppt": {"ppt", "pptx"},
+    "xls": {"xls", "xlsx"},
+    "pdf": {"pdf"},
+    "wps": {"wps", "et", "dps"},
+    "image": {"jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff"},
+    "text": {"txt", "md"},
+}
+EXT_TO_GROUP = {ext: group for group, exts in EXT_GROUPS.items() for ext in exts}
 
 CATEGORY_LABELS = {
     "summary": "研究摘要",
@@ -44,6 +57,8 @@ class FileEntry(BaseModel):
     ext: str
     size_bytes: int
     created_at: str
+    modified_at: str
+    path: str
     case_id: str
     case_name: str
     category: str
@@ -78,13 +93,34 @@ class FileLibrary:
         self.files_root = (data_dir / "files").resolve()
 
     # ---------- 磁盘 ----------
-    def _existing_path(self, storage_key: str) -> Path | None:
+    def _candidate_path(self, storage_key: str) -> Path | None:
         try:
-            path = (self.files_root / storage_key).resolve(strict=True)
+            path = (self.files_root / storage_key).resolve()
             path.relative_to(self.files_root)
         except (OSError, ValueError):
             return None
-        return path if path.is_file() else None
+        return path
+
+    def _file_meta(self, storage_key: str, fallback: str) -> tuple[bool, str, str]:
+        """返回（是否存在、绝对路径、修改时间）。文件缺失时仍保留原路径。"""
+        path = self._candidate_path(storage_key)
+        if path is None:
+            return False, "", fallback
+        try:
+            if not path.is_file():
+                return False, str(path), fallback
+            modified = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
+        except OSError:
+            return False, str(path), fallback
+        return (
+            True,
+            str(path),
+            modified.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        )
+
+    def _existing_path(self, storage_key: str) -> Path | None:
+        exists, path, _ = self._file_meta(storage_key, "")
+        return Path(path) if exists else None
 
     # ---------- 索引 ----------
     def _upload_entries(self) -> list[FileEntry]:
@@ -98,6 +134,8 @@ class FileLibrary:
             ).fetchall()
         entries: list[FileEntry] = []
         for row in rows:
+            created_at = str(row["created_at"])
+            available, path, modified_at = self._file_meta(row["storage_key"], created_at)
             entries.append(
                 FileEntry(
                     id=f"{SOURCE_UPLOAD}:{row['id']}",
@@ -106,11 +144,13 @@ class FileLibrary:
                     filename=row["original_name"],
                     ext=str(row["format"]).lower(),
                     size_bytes=int(row["size_bytes"]),
-                    created_at=str(row["created_at"]),
+                    created_at=created_at,
+                    modified_at=modified_at,
+                    path=path,
                     case_id=row["case_id"],
                     case_name=row["case_name"],
                     category="材料",
-                    available=self._existing_path(row["storage_key"]) is not None,
+                    available=available,
                     storage_hint=row["storage_key"],
                 )
             )
@@ -133,6 +173,8 @@ class FileLibrary:
             kind = str(row["kind"] or "summary")
             tag = KIND_TAGS.get(kind, "summary")
             filename = f"{_safe_name(row['summary_title'])}_v{row['version_number']}_{tag}_{row['status']}.{ext}"
+            created_at = str(row["exported_at"])
+            available, path, modified_at = self._file_meta(row["storage_key"], created_at)
             entries.append(
                 FileEntry(
                     id=f"{SOURCE_GENERATED}:{row['id']}",
@@ -141,17 +183,27 @@ class FileLibrary:
                     filename=filename,
                     ext=ext,
                     size_bytes=int(row["size_bytes"]),
-                    created_at=str(row["exported_at"]),
+                    created_at=created_at,
+                    modified_at=modified_at,
+                    path=path,
                     case_id=row["case_id"],
                     case_name=row["case_name"],
                     category=CATEGORY_LABELS.get(kind, "任务生成"),
                     version=int(row["version_number"]),
                     status=str(row["status"]),
-                    available=self._existing_path(row["storage_key"]) is not None,
+                    available=available,
                     storage_hint=row["storage_key"],
                 )
             )
         return entries
+
+    @staticmethod
+    def _matches_type(entry: FileEntry, target: str) -> bool:
+        if not target:
+            return True
+        if target in EXT_GROUPS:
+            return entry.ext in EXT_GROUPS[target]
+        return entry.ext == target
 
     def list(
         self,
@@ -164,7 +216,7 @@ class FileLibrary:
         if source not in SOURCES:
             raise FileLibraryError("source 只能是 all/upload/generated")
         lookup = (query or "").strip().lower()
-        target_ext = (ext or "").strip().lower()
+        target_type = (ext or "").strip().lower()
 
         entries = self._upload_entries() + self._generated_entries()
 
@@ -174,25 +226,36 @@ class FileLibrary:
             for entry in entries
             if (not case_id or entry.case_id == case_id)
             and (
-                not lookup or lookup in " ".join([entry.name, entry.filename, entry.case_name, entry.category]).lower()
+                not lookup
+                or lookup
+                in " ".join(
+                    [
+                        entry.name,
+                        entry.filename,
+                        entry.case_name,
+                        entry.category,
+                        entry.storage_hint,
+                    ]
+                ).lower()
             )
         ]
         uploads = sum(1 for entry in matched if entry.source == SOURCE_UPLOAD)
         generated = sum(1 for entry in matched if entry.source == SOURCE_GENERATED)
 
         scoped = [entry for entry in matched if source == "all" or entry.source == source]
-        exts: dict[str, int] = {}
+        groups: dict[str, int] = {}
         for entry in scoped:
-            exts[entry.ext] = exts.get(entry.ext, 0) + 1
+            key = EXT_TO_GROUP.get(entry.ext, entry.ext)
+            groups[key] = groups.get(key, 0) + 1
 
-        items = [entry for entry in scoped if not target_ext or entry.ext == target_ext]
-        items.sort(key=lambda entry: entry.created_at, reverse=True)
+        items = [entry for entry in scoped if self._matches_type(entry, target_type)]
+        items.sort(key=lambda entry: entry.modified_at, reverse=True)
         return FileEntryList(
             items=items,
             total=len(items),
             uploads=uploads,
             generated=generated,
-            exts=exts,
+            exts=groups,
         )
 
     # ---------- 打开 / 下载 ----------

@@ -19,21 +19,36 @@ const SOURCE_TABS: Array<{ value: SourceTab; label: string }> = [
   { value: 'generated', label: '任务生成' },
 ];
 
+/** 固定类型标签：与后端 EXT_GROUPS 对应 */
+const TYPE_FILTERS = [
+  { value: 'doc', label: 'DOC/DOCX' },
+  { value: 'ppt', label: 'PPT/PPTX' },
+  { value: 'xls', label: 'XLS/XLSX' },
+  { value: 'pdf', label: 'PDF' },
+  { value: 'wps', label: 'WPS' },
+  { value: 'image', label: 'JPG/PNG' },
+  { value: 'text', label: 'TXT/MD' },
+];
+
 const EXT_LABELS: Record<string, string> = {
   pdf: 'PDF',
+  doc: 'DOC',
   docx: 'DOCX',
+  ppt: 'PPT',
+  pptx: 'PPTX',
+  xls: 'XLS',
+  xlsx: 'XLSX',
+  wps: 'WPS',
+  et: 'ET',
+  dps: 'DPS',
+  jpg: 'JPG',
+  jpeg: 'JPEG',
+  png: 'PNG',
+  gif: 'GIF',
+  webp: 'WEBP',
   md: 'MD',
   txt: 'TXT',
 };
-
-const EXT_CHIP_LABELS: Record<string, string> = {
-  pdf: 'PDF',
-  docx: 'Word',
-  md: 'Markdown',
-  txt: '文本',
-};
-
-const EXT_ORDER = ['pdf', 'docx', 'md', 'txt'];
 
 const EMPTY: FileEntryList = { items: [], total: 0, uploads: 0, generated: 0, exts: {} };
 
@@ -44,18 +59,16 @@ function formatSize(bytes: number): string {
 }
 
 function formatTime(value: string): string {
-  return value ? value.slice(0, 16).replace('T', ' ') : '';
-}
-
-function sortExts(exts: Record<string, number>): string[] {
-  return Object.keys(exts).sort((a, b) => {
-    const left = EXT_ORDER.indexOf(a);
-    const right = EXT_ORDER.indexOf(b);
-    if (left !== -1 || right !== -1) {
-      return (left === -1 ? EXT_ORDER.length : left) - (right === -1 ? EXT_ORDER.length : right);
-    }
-    return a.localeCompare(b);
-  });
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 16).replace('T', ' ');
+  return new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
 }
 
 export default function FilesView({ onNotify }: Props) {
@@ -130,8 +143,7 @@ export default function FilesView({ onNotify }: Props) {
     }
   }
 
-  const extOptions = sortExts(data.exts);
-  const typeTotal = extOptions.reduce((sum, key) => sum + data.exts[key], 0);
+  const typeTotal = Object.values(data.exts).reduce((sum, count) => sum + count, 0);
   const activeCounts: Record<SourceTab, number> = {
     all: data.uploads + data.generated,
     upload: data.uploads,
@@ -145,7 +157,17 @@ export default function FilesView({ onNotify }: Props) {
           <h1>文件</h1>
           <p>跨任务汇总的本地上传与生成文件，点击直接用默认应用打开原文件。</p>
         </div>
-        <span className="files-count">{activeCounts.all} 个文件</span>
+        <div className="files-head-actions">
+          <button
+            className="files-refresh"
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            刷新
+          </button>
+          <span className="files-count">{activeCounts.all} 个文件</span>
+        </div>
       </header>
 
       <div className="files-toolbar">
@@ -154,7 +176,7 @@ export default function FilesView({ onNotify }: Props) {
           <input
             value={query}
             onChange={event => setQuery(event.target.value)}
-            placeholder="搜索文件名、案件或类型…"
+            placeholder="搜索文件名、案件、类型或存储路径…"
             aria-label="搜索文件"
           />
           {query && (
@@ -198,16 +220,16 @@ export default function FilesView({ onNotify }: Props) {
           全部类型
           <span>{typeTotal}</span>
         </button>
-        {extOptions.map(key => (
+        {TYPE_FILTERS.map(filter => (
           <button
-            key={key}
+            key={filter.value}
             type="button"
-            data-ext={key}
-            className={`files-type ${ext === key ? 'active' : ''}`}
-            onClick={() => setExt(ext === key ? '' : key)}
+            data-type={filter.value}
+            className={`files-type ${ext === filter.value ? 'active' : ''}`}
+            onClick={() => setExt(ext === filter.value ? '' : filter.value)}
           >
-            {EXT_CHIP_LABELS[key] ?? key.toUpperCase()}
-            <span>{data.exts[key]}</span>
+            {filter.label}
+            <span>{data.exts[filter.value] ?? 0}</span>
           </button>
         ))}
       </div>
@@ -236,70 +258,86 @@ export default function FilesView({ onNotify }: Props) {
             : '还没有文件：在案件材料中上传，或在研究摘要、合同审查等任务中导出后会出现在这里。'}
         </div>
       ) : (
-        <ul className="files-list">
-          {data.items.map(item => (
-            <li key={item.id} className={`file-row ${item.available ? '' : 'missing'}`}>
-              <button
-                type="button"
-                className="file-open"
-                onClick={() => void handleOpen(item)}
-                disabled={busyId === item.id}
-                title={
-                  item.available
-                    ? `原存储位置：files/${item.storage_hint}`
-                    : '原文件已不在存储路径'
-                }
-              >
-                <span className="file-ext" data-ext={item.ext}>
-                  {EXT_LABELS[item.ext] ?? item.ext.toUpperCase()}
-                </span>
-                <span className="file-info">
-                  <span className="file-name">
-                    <IconFile size={14} />
-                    {item.name}
-                    {item.version ? ` · v${item.version}` : ''}
-                  </span>
-                  <span className="file-meta">
-                    <span className={`file-source ${item.source}`}>
-                      {item.source === 'upload' ? '本地上传' : '任务生成'}
-                    </span>
-                    <span className="file-category">{item.category}</span>
-                    {item.status && (
-                      <span className={`file-status ${item.status}`}>
-                        {item.status === 'official' ? '定稿' : '草稿'}
+        <div className="files-table-wrap">
+          <table className="files-table">
+            <thead>
+              <tr>
+                <th className="col-index">序号</th>
+                <th>文件名称</th>
+                <th className="col-type">文件类型</th>
+                <th className="col-size">文件大小</th>
+                <th className="col-date">修改日期</th>
+                <th className="col-path">存储路径</th>
+                <th className="col-actions">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((item, index) => (
+                <tr key={item.id} className={`file-row ${item.available ? '' : 'missing'}`}>
+                  <td className="files-index">{index + 1}</td>
+                  <td className="files-name-cell">
+                    <button
+                      type="button"
+                      className="file-open"
+                      onClick={() => void handleOpen(item)}
+                      disabled={busyId === item.id}
+                      title={item.available ? '用默认应用打开原文件' : '原文件已不在存储路径'}
+                    >
+                      <span className="file-name">
+                        <IconFile size={14} />
+                        {item.name}
+                        {item.version ? ` · v${item.version}` : ''}
                       </span>
+                      <span className="file-sub">
+                        <span className={`file-source ${item.source}`}>
+                          {item.source === 'upload' ? '本地上传' : '任务生成'}
+                        </span>
+                        <span className="file-category">{item.category}</span>
+                        {item.status && (
+                          <span className={`file-status ${item.status}`}>
+                            {item.status === 'official' ? '定稿' : '草稿'}
+                          </span>
+                        )}
+                        <span className="file-case">{item.case_name}</span>
+                        {!item.available && <span className="file-missing">原文件缺失</span>}
+                      </span>
+                    </button>
+                  </td>
+                  <td>
+                    <span className="file-ext" data-ext={item.ext}>
+                      {EXT_LABELS[item.ext] ?? item.ext.toUpperCase()}
+                    </span>
+                  </td>
+                  <td className="files-size">{formatSize(item.size_bytes)}</td>
+                  <td className="files-date">{formatTime(item.modified_at)}</td>
+                  <td className="files-path" title={item.path || '原文件缺失'}>
+                    {item.path || '—'}
+                  </td>
+                  <td className="files-actions">
+                    {canOpen && (
+                      <button
+                        type="button"
+                        className="file-btn primary"
+                        onClick={() => void handleOpen(item)}
+                        disabled={busyId === item.id || !item.available}
+                      >
+                        {busyId === item.id ? '打开中…' : '打开'}
+                      </button>
                     )}
-                    <span className="file-case">{item.case_name}</span>
-                    <span>{formatSize(item.size_bytes)}</span>
-                    <span>{formatTime(item.created_at)}</span>
-                    {!item.available && <span className="file-missing">原文件缺失</span>}
-                  </span>
-                </span>
-              </button>
-
-              <div className="file-actions">
-                {canOpen && (
-                  <button
-                    type="button"
-                    className="file-btn primary"
-                    onClick={() => void handleOpen(item)}
-                    disabled={busyId === item.id || !item.available}
-                  >
-                    {busyId === item.id ? '打开中…' : '打开'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={`file-btn ${canOpen ? '' : 'primary'}`}
-                  onClick={() => void handleDownload(item)}
-                  disabled={busyId === item.id || !item.available}
-                >
-                  {busyId === item.id && !canOpen ? '下载中…' : '下载'}
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+                    <button
+                      type="button"
+                      className={`file-btn ${canOpen ? '' : 'primary'}`}
+                      onClick={() => void handleDownload(item)}
+                      disabled={busyId === item.id || !item.available}
+                    >
+                      {busyId === item.id && !canOpen ? '下载中…' : '下载'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

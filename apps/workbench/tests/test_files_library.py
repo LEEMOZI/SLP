@@ -28,7 +28,7 @@ def test_upload_listing_filters_and_download(client):
     assert listing["total"] == 1
     assert listing["uploads"] == 1
     assert listing["generated"] == 0
-    assert listing["exts"] == {"txt": 1}
+    assert listing["exts"] == {"text": 1}
 
     item = listing["items"][0]
     assert item["id"] == f"upload:{material['id']}"
@@ -41,9 +41,13 @@ def test_upload_listing_filters_and_download(client):
     assert item["category"] == "材料"
     assert item["available"] is True
     assert item["storage_hint"].endswith("original.txt")
+    assert item["path"].endswith("original.txt")
+    assert item["modified_at"]
 
     assert client.get("/api/files", params={"ext": "pdf"}).json()["total"] == 0
+    assert client.get("/api/files", params={"ext": "text"}).json()["total"] == 1
     assert client.get("/api/files", params={"ext": "txt"}).json()["total"] == 1
+    assert client.get("/api/files", params={"ext": "doc"}).json()["total"] == 0
     assert client.get("/api/files", params={"source": "generated"}).json()["total"] == 0
     assert client.get("/api/files", params={"source": "upload"}).json()["total"] == 1
     assert client.get("/api/files", params={"q": "起诉"}).json()["total"] == 1
@@ -89,7 +93,7 @@ def test_generated_listing_download_and_missing_file(client, repository, tmp_pat
     listing = client.get("/api/files", params={"source": "generated"}).json()
     assert listing["generated"] == 1
     assert listing["uploads"] == 0
-    assert listing["exts"] == {"docx": 1}
+    assert listing["exts"] == {"doc": 1}
 
     item = listing["items"][0]
     assert item["id"] == f"generated:{delivery_id}"
@@ -99,7 +103,11 @@ def test_generated_listing_download_and_missing_file(client, repository, tmp_pat
     assert item["status"] == "official"
     assert item["filename"] == "合同审查要点_v1_summary_official.docx"
     assert item["created_at"] == "2026-12-11T10:00:00.000Z"
+    assert item["modified_at"]
+    assert item["path"].endswith(f"{delivery_id}.docx")
     assert item["available"] is True
+    assert client.get("/api/files", params={"ext": "doc"}).json()["total"] == 1
+    assert client.get("/api/files", params={"ext": "ppt"}).json()["total"] == 0
 
     download = client.get(f"/api/files/generated:{delivery_id}/download")
     assert download.status_code == 200
