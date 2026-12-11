@@ -21,16 +21,16 @@ test.describe('应用外壳', () => {
     await expect(page.locator('aside.sidebar')).toHaveCount(0);
   });
 
-  test('一级栏 9 个域（含文件/消息中心/帮助/设置）、二级栏随视图切换', async ({ page }) => {
+  test('一级栏 10 个域（含客户/文件/消息中心/帮助/设置）、二级栏随视图切换', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(9);
+    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(10);
 
     // 概览、文件为单入口页面：不渲染第二列
     await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
 
-    // 切到「管理」域：二级栏应有 5 个条目（法律咨询已移至案件域）
+    // 切到「管理」域：二级栏应有 4 个条目（客户与法律咨询已移出）
     await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
-    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(5);
+    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(4);
   });
 
   test('二级菜单每个功能项标题前都有图标', async ({ page }) => {
@@ -41,8 +41,8 @@ test.describe('应用外壳', () => {
     await expect(page.locator('.sidebar-v2-secondary-icon svg')).toHaveCount(8);
 
     await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
-    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(5);
-    await expect(page.locator('.sidebar-v2-secondary-icon')).toHaveCount(5);
+    await expect(page.locator('.sidebar-v2-secondary-item')).toHaveCount(4);
+    await expect(page.locator('.sidebar-v2-secondary-icon')).toHaveCount(4);
   });
 
   test('左上角应用图标点击回到概览', async ({ page }) => {
@@ -93,17 +93,10 @@ test.describe('布局细节', () => {
     expect(settingsBox!.y + settingsBox!.height).toBeGreaterThan(railBox!.y + railBox!.height - 30);
   });
 
-  test('右上角显示日期、星期、时间，服务指示灯已移除', async ({ page }) => {
+  test('右上角不再显示日期时间与服务指示灯，且没有设置按钮', async ({ page }) => {
     await page.goto('/');
+    await expect(page.locator('.topbar-clock')).toHaveCount(0);
     await expect(page.locator('.topbar-service-dot')).toHaveCount(0);
-
-    const clock = page.locator('.topbar-clock');
-    await expect(clock).toBeVisible();
-    await expect(clock).toContainText(/\d{4}年\d{1,2}月\d{1,2}日/);
-    await expect(clock).toContainText(/周[日一二三四五六]/);
-    await expect(clock).toContainText(/\d{2}:\d{2}/);
-
-    // 右上角不再有设置按钮
     await expect(page.locator('.topbar-action[title="设置"]')).toHaveCount(0);
   });
 });

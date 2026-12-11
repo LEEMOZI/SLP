@@ -90,7 +90,7 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .service-tile-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 10px; color: #94A3B8;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
@@ -115,7 +115,7 @@
 .settings-kv:last-of-type { border-bottom: none; }
 .settings-kv strong { color: #0F172A; font-weight: 600; }
 .settings-kv code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px; color: #334155; background: #F8FAFC;
   padding: 2px 7px; border-radius: 6px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

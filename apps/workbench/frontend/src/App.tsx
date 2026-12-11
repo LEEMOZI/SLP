@@ -7,7 +7,7 @@ import CaseDashboard from './CaseDashboard';
 import CaseEditDialog from './CaseEditDialog';
 import CaseFactSheetPanel from './CaseFactSheetPanel';
 import CaseTimeline from './CaseTimeline';
-import ClientsDialog from './ClientsDialog';
+import ClientsView from './views/ClientsView';
 import HomeOverview from './HomeOverview';
 import ContractReviewPanel from './ContractReviewPanel';
 import LitigationDraftingPanel from './LitigationDraftingPanel';
@@ -42,8 +42,8 @@ import FilesView from './views/FilesView';
 import ConsultationsView from './views/ConsultationsView';
 import type { AssociationChoice } from './QuickActions';
 import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
+import { CLIENT_CATEGORIES } from './clientCategories';
 import TopBar from './TopBar';
-import TopBarClock from './TopBarClock';
 import AppShell from './AppShell';
 import type {
   CaseItem,
@@ -129,6 +129,13 @@ const NAV_DOMAINS: NavDomain[] = [
     ],
   },
   {
+    id: 'domain-clients',
+    label: '客户',
+    icon: <IconUsers />,
+    tone: 'blue',
+    entries: [{ id: 'clients', label: '客户与联系人' }],
+  },
+  {
     id: 'domain-files',
     label: '文件',
     icon: <IconFile />,
@@ -169,11 +176,10 @@ const NAV_DOMAINS: NavDomain[] = [
     icon: <IconLayers />,
     tone: 'amber',
     entries: [
-      { id: 'clients', label: '客户与联系人' },
       { id: 'templates', label: '模板库' },
+      { id: 'playbook', label: '审查规则' },
       { id: 'deadlines', label: '期限中心' },
       { id: 'audit-logs', label: '审计日志' },
-      { id: 'playbook', label: '审查规则' },
     ],
   },
   {
@@ -208,6 +214,14 @@ const SECONDARY_ICONS: Record<string, React.ReactNode> = {
   'cat:ARBITRATION': <IconScale size={15} />,
   'my-cases': <IconFolder size={15} />,
   consultations: <IconUsers size={15} />,
+  'clientcat:': <IconUsers size={15} />,
+  'clientcat:WORK_CLIENT': <IconUsers size={15} />,
+  'clientcat:COURT': <IconScale size={15} />,
+  'clientcat:ARBITRATION_INSTITUTION': <IconScale size={15} />,
+  'clientcat:GOVERNMENT': <IconBriefcase size={15} />,
+  'clientcat:SOCIAL_ORGANIZATION': <IconUsers size={15} />,
+  'clientcat:OPPOSING_PARTY': <IconUsers size={15} />,
+  'clientcat:OTHER': <IconBox size={15} />,
   materials: <IconFile size={15} />,
   search: <IconSearch size={15} />,
   research: <IconBook size={15} />,
@@ -303,6 +317,7 @@ export default function App() {
   const [inboxUnread, setInboxUnread] = useState(0);
   const [pendingQuickView, setPendingQuickView] = useState<View | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('');
+  const [clientCategory, setClientCategory] = useState<string>('');
   const [subFilter, setSubFilter] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -729,7 +744,7 @@ export default function App() {
           : undefined,
   }));
 
-  // 「案件」域的二级栏 = 案件分类 + 法律咨询
+  // 「案件」域 = 案件分类 + 法律咨询；「客户」域 = 客户分类
   const secondaryItems =
     activeDomainId === 'domain-cases'
       ? [
@@ -753,7 +768,22 @@ export default function App() {
             icon: SECONDARY_ICONS.consultations,
           },
         ]
-      : activeDomain.entries.map(entry => {
+      : activeDomainId === 'domain-clients'
+        ? [
+            {
+              id: 'clientcat:',
+              label: '全部联系人',
+              route: 'clientcat:',
+              icon: SECONDARY_ICONS['clientcat:'],
+            },
+            ...CLIENT_CATEGORIES.map(category => ({
+              id: `clientcat:${category.value}`,
+              label: category.label,
+              route: `clientcat:${category.value}`,
+              icon: SECONDARY_ICONS[`clientcat:${category.value}`],
+            })),
+          ]
+        : activeDomain.entries.map(entry => {
     // 不再因「未选案件」禁用入口：点进去给出选案引导，比点不动更好
     const missingCase = Boolean(entry.needsCase) && !selectedCase;
     return {
@@ -801,7 +831,6 @@ export default function App() {
             >
               <span aria-hidden="true">＋</span> 新建案件
             </button>
-            <TopBarClock />
           </>
         }
       />
@@ -821,11 +850,6 @@ export default function App() {
               selectedCaseId={selectedCase?.id ?? null}
               onQuickAction={handleQuickAction}
               onOpenCase={caseId => void handleOpen(caseId)}
-              onOpenClients={() => {
-                setView('clients');
-                void loadClients();
-              }}
-              onOpenTemplates={() => setView('templates')}
             />
           </div>
         );
@@ -1243,8 +1267,8 @@ export default function App() {
       case 'clients':
         return (
           <div className="view-content">
-            <ClientsDialog
-              asPage
+            <ClientsView
+              category={clientCategory}
               onChanged={() => {
                 void loadClients();
               }}
@@ -1366,6 +1390,7 @@ export default function App() {
     view !== 'overview' &&
     view !== 'settings' &&
     view !== 'my-cases' &&
+    view !== 'clients' &&
     view !== 'files' &&
     view !== 'consultations' &&
     view !== 'inbox' &&
@@ -1401,7 +1426,9 @@ export default function App() {
           activeSecondaryId={
             activeDomainId === 'domain-cases' && view === 'my-cases'
               ? `cat:${categoryFilter}`
-              : undefined
+              : activeDomainId === 'domain-clients' && view === 'clients'
+                ? `clientcat:${clientCategory}`
+                : undefined
           }
           hideSecondary={[
             'domain-home',
@@ -1415,6 +1442,11 @@ export default function App() {
               setSubFilter('');
               setSelectedCase(null);
               setView('my-cases');
+              return;
+            }
+            if (route.startsWith('clientcat:')) {
+              setClientCategory(route.slice('clientcat:'.length));
+              setView('clients');
               return;
             }
             setView(route as View);

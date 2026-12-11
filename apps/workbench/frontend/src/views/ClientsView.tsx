@@ -1,0 +1,680 @@
+/** 客户与联系人：分类 → 列表 → 详情；按自然人 / 机构展示不同信息项 */
+
+import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { api } from '../api';
+import { CLIENT_CATEGORIES, clientCategoryLabel } from '../clientCategories';
+import type { ClientItem, ContactItem } from '../types';
+import { IconSearch, IconUsers } from '../icons';
+import './ClientsView.css';
+
+interface Props {
+  /** 第二列选中的客户分类；空字符串表示全部 */
+  category: string;
+  onChanged?: () => void;
+}
+
+type EntityType = 'PERSON' | 'ORGANIZATION';
+
+interface ClientForm {
+  entityType: EntityType;
+  name: string;
+  category: string;
+  idNumber: string;
+  employer: string;
+  legalCode: string;
+  registeredAddress: string;
+  contactPerson: string;
+  address: string;
+  phone: string;
+  email: string;
+  notes: string;
+}
+
+const ENTITY_LABELS: Record<EntityType, string> = {
+  PERSON: '自然人',
+  ORGANIZATION: '机构',
+};
+
+function emptyForm(category: string): ClientForm {
+  return {
+    entityType: 'ORGANIZATION',
+    name: '',
+    category: category || 'WORK_CLIENT',
+    idNumber: '',
+    employer: '',
+    legalCode: '',
+    registeredAddress: '',
+    contactPerson: '',
+    address: '',
+    phone: '',
+    email: '',
+    notes: '',
+  };
+}
+
+function formFromClient(client: ClientItem): ClientForm {
+  return {
+    entityType: client.entity_type === 'PERSON' ? 'PERSON' : 'ORGANIZATION',
+    name: client.name,
+    category: client.category,
+    idNumber: client.id_number,
+    employer: client.employer,
+    legalCode: client.legal_code,
+    registeredAddress: client.registered_address,
+    contactPerson: client.contact_person,
+    address: client.address,
+    phone: client.phone,
+    email: client.email,
+    notes: client.notes,
+  };
+}
+
+function payloadFromForm(form: ClientForm) {
+  return {
+    name: form.name.trim(),
+    category: form.category,
+    entity_type: form.entityType,
+    id_number: form.idNumber.trim(),
+    employer: form.employer.trim(),
+    legal_code: form.legalCode.trim(),
+    registered_address: form.registeredAddress.trim(),
+    contact_person: form.contactPerson.trim(),
+    address: form.address.trim(),
+    phone: form.phone.trim(),
+    email: form.email.trim(),
+    notes: form.notes.trim(),
+  };
+}
+
+function formatTime(value: string): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 16).replace('T', ' ');
+  return new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+function EntityFields({
+  form,
+  onChange,
+  disabled,
+}: {
+  form: ClientForm;
+  onChange: (patch: Partial<ClientForm>) => void;
+  disabled?: boolean;
+}) {
+  const person = form.entityType === 'PERSON';
+  return (
+    <div className="client-form-grid">
+      <label>
+        <span>主体类型</span>
+        <select
+          value={form.entityType}
+          onChange={event => onChange({ entityType: event.target.value as EntityType })}
+          disabled={disabled}
+        >
+          <option value="ORGANIZATION">机构</option>
+          <option value="PERSON">自然人</option>
+        </select>
+      </label>
+      <label>
+        <span>分类</span>
+        <select
+          value={form.category}
+          onChange={event => onChange({ category: event.target.value })}
+          disabled={disabled}
+        >
+          {CLIENT_CATEGORIES.map(item => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="full">
+        <span>{person ? '姓名' : '机构名称'}</span>
+        <input
+          className="text-input"
+          value={form.name}
+          onChange={event => onChange({ name: event.target.value })}
+          placeholder={person ? '自然人姓名' : '机构全称'}
+          maxLength={160}
+          disabled={disabled}
+        />
+      </label>
+
+      {person ? (
+        <>
+          <label>
+            <span>身份证号码</span>
+            <input
+              className="text-input"
+              value={form.idNumber}
+              onChange={event => onChange({ idNumber: event.target.value })}
+              maxLength={40}
+              disabled={disabled}
+            />
+          </label>
+          <label>
+            <span>工作单位</span>
+            <input
+              className="text-input"
+              value={form.employer}
+              onChange={event => onChange({ employer: event.target.value })}
+              maxLength={160}
+              disabled={disabled}
+            />
+          </label>
+        </>
+      ) : (
+        <>
+          <label>
+            <span>统一社会组织机构代码</span>
+            <input
+              className="text-input"
+              value={form.legalCode}
+              onChange={event => onChange({ legalCode: event.target.value })}
+              maxLength={40}
+              disabled={disabled}
+            />
+          </label>
+          <label>
+            <span>住所地</span>
+            <input
+              className="text-input"
+              value={form.registeredAddress}
+              onChange={event => onChange({ registeredAddress: event.target.value })}
+              maxLength={300}
+              disabled={disabled}
+            />
+          </label>
+          <label>
+            <span>联系人</span>
+            <input
+              className="text-input"
+              value={form.contactPerson}
+              onChange={event => onChange({ contactPerson: event.target.value })}
+              maxLength={80}
+              disabled={disabled}
+            />
+          </label>
+        </>
+      )}
+
+      <label>
+        <span>{person ? '电话' : '联系电话'}</span>
+        <input
+          className="text-input"
+          value={form.phone}
+          onChange={event => onChange({ phone: event.target.value })}
+          maxLength={40}
+          disabled={disabled}
+        />
+      </label>
+      <label>
+        <span>电子邮箱</span>
+        <input
+          className="text-input"
+          value={form.email}
+          onChange={event => onChange({ email: event.target.value })}
+          maxLength={160}
+          disabled={disabled}
+        />
+      </label>
+      <label className="full">
+        <span>联系地址</span>
+        <input
+          className="text-input"
+          value={form.address}
+          onChange={event => onChange({ address: event.target.value })}
+          maxLength={300}
+          disabled={disabled}
+        />
+      </label>
+      <label className="full">
+        <span>备注</span>
+        <textarea
+          className="text-input"
+          value={form.notes}
+          onChange={event => onChange({ notes: event.target.value })}
+          rows={2}
+          maxLength={2000}
+          disabled={disabled}
+        />
+      </label>
+    </div>
+  );
+}
+
+export default function ClientsView({ category, onChanged }: Props) {
+  const [clients, setClients] = useState<ClientItem[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [contacts, setContacts] = useState<ContactItem[]>([]);
+  const [query, setQuery] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [createForm, setCreateForm] = useState<ClientForm>(() => emptyForm(category));
+  const [editForm, setEditForm] = useState<ClientForm | null>(null);
+  const [contactName, setContactName] = useState('');
+  const [contactRole, setContactRole] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const load = useCallback(
+    async (preferId?: string | null) => {
+      setLoading(true);
+      try {
+        const result = await api.listClients(category || undefined);
+        setClients(result.items);
+        const target =
+          preferId && result.items.some(item => item.id === preferId)
+            ? preferId
+            : (result.items[0]?.id ?? null);
+        setSelectedId(target);
+        setContacts(target ? (await api.listContacts(target)).items : []);
+        setError('');
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : '客户列表加载失败');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [category],
+  );
+
+  useEffect(() => {
+    setCreateForm(emptyForm(category));
+    setEditForm(null);
+    void load();
+  }, [category, load]);
+
+  const selected = clients.find(item => item.id === selectedId) ?? null;
+  const needle = query.trim().toLowerCase();
+  const visible = needle
+    ? clients.filter(item =>
+        `${item.name} ${item.notes} ${item.phone} ${item.id_number} ${item.legal_code} ${item.contact_person}`
+          .toLowerCase()
+          .includes(needle),
+      )
+    : clients;
+
+  async function handleSelect(clientId: string) {
+    setSelectedId(clientId);
+    setEditForm(null);
+    try {
+      setContacts((await api.listContacts(clientId)).items);
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '联系人加载失败');
+    }
+  }
+
+  async function handleCreate(event: FormEvent) {
+    event.preventDefault();
+    const payload = payloadFromForm(createForm);
+    if (!payload.name) return;
+    setBusy(true);
+    try {
+      const created = await api.createClient(payload);
+      setCreateForm(emptyForm(category));
+      setShowCreate(false);
+      setNotice(`已创建：${created.name}`);
+      setError('');
+      await load(created.id);
+      onChanged?.();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '创建失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveEdit(event: FormEvent) {
+    event.preventDefault();
+    if (!selected || !editForm) return;
+    const payload = payloadFromForm(editForm);
+    if (!payload.name) return;
+    setBusy(true);
+    try {
+      const updated = await api.updateClient(selected.id, payload);
+      setEditForm(null);
+      setNotice(`已保存：${updated.name}`);
+      setError('');
+      await load(updated.id);
+      onChanged?.();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '保存失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreateContact(event: FormEvent) {
+    event.preventDefault();
+    if (!selected || !contactName.trim()) return;
+    setBusy(true);
+    try {
+      await api.createContact(selected.id, {
+        name: contactName,
+        role: contactRole,
+        phone: contactPhone,
+        email: contactEmail,
+      });
+      setContactName('');
+      setContactRole('');
+      setContactPhone('');
+      setContactEmail('');
+      setContacts((await api.listContacts(selected.id)).items);
+      setNotice('联系人已添加');
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '联系人添加失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const isPerson = selected?.entity_type === 'PERSON';
+
+  return (
+    <div className="clients-view">
+      <aside className="clients-list-panel">
+        <div className="clients-panel-head">
+          <div>
+            <span className="eyebrow">CONTACTS</span>
+            <h2>
+              <IconUsers size={18} />
+              {category ? clientCategoryLabel(category) : '全部联系人'}
+            </h2>
+          </div>
+          <span className="clients-count">{clients.length}</span>
+        </div>
+
+        <div className="clients-search">
+          <IconSearch size={15} />
+          <input
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            placeholder="搜索名称、电话或证件号…"
+            aria-label="搜索联系人"
+          />
+        </div>
+
+        <button
+          className="clients-new-btn"
+          type="button"
+          onClick={() => setShowCreate(value => !value)}
+        >
+          ＋ 新建联系人/机构
+        </button>
+
+        {showCreate && (
+          <form className="clients-create-form" onSubmit={event => void handleCreate(event)}>
+            <EntityFields
+              form={createForm}
+              onChange={patch => setCreateForm(current => ({ ...current, ...patch }))}
+              disabled={busy}
+            />
+            <div className="clients-form-actions">
+              <button className="btn-secondary" type="button" onClick={() => setShowCreate(false)}>
+                取消
+              </button>
+              <button
+                className="btn-primary"
+                type="submit"
+                disabled={busy || !createForm.name.trim()}
+              >
+                创建
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="clients-list">
+          {loading ? (
+            <div className="clients-empty compact">加载中…</div>
+          ) : visible.length === 0 ? (
+            <div className="clients-empty compact">
+              {needle ? '没有匹配的联系人' : '该分类下暂无联系人'}
+            </div>
+          ) : (
+            visible.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                className={`clients-list-item ${item.id === selectedId ? 'selected' : ''}`}
+                onClick={() => void handleSelect(item.id)}
+              >
+                <span className="clients-item-name">{item.name}</span>
+                <span className="clients-item-meta">
+                  {ENTITY_LABELS[item.entity_type === 'PERSON' ? 'PERSON' : 'ORGANIZATION']} ·{' '}
+                  {clientCategoryLabel(item.category)}
+                </span>
+                {(item.phone || item.contact_person) && (
+                  <span className="clients-item-notes">
+                    {item.phone || item.contact_person}
+                  </span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      </aside>
+
+      <section className="client-detail-panel" aria-label="联系人详情">
+        {error && (
+          <div className="view-error" role="alert">
+            {error}
+          </div>
+        )}
+        {notice && <div className="clients-notice">{notice}</div>}
+
+        {selected ? (
+          <>
+            <header className="client-detail-head">
+              <div>
+                <span className="eyebrow">CONTACT DETAIL</span>
+                <h1>{selected.name}</h1>
+                <div className="client-detail-meta">
+                  <span className="client-category-badge">
+                    {ENTITY_LABELS[isPerson ? 'PERSON' : 'ORGANIZATION']}
+                  </span>
+                  <span className="client-category-badge">{clientCategoryLabel(selected.category)}</span>
+                  <span>创建 {formatTime(selected.created_at)}</span>
+                  <span>更新 {formatTime(selected.updated_at)}</span>
+                </div>
+              </div>
+              {!editForm && (
+                <button
+                  className="btn-secondary"
+                  type="button"
+                  onClick={() => setEditForm(formFromClient(selected))}
+                >
+                  编辑信息
+                </button>
+              )}
+            </header>
+
+            {editForm ? (
+              <form className="client-edit-form" onSubmit={event => void handleSaveEdit(event)}>
+                <EntityFields
+                  form={editForm}
+                  onChange={patch => setEditForm(current => (current ? { ...current, ...patch } : current))}
+                  disabled={busy}
+                />
+                <div className="clients-form-actions">
+                  <button className="btn-secondary" type="button" onClick={() => setEditForm(null)}>
+                    取消
+                  </button>
+                  <button
+                    className="btn-primary"
+                    type="submit"
+                    disabled={busy || !editForm.name.trim()}
+                  >
+                    保存修改
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <dl className="client-info-grid">
+                {isPerson ? (
+                  <>
+                    <div>
+                      <dt>姓名</dt>
+                      <dd>{selected.name}</dd>
+                    </div>
+                    <div>
+                      <dt>身份证号码</dt>
+                      <dd>{selected.id_number || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>工作单位</dt>
+                      <dd>{selected.employer || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>电话</dt>
+                      <dd>{selected.phone || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>电子邮箱</dt>
+                      <dd>{selected.email || '—'}</dd>
+                    </div>
+                    <div className="full">
+                      <dt>联系地址</dt>
+                      <dd>{selected.address || '—'}</dd>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <dt>机构名称</dt>
+                      <dd>{selected.name}</dd>
+                    </div>
+                    <div>
+                      <dt>统一社会组织机构代码</dt>
+                      <dd>{selected.legal_code || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>住所地</dt>
+                      <dd>{selected.registered_address || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>联系人</dt>
+                      <dd>{selected.contact_person || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>联系电话</dt>
+                      <dd>{selected.phone || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>电子邮箱</dt>
+                      <dd>{selected.email || '—'}</dd>
+                    </div>
+                    <div className="full">
+                      <dt>联系地址</dt>
+                      <dd>{selected.address || '—'}</dd>
+                    </div>
+                  </>
+                )}
+                <div className="full">
+                  <dt>备注</dt>
+                  <dd>{selected.notes || '—'}</dd>
+                </div>
+              </dl>
+            )}
+
+            {!isPerson && (
+              <>
+                <section className="client-detail-block">
+                  <h3>
+                    附加联系人
+                    <span className="clients-count">{contacts.length}</span>
+                  </h3>
+                  {contacts.length === 0 ? (
+                    <div className="clients-empty compact">暂无附加联系人，可在下方添加。</div>
+                  ) : (
+                    <ul className="client-contact-list">
+                      {contacts.map(contact => (
+                        <li key={contact.id} className="client-contact-card">
+                          <div className="client-contact-head">
+                            <strong>{contact.name}</strong>
+                            <span>{contact.role || '—'}</span>
+                          </div>
+                          <div className="client-contact-meta">
+                            <span>{contact.phone || '无电话'}</span>
+                            <span>{contact.email || '无邮箱'}</span>
+                          </div>
+                          {contact.notes && <p>{contact.notes}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                <form
+                  className="client-contact-form"
+                  onSubmit={event => void handleCreateContact(event)}
+                >
+                  <h3>添加附加联系人</h3>
+                  <div className="client-contact-grid">
+                    <input
+                      className="text-input"
+                      value={contactName}
+                      onChange={event => setContactName(event.target.value)}
+                      placeholder="姓名"
+                      maxLength={80}
+                      disabled={busy}
+                    />
+                    <input
+                      className="text-input"
+                      value={contactRole}
+                      onChange={event => setContactRole(event.target.value)}
+                      placeholder="职务"
+                      maxLength={80}
+                      disabled={busy}
+                    />
+                    <input
+                      className="text-input"
+                      value={contactPhone}
+                      onChange={event => setContactPhone(event.target.value)}
+                      placeholder="电话"
+                      maxLength={40}
+                      disabled={busy}
+                    />
+                    <input
+                      className="text-input"
+                      value={contactEmail}
+                      onChange={event => setContactEmail(event.target.value)}
+                      placeholder="邮箱"
+                      maxLength={160}
+                      disabled={busy}
+                    />
+                  </div>
+                  <button
+                    className="btn-primary"
+                    type="submit"
+                    disabled={busy || !contactName.trim()}
+                  >
+                    添加联系人
+                  </button>
+                </form>
+              </>
+            )}
+          </>
+        ) : (
+          <div className="clients-empty">选择左侧联系人查看详细信息</div>
+        )}
+      </section>
+    </div>
+  );
+}

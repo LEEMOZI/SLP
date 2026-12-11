@@ -324,7 +324,7 @@
 .files-path {
   max-width: 480px;
   color: #64748b;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.5;
   overflow-wrap: anywhere;

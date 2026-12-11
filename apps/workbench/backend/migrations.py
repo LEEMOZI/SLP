@@ -26,6 +26,8 @@ MIGRATION_VERSIONS = {
     21: "case_categories",
     22: "app_settings",
     23: "inbox_items",
+    24: "client_categories",
+    25: "client_profile_fields",
 }
 
 
@@ -924,3 +926,41 @@ def run_migrations(connection: sqlite3.Connection) -> None:
             "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
             (23, MIGRATION_VERSIONS[23]),
         )
+    if 24 not in applied:
+        # 部分测试库可能尚未建 clients 表，跳过并留待下次应用
+        tables = {
+            row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+        if "clients" in tables:
+            columns = _columns(connection, "clients")
+            if "category" not in columns:
+                connection.execute("ALTER TABLE clients ADD COLUMN category TEXT NOT NULL DEFAULT 'WORK_CLIENT'")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_clients_category ON clients(category, updated_at DESC)")
+            connection.execute(
+                "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+                (24, MIGRATION_VERSIONS[24]),
+            )
+    if 25 not in applied:
+        tables = {
+            row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+        if "clients" in tables:
+            columns = _columns(connection, "clients")
+            additions = {
+                "entity_type": "TEXT NOT NULL DEFAULT 'ORGANIZATION'",
+                "id_number": "TEXT NOT NULL DEFAULT ''",
+                "employer": "TEXT NOT NULL DEFAULT ''",
+                "legal_code": "TEXT NOT NULL DEFAULT ''",
+                "registered_address": "TEXT NOT NULL DEFAULT ''",
+                "contact_person": "TEXT NOT NULL DEFAULT ''",
+                "address": "TEXT NOT NULL DEFAULT ''",
+                "phone": "TEXT NOT NULL DEFAULT ''",
+                "email": "TEXT NOT NULL DEFAULT ''",
+            }
+            for column, definition in additions.items():
+                if column not in columns:
+                    connection.execute(f"ALTER TABLE clients ADD COLUMN {column} {definition}")
+            connection.execute(
+                "INSERT INTO schema_migrations(version, name) VALUES (?, ?)",
+                (25, MIGRATION_VERSIONS[25]),
+            )

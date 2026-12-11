@@ -16,6 +16,7 @@ def test_client_create_normalize_and_list(client):
     created = _create_client(client, "  合成   甲公司  ", "联系人：张三")
     assert created["name"] == "合成 甲公司"
     assert created["notes"] == "联系人：张三"
+    assert created["category"] == "WORK_CLIENT"
 
     listed = client.get("/api/clients").json()
     assert listed["total"] == 1
@@ -31,6 +32,90 @@ def test_client_create_normalize_and_list(client):
 
     assert client.post("/api/clients", json={"name": "   "}).status_code == 422
     assert client.get("/api/clients/00000000-0000-0000-0000-000000000000").status_code == 404
+
+
+def test_client_category_filter_and_update(client):
+    court = client.post(
+        "/api/clients",
+        json={"name": "朝阳区人民法院", "category": "COURT"},
+    ).json()
+    work = _create_client(client, "工作客户甲")
+
+    courts = client.get("/api/clients", params={"category": "COURT"}).json()
+    assert [item["id"] for item in courts["items"]] == [court["id"]]
+
+    works = client.get("/api/clients", params={"category": "WORK_CLIENT"}).json()
+    assert [item["id"] for item in works["items"]] == [work["id"]]
+
+    assert client.get("/api/clients", params={"category": "BOGUS"}).status_code == 422
+    assert client.post("/api/clients", json={"name": "非法分类", "category": "BOGUS"}).status_code == 422
+
+    updated = client.patch(
+        f"/api/clients/{court['id']}",
+        json={"category": "ARBITRATION_INSTITUTION", "notes": "改为仲裁机构"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["category"] == "ARBITRATION_INSTITUTION"
+    assert updated.json()["notes"] == "改为仲裁机构"
+
+    assert client.get("/api/clients", params={"category": "COURT"}).json()["total"] == 0
+    moved = client.get("/api/clients", params={"category": "ARBITRATION_INSTITUTION"}).json()
+    assert [item["id"] for item in moved["items"]] == [court["id"]]
+    assert client.patch("/api/clients/nope", json={"category": "COURT"}).status_code == 404
+
+
+def test_client_profile_fields_for_person_and_organization(client):
+    person = client.post(
+        "/api/clients",
+        json={
+            "name": "张律师",
+            "category": "WORK_CLIENT",
+            "entity_type": "PERSON",
+            "id_number": "110101199001011234",
+            "employer": "示例律所",
+            "phone": "13800000000",
+            "email": "zhang@example.com",
+            "address": "北京市海淀区",
+            "notes": "自然人",
+        },
+    )
+    assert person.status_code == 201, person.text
+    person_body = person.json()
+    assert person_body["entity_type"] == "PERSON"
+    assert person_body["id_number"] == "110101199001011234"
+    assert person_body["employer"] == "示例律所"
+
+    organization = client.post(
+        "/api/clients",
+        json={
+            "name": "示例公司",
+            "category": "COURT",
+            "entity_type": "ORGANIZATION",
+            "legal_code": "91110000MA00000000",
+            "registered_address": "北京市西城区",
+            "contact_person": "赵主任",
+            "phone": "010-88886666",
+            "email": "org@example.com",
+            "notes": "机构",
+        },
+    )
+    assert organization.status_code == 201, organization.text
+    org_body = organization.json()
+    assert org_body["entity_type"] == "ORGANIZATION"
+    assert org_body["legal_code"] == "91110000MA00000000"
+    assert org_body["registered_address"] == "北京市西城区"
+    assert org_body["contact_person"] == "赵主任"
+
+    updated = client.patch(
+        f"/api/clients/{person_body['id']}",
+        json={"employer": "新律所", "address": "北京市朝阳区"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["employer"] == "新律所"
+    # 未提交的字段保持不变
+    assert updated.json()["id_number"] == "110101199001011234"
+
+    assert client.post("/api/clients", json={"name": "非法主体", "entity_type": "BOGUS"}).status_code == 422
 
 
 # ---------------------------------------------------------------------------

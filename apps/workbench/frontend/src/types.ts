@@ -37,8 +37,48 @@ export interface ClientItem {
   id: string;
   name: string;
   notes: string;
+  category: string;
+  entity_type: string;
+  id_number: string;
+  employer: string;
+  legal_code: string;
+  registered_address: string;
+  contact_person: string;
+  address: string;
+  phone: string;
+  email: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface ClientUpdatePayload {
+  name?: string;
+  notes?: string;
+  category?: string;
+  entity_type?: string;
+  id_number?: string;
+  employer?: string;
+  legal_code?: string;
+  registered_address?: string;
+  contact_person?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface ClientCreatePayload {
+  name: string;
+  notes?: string;
+  category?: string;
+  entity_type?: string;
+  id_number?: string;
+  employer?: string;
+  legal_code?: string;
+  registered_address?: string;
+  contact_person?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
 }
 
 export interface ClientList {

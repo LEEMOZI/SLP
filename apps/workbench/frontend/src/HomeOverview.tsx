@@ -8,8 +8,6 @@ interface Props {
   selectedCaseId: string | null;
   onQuickAction: (choice: AssociationChoice) => void;
   onOpenCase: (caseId: string) => void;
-  onOpenClients: () => void;
-  onOpenTemplates: () => void;
 }
 
 export default function HomeOverview({
@@ -19,8 +17,6 @@ export default function HomeOverview({
   selectedCaseId,
   onQuickAction,
   onOpenCase,
-  onOpenClients,
-  onOpenTemplates,
 }: Props) {
   return (
     <section className="home-overview" aria-labelledby="home-title">
@@ -29,14 +25,6 @@ export default function HomeOverview({
           <span className="eyebrow">WORKBENCH OVERVIEW</span>
           <h2 id="home-title">工作台概览</h2>
           <p>汇总进行中的工作任务与待审核成果，常用功能可直接在下方开始。</p>
-        </div>
-        <div className="workspace-actions">
-          <button className="button secondary" type="button" onClick={onOpenClients}>
-            客户与联系人
-          </button>
-          <button className="button secondary" type="button" onClick={onOpenTemplates}>
-            模板库
-          </button>
         </div>
       </div>
 

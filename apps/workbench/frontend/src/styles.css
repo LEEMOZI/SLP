@@ -1,5 +1,7 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: var(--font-ui);
   color: #0F172A;
   background: #ffffff;
   font-synthesis: none;
@@ -56,6 +58,31 @@
   --redline-del-text: #7F1D1D;
   --redline-ins-bg: #DCFCE7;
   --redline-ins-text: #052E16;
+}
+
+/* 统一图标尺寸与垂直对齐 */
+svg {
+  flex-shrink: 0;
+}
+
+.sidebar-v2-nav-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sidebar-v2-secondary-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.settings-card-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.quick-action-icon svg {
+  width: 18px;
+  height: 18px;
 }
 
 * { box-sizing: border-box; }
@@ -124,7 +151,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .workspace-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding-bottom: 24px; border-bottom: 1px solid #e8ede9; }
 .workspace-heading > div { min-width: 0; }
 .workspace-heading h2 { font-size: 25px; line-height: 1.35; overflow-wrap: anywhere; }
-.workspace-heading p { margin: 8px 0 0; color: #8b9894; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
+.workspace-heading p { margin: 8px 0 0; color: #8b9894; font-family: var(--font-mono); font-size: 10px; }
 .case-title-row { display: flex; align-items: center; gap: 12px; }
 .archived-badge { padding: 4px 8px; color: #756c5a; background: #f0eee8; border-radius: 5px; font-size: 11px; }
 .case-metadata { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 22px 0; }
@@ -132,7 +159,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .case-metadata span { color: #8a9793; font-size: 11px; }
 .case-metadata strong { color: #425752; font-size: 12px; font-weight: 550; }
 .workspace-placeholder { margin-top: 12px; padding: 42px 28px; text-align: center; background: #f7f9f7; border: 1px dashed #cfdbd4; border-radius: 12px; }
-.placeholder-symbol { width: 52px; height: 52px; display: grid; place-items: center; margin: 0 auto 18px; color: var(--accent); background: #e4efea; border-radius: 14px; font-family: Georgia, serif; font-size: 14px; letter-spacing: .08em; }
+.placeholder-symbol { width: 52px; height: 52px; display: grid; place-items: center; margin: 0 auto 18px; color: var(--accent); background: #e4efea; border-radius: 14px; font-family: var(--font-ui); font-size: 14px; letter-spacing: .08em; }
 .workspace-placeholder h3 { margin: 0 0 10px; font-size: 17px; }
 .workspace-placeholder p { max-width: 520px; margin: 0 auto; color: var(--muted); font-size: 13px; line-height: 1.8; }
 .capability-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
@@ -468,7 +495,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 .risk-edit .text-input { width: 100%; margin-bottom: 6px; font-size: 10px; }
 .review-editor { margin-top: 16px; padding: 12px; background: #FFFFFF; border: 1px solid var(--line); border-radius: 9px; }
 .review-editor h4 { font-size: 10px; color: #CBD5E1; margin: 0 0 6px; }
-.review-body { width: 100%; padding: 9px; font-size: 10px; line-height: 1.7; font-family: ui-monospace, Menlo, sans-serif; border: 1px solid #dbe4e0; border-radius: 6px; background: #fff; min-height: 220px; resize: vertical; }
+.review-body { width: 100%; padding: 9px; font-size: 10px; line-height: 1.7; font-family: var(--font-mono); border: 1px solid #dbe4e0; border-radius: 6px; background: #fff; min-height: 220px; resize: vertical; }
 .review-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .review-actions > span { font-size: 9px; color: #64748B; }
 .review-actions > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -693,7 +720,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 /* 自适应：窗口变窄自动减少列数，卡片随之伸展 */
 .home-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
 .home-count-card { padding: 16px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
-.home-count-card strong { display: block; color: var(--ink); font-family: Georgia, serif; font-size: 24px; }
+.home-count-card strong { display: block; color: var(--ink); font-family: inherit; font-size: 24px; font-variant-numeric: tabular-nums; }
 .home-count-card span { color: var(--muted); font-size: 12px; }
 .home-count-card.attention { background: #FFFFFF; border-color: #e3d6b6; }
 .home-count-card.danger { background: #fdf3f2; border-color: #efceca; }
@@ -830,7 +857,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 }
 
 .outline-clause-id {
-  font-family: ui-monospace, Menlo, sans-serif;
+  font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-secondary);
   background: var(--bg-hover-subtle);
@@ -922,7 +949,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 }
 
 .document-paper .clause .clause-id {
-  font-family: ui-monospace, Menlo, sans-serif;
+  font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-secondary);
   margin-bottom: 6px;
@@ -1260,7 +1287,7 @@ button:disabled { cursor: not-allowed; opacity: .58; }
 
 /* ===== G5 AI 预审 JSON 模式 ===== */
 .json-preview {
-  font-family: ui-monospace, Menlo, sans-serif;
+  font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.6;
   background: #0d1117;

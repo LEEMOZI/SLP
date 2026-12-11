@@ -5,8 +5,10 @@ import type {
   CaseItem,
   CaseList,
   CaseUpdatePayload,
+  ClientCreatePayload,
   ClientItem,
   ClientList,
+  ClientUpdatePayload,
   ConsultationItem,
   ConsultationList,
   ContactCreate,
@@ -224,9 +226,20 @@ export const api = {
     if (types) params.set("types", types);
     return request<TimelinePage>(`/api/cases/${caseId}/timeline?${params}`);
   },
-  listClients: () => request<ClientList>("/api/clients"),
-  createClient: (name: string, notes = "") =>
-    request<ClientItem>("/api/clients", { method: "POST", body: JSON.stringify({ name, notes }) }),
+  listClients: (category?: string) =>
+    request<ClientList>(
+      `/api/clients${category ? `?category=${encodeURIComponent(category)}` : ""}`,
+    ),
+  createClient: (payload: ClientCreatePayload) =>
+    request<ClientItem>("/api/clients", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateClient: (clientId: string, payload: ClientUpdatePayload) =>
+    request<ClientItem>(`/api/clients/${clientId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   listContacts: (clientId: string) =>
     request<ContactList>(`/api/clients/${clientId}/contacts`),
   createContact: (clientId: string, payload: ContactCreate) =>

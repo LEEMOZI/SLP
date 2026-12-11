@@ -187,7 +187,7 @@
   background: #f9fafb;
   border-radius: 6px;
   font-size: 12px;
-  font-family: 'Courier New', monospace;
+  font-family: var(--font-mono);
   white-space: pre-wrap;
   overflow-x: auto;
 }

@@ -49,11 +49,13 @@ from .cases import (
 )
 from .clients import (
     Client,
+    CLIENT_CATEGORIES,
     ClientConflictError,
     ClientCreate,
     ClientList,
     ClientNotFoundError,
     ClientRepository,
+    ClientUpdate,
     Contact,
     ContactCreate,
     ContactList,
@@ -2355,14 +2357,25 @@ def create_app(
         return None
 
     @app.get("/api/clients", response_model=ClientList)
-    def list_clients():
-        items = client_repository.list_clients()
+    def list_clients(category: str | None = Query(default=None)):
+        if category and category not in CLIENT_CATEGORIES:
+            raise HTTPException(status_code=422, detail="无效的客户分类")
+        items = client_repository.list_clients(category=category)
         return ClientList(items=items, total=len(items))
 
     @app.post("/api/clients", response_model=Client, status_code=201)
     def create_client(payload: ClientCreate):
         try:
             return client_repository.create_client(payload)
+        except ClientConflictError as error:
+            raise HTTPException(status_code=409, detail="同名客户已存在，请使用其他名称") from error
+
+    @app.patch("/api/clients/{client_id}", response_model=Client)
+    def update_client(client_id: str, payload: ClientUpdate):
+        try:
+            return client_repository.update_client(client_id, payload)
+        except ClientNotFoundError as error:
+            raise HTTPException(status_code=404, detail="客户不存在") from error
         except ClientConflictError as error:
             raise HTTPException(status_code=409, detail="同名客户已存在，请使用其他名称") from error
 
