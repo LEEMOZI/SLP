@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import type { Deadline, CaseItem } from '../types';
+import DeadlineCalendar from '../DeadlineCalendar';
 import './DeadlinesView.css';
 
 export default function DeadlinesView() {
@@ -10,6 +11,7 @@ export default function DeadlinesView() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [filterCase, setFilterCase] = useState<string | null>(null);
+  const [filterDate, setFilterDate] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [cases, setCases] = useState<CaseItem[]>([]);
   const [newDeadline, setNewDeadline] = useState({
@@ -117,9 +119,11 @@ export default function DeadlinesView() {
     return dueDate < today && !isCompleted;
   };
 
-  const filteredDeadlines = filterCase
-    ? deadlines.filter(d => d.case_id === filterCase)
-    : deadlines;
+  const filteredDeadlines = deadlines.filter(d => {
+    if (filterCase && d.case_id !== filterCase) return false;
+    if (filterDate && d.due_date.slice(0, 10) !== filterDate) return false;
+    return true;
+  });
 
   if (loading) {
     return <div className="deadlines-loading">加载中...</div>;
@@ -158,6 +162,12 @@ export default function DeadlinesView() {
             <span className="view-error-hint">请确认本地后端服务已启动（端口 8780）。</span>
           </div>
         )}
+
+        <DeadlineCalendar
+          deadlines={filterCase ? deadlines.filter(d => d.case_id === filterCase) : deadlines}
+          selectedDate={filterDate}
+          onSelectDate={setFilterDate}
+        />
 
         <div className="deadlines-list">
           {filteredDeadlines.length === 0 ? (

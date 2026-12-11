@@ -1,0 +1,50 @@
+.deadline-calendar {
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  background: #FFFFFF;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.deadline-calendar-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.deadline-calendar-title { font-size: 13px; font-weight: 600; color: #0F172A; display: flex; align-items: baseline; gap: 8px; }
+.deadline-calendar-count { font-size: 11px; font-weight: 500; color: #94A3B8; }
+.deadline-calendar-actions { display: flex; align-items: center; gap: 6px; }
+.deadline-calendar-nav,
+.deadline-calendar-today,
+.deadline-calendar-link {
+  height: 26px;
+  border: 1px solid #E2E8F0;
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: #475569;
+  font-size: 12px;
+  cursor: pointer;
+}
+.deadline-calendar-nav { width: 26px; line-height: 1; }
+.deadline-calendar-today { padding: 0 10px; }
+.deadline-calendar-link { border: none; background: transparent; color: #176B5D; font-weight: 600; }
+.deadline-calendar-nav:hover, .deadline-calendar-today:hover { border-color: #C3D0DD; background: #F8FAFC; }
+.deadline-calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.deadline-calendar-weekday { padding: 2px 0; text-align: center; font-size: 10px; color: #94A3B8; }
+.deadline-calendar-cell {
+  min-height: 46px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px;
+  padding: 5px 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #FCFDFE;
+  cursor: pointer;
+  transition: border-color .14s ease, background-color .14s ease;
+}
+.deadline-calendar-cell.empty { background: transparent; cursor: default; }
+.deadline-calendar-cell:hover { border-color: #C3D0DD; background: #F8FAFC; }
+.deadline-calendar-cell.today .deadline-calendar-day { color: #176B5D; font-weight: 700; }
+.deadline-calendar-cell.active { border-color: #176B5D; background: #EEF5F3; }
+.deadline-calendar-day { font-size: 12px; color: #334155; }
+.deadline-calendar-dots { display: flex; align-items: center; gap: 2px; }
+.deadline-dot { width: 5px; height: 5px; border-radius: 50%; background: #176B5D; }
+.deadline-dot.done { background: #CBD5E1; }
+.deadline-calendar-dots.overdue .deadline-dot { background: #BB5D53; }
+.deadline-dot-more { font-size: 9px; color: #94A3B8; }
