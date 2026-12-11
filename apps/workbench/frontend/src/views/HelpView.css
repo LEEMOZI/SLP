@@ -1,33 +1,53 @@
-.help-main { display: flex; flex-direction: column; gap: 18px; max-width: 860px; }
+.help-main { display: flex; flex-direction: column; gap: 14px; max-width: 820px; }
 .help-head h1 { margin: 0; font-size: 20px; color: #0F172A; }
-.help-head p { margin: 4px 0 0; font-size: 12px; color: #64748B; }
-.help-section { display: flex; flex-direction: column; gap: 10px; }
-.help-section h2 { margin: 0; font-size: 13px; color: #334155; }
-.help-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.help-flow li { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid #E2E8F0; border-radius: 10px; background: #FFFFFF; }
+.help-head p { margin: 3px 0 0; font-size: 12px; color: #64748B; }
+.help-section { display: flex; flex-direction: column; gap: 8px; }
+.help-section h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #94A3B8; }
+
+/* 流程：单行紧凑 */
+.help-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.help-flow li {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid #EEF1F5; border-radius: 8px;
+  background: #FFFFFF;
+  font-size: 12px;
+}
 .help-flow-step {
-  width: 24px; height: 24px; flex: 0 0 24px;
-  display: grid; place-items: center;
+  width: 18px; height: 18px; flex: 0 0 18px;
+  display: inline-grid; place-items: center;
   border-radius: 50%;
   background: #EEF5F3; color: #12604F;
-  font-size: 12px; font-weight: 700;
+  font-size: 10px; font-weight: 700;
 }
-.help-flow strong { font-size: 13px; color: #0F172A; }
-.help-flow p { margin: 3px 0 0; font-size: 12px; color: #64748B; line-height: 1.7; }
-.help-shortcuts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.help-shortcuts li { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #475569; }
-.help-shortcuts kbd {
-  min-width: 150px;
-  padding: 4px 8px;
-  border: 1px solid #E2E8F0; border-bottom-width: 2px;
-  border-radius: 6px;
-  background: #F8FAFC;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  color: #334155;
-  text-align: center;
+.help-flow strong { color: #0F172A; font-weight: 600; flex: 0 0 auto; }
+.help-flow-desc { color: #64748B; min-width: 0; }
+
+/* FAQ：紧凑 */
+.help-faq { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.help-faq div { padding: 8px 10px; border: 1px solid #EEF1F5; border-radius: 8px; background: #FFFFFF; }
+.help-faq dt { font-size: 12px; font-weight: 600; color: #0F172A; }
+.help-faq dd { margin: 2px 0 0; font-size: 12px; color: #64748B; line-height: 1.65; }
+
+/* 咨询 */
+.help-consult-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.help-mode-switch { display: inline-flex; border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; }
+.help-mode {
+  padding: 4px 11px; border: none; border-right: 1px solid #EEF1F5;
+  background: #FFFFFF; color: #64748B; font-size: 11px; cursor: pointer;
 }
-.help-faq { margin: 0; display: flex; flex-direction: column; gap: 10px; }
-.help-faq div { padding: 12px 14px; border: 1px solid #E2E8F0; border-radius: 10px; background: #FFFFFF; }
-.help-faq dt { font-size: 13px; font-weight: 600; color: #0F172A; }
-.help-faq dd { margin: 4px 0 0; font-size: 12px; color: #64748B; line-height: 1.7; }
+.help-mode:last-child { border-right: none; }
+.help-mode.active { background: #EEF5F3; color: #12604F; font-weight: 600; }
+
+.help-consult { display: flex; flex-direction: column; gap: 8px; }
+.help-consult-input { min-height: 72px; resize: vertical; }
+.help-consult-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.help-consult-hint { font-size: 11px; color: #94A3B8; }
+.help-answer {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 11px 13px;
+  border: 1px solid #E2E8F0; border-radius: 10px;
+  background: #FCFDFE;
+}
+.help-answer-text { margin: 0; font-size: 12px; line-height: 1.75; color: #0F172A; white-space: pre-wrap; }
+.help-answer-meta { font-size: 11px; color: #94A3B8; }

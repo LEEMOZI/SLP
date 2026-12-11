@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import ModelSettingsCard from './ModelSettingsCard';
+import ICloudCard from './ICloudCard';
 import { IconPlug, IconRefresh, IconDrive, IconInfo } from './icons';
 import './SettingsView.css';
 
@@ -187,6 +188,7 @@ export default function SettingsView({
       </div>
 
       <ModelSettingsCard onNotify={onNotify} />
+      <ICloudCard onNotify={onNotify} />
     </div>
   );
 }

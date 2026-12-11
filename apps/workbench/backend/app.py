@@ -112,7 +112,9 @@ from .document_templates import (
 )
 from .extraction_tables import ExtractionTableRepository
 from .health import HealthChecker, ReadinessReport
+from .help_assistant import HelpAssistant, HelpAssistantError
 from .home import Home, HomeCounts
+from .icloud_calendar import ICloudCalendar, ICloudError
 from .ics_export import IcsExporter
 from .inbox import InboxRepository
 from .inbox_items import InboxItemRepository
@@ -295,7 +297,9 @@ def create_app(
     extraction_repository = ExtractionTableRepository(repository.db_path)
     knowledge_repository = KnowledgeRepository(repository.db_path)
     ics_exporter = IcsExporter(repository.db_path)
+    icloud_calendar = ICloudCalendar(repository.db_path)
     inbox_repository = InboxRepository(repository.db_path)
+    help_assistant = HelpAssistant(repository.db_path)
     inbox_item_repository = InboxItemRepository(repository.db_path)
     model_settings_repository = ModelSettingsRepository(repository.db_path)
     workflow_repository = WorkflowRepository(repository.db_path)
@@ -2047,6 +2051,18 @@ def create_app(
             raise HTTPException(status_code=404, detail="工作流实例不存在")
         return None
 
+    # ---------------- 帮助咨询 ----------------
+    @app.post("/api/help/chat")
+    async def help_chat(payload: dict):
+        """就 SLP 使用提问；mode=local 用本地模型，mode=remote 用云端模型。"""
+        try:
+            return await help_assistant.ask(
+                str(payload.get("question") or ""),
+                str(payload.get("mode") or "local"),
+            )
+        except HelpAssistantError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.message) from error
+
     # ---------------- 消息中心（事项） ----------------
     @app.post("/api/inbox/refresh")
     def refresh_inbox_items():
@@ -2108,6 +2124,30 @@ def create_app(
     def get_inbox(limit: int = Query(default=6, ge=1, le=20)):
         """聚合逾期/临期期限、失败任务与最近活动（只读）。"""
         return inbox_repository.summary(limit=limit)
+
+    # ---------------- iCloud 日历同步 ----------------
+    @app.get("/api/settings/icloud")
+    def get_icloud_settings():
+        return icloud_calendar.public_view()
+
+    @app.put("/api/settings/icloud")
+    def update_icloud_settings(payload: dict):
+        icloud_calendar.save(payload)
+        return icloud_calendar.public_view()
+
+    @app.post("/api/settings/icloud/test")
+    def test_icloud_settings():
+        try:
+            return icloud_calendar.test()
+        except ICloudError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.message) from error
+
+    @app.post("/api/icloud/sync")
+    def sync_icloud_calendar():
+        try:
+            return icloud_calendar.sync()
+        except ICloudError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.message) from error
 
     # ---------------- 期限导出 .ics ----------------
     @app.get("/api/deadlines/export.ics")

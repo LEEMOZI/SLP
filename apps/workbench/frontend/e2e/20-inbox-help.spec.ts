@@ -73,14 +73,41 @@ test.describe('消息中心', () => {
 });
 
 test.describe('帮助', () => {
-  test('展示流程、快捷键与常见问题', async ({ page }) => {
+  test('展示推荐流程与常见问题，不再有快捷键', async ({ page }) => {
     await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="帮助"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '帮助' }).click();
 
     await expect(page.locator('.help-main')).toBeVisible();
     await expect(page.locator('.help-flow li')).toHaveCount(5);
-    await expect(page.locator('.help-shortcuts li')).toHaveCount(4);
     await expect(page.locator('.help-faq div')).toHaveCount(4);
+    // 快捷键区块已移除
+    await expect(page.locator('.help-shortcuts')).toHaveCount(0);
+  });
+
+  test('使用咨询：可选模型并显示回答', async ({ page }) => {
+    await page.route('**/api/help/chat', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          answer: '请在设置 → 模型配置中确认服务地址与模型名。',
+          mode: '云端模型',
+          model: 'gpt-4o-mini',
+        }),
+      }),
+    );
+
+    await page.goto('/');
+    await page.locator('.sidebar-v2-nav-item[data-label="帮助"]').click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '帮助' }).click();
+
+    await expect(page.locator('.help-mode')).toHaveCount(2);
+    await page.locator('.help-mode', { hasText: '云端模型' }).click();
+    await page.locator('.help-consult-input').fill('模型怎么配置？');
+    await page.locator('.help-consult button', { hasText: '发送' }).click();
+
+    await expect(page.locator('.help-answer-text')).toContainText('模型配置');
+    await expect(page.locator('.help-answer-meta')).toContainText('云端模型');
   });
 });

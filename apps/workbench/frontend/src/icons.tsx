@@ -216,3 +216,11 @@ export const IconHelp = (p: Props) => (
     <path d="M12 17h.01" />
   </Svg>
 );
+
+export const IconCalendar = (p: Props) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+    <path d="M7.5 13h2M11 13h2M14.5 13h2M7.5 16.5h2M11 16.5h2" />
+  </Svg>
+);

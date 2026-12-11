@@ -461,6 +461,39 @@ export const api = {
       "/api/cases/import",
       { method: "POST", body: JSON.stringify({ package: pkg }) },
     ),
+  // ---- iCloud 日历 ----
+  getICloudSettings: () =>
+    request<{
+      enabled: boolean;
+      apple_id: string;
+      calendar_name: string;
+      password_set: boolean;
+      password_hint: string;
+      last_sync_at: string | null;
+    }>("/api/settings/icloud"),
+  saveICloudSettings: (payload: {
+    enabled: boolean;
+    apple_id: string;
+    calendar_name: string;
+    password?: string;
+  }) =>
+    request<{ enabled: boolean; password_set: boolean; password_hint: string }>(
+      "/api/settings/icloud",
+      { method: "PUT", body: JSON.stringify(payload) },
+    ),
+  testICloud: () =>
+    request<{ ok: boolean; calendar: string }>("/api/settings/icloud/test", { method: "POST" }),
+  syncICloud: () =>
+    request<{ synced: number; failed: string[]; calendar: string; last_sync_at: string }>(
+      "/api/icloud/sync",
+      { method: "POST" },
+    ),
+  // ---- 帮助咨询 ----
+  helpChat: (question: string, mode: 'local' | 'remote') =>
+    request<{ answer: string; mode: string; model: string }>("/api/help/chat", {
+      method: "POST",
+      body: JSON.stringify({ question, mode }),
+    }),
   // ---- 消息事项 ----
   refreshInboxItems: () =>
     request<{ created: number }>("/api/inbox/refresh", { method: "POST" }),

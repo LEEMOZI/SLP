@@ -11,13 +11,13 @@ async function openSettings(page: import('@playwright/test').Page) {
 test.describe('设置页', () => {
   test('四个分组都有图标与标题', async ({ page }) => {
     await openSettings(page);
-    await expect(page.locator('.settings-card')).toHaveCount(5);
+    await expect(page.locator('.settings-card')).toHaveCount(6);
 
-    for (const title of ['服务状态', '软件更新', '数据与备份', '关于', '模型配置']) {
+    for (const title of ['服务状态', '软件更新', '数据与备份', '关于', '模型配置', 'iCloud 日历同步']) {
       await expect(page.locator('.settings-card-heading h2', { hasText: title })).toHaveCount(1);
     }
     // 每个分组标题前都有图标
-    await expect(page.locator('.settings-card-icon')).toHaveCount(5);
+    await expect(page.locator('.settings-card-icon')).toHaveCount(6);
   });
 
   test('服务状态四项并排一行', async ({ page }) => {

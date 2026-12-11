@@ -185,3 +185,8 @@
   vertical-align: middle;
 }
 .model-tabs-hint { margin-left: auto; font-size: 11px; color: #94A3B8; }
+
+/* iCloud 同步 */
+.icloud-toggle { justify-content: flex-start; }
+.icloud-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: #334155; }
+.icloud-switch input { width: 16px; height: 16px; accent-color: #176B5D; }
