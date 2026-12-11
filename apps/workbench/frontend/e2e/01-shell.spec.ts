@@ -80,3 +80,39 @@ test.describe('布局细节', () => {
     await expect(page.locator('.topbar-action[title="设置"]')).toHaveCount(0);
   });
 });
+
+test.describe('顶栏案件信息', () => {
+  test('案号与编号跟案件名同一行', async ({ page }) => {
+    const name = `顶栏验收-${Date.now()}`;
+    const created = await page.request.post('/api/cases', {
+      data: { name, case_no: '2026-TOP-001' },
+    });
+    expect(created.ok()).toBeTruthy();
+    const body = await created.json();
+
+    await page.goto('/');
+    await page.locator('.sidebar-v2-nav-item[title="案件"]').click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '我的案件' }).click();
+    await page.locator('.case-list-item', { hasText: name }).first().click();
+
+    const title = page.locator('.topbar-title');
+    await expect(title).toContainText(name);
+    await expect(title).toContainText('案号：2026-TOP-001');
+    await expect(title).toContainText('编号：');
+
+    // 同一行：标题、案号、编号的 y 坐标一致
+    const centers = await title.locator('.topbar-title-text, .topbar-meta-item').evaluateAll(nodes =>
+      nodes.map(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      }),
+    );
+    const spread = Math.max(...centers) - Math.min(...centers);
+    expect(spread).toBeLessThanOrEqual(2);
+
+    // 不再有独立的副标题行
+    await expect(page.locator('.topbar-subtitle')).toHaveCount(0);
+
+    await page.request.post(`/api/cases/${body.id}/archive`);
+  });
+});

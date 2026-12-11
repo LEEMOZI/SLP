@@ -9,6 +9,8 @@ export interface NavItem {
   badge?: number;
   /** 固定在图标栏最底部（如「设置」） */
   pinned?: boolean;
+  /** 图标色调 */
+  tone?: 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate';
 }
 
 export interface SecondaryItem {
@@ -83,7 +85,7 @@ export default function SidebarV2({
           {primaryItems.map(item => (
             <div
               key={item.id}
-              className={`sidebar-v2-nav-item ${currentView === item.id ? 'active' : ''} ${item.pinned ? 'pinned' : ''}`}
+              className={`sidebar-v2-nav-item tone-${item.tone ?? 'slate'} ${currentView === item.id ? 'active' : ''} ${item.pinned ? 'pinned' : ''}`}
               onClick={() => item.route && onNavigate(item.route)}
               title={item.label}
               role="button"

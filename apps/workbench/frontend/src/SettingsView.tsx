@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import ModelSettingsCard from './ModelSettingsCard';
+import { IconPlug, IconRefresh, IconDrive, IconInfo } from './icons';
 import './SettingsView.css';
 
 interface ServiceInfo {
@@ -133,7 +134,7 @@ export default function SettingsView({
               title="点击检查更新"
               aria-label="检查更新"
             >
-              {updating ? <span className="settings-spinner" aria-hidden="true" /> : '🔄'}
+              {updating ? <span className="settings-spinner" aria-hidden="true" /> : <IconRefresh size={18} />}
             </button>
             <div className="settings-card-heading">
               <h2>软件更新</h2>

@@ -127,3 +127,40 @@
     max-width: 120px;
   }
 }
+/* 标题同行元信息 */
+.topbar-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.topbar-title-text {
+  font-size: 15px;
+  font-weight: 650;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 42vw;
+}
+.topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: #94A3B8;
+}
+.topbar-meta-item {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #FEF2F2;
+  color: #991B1B;
+  font-size: 11px;
+}

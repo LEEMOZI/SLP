@@ -1,11 +1,11 @@
 /** 案件工具的模块入口：每个模块有自己的说明与选案面板，而不是笼统的「请选择案件」。 */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { CaseItem } from './types';
 import './CasePickerPanel.css';
 
 export interface ModuleIntro {
-  icon: string;
+  icon: ReactNode;
   title: string;
   description: string;
   tips: string[];

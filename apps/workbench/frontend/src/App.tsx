@@ -20,6 +20,11 @@ import DeadlinesView from './views/DeadlinesView';
 import AuditView from './views/AuditView';
 import PlaybookView from './views/PlaybookView';
 import TemplatesDialog from './TemplatesDialog';
+import {
+  IconGrid, IconFolder, IconBriefcase, IconSparkles, IconSliders,
+  IconFile, IconSearch, IconBook, IconPen, IconScale, IconList, IconLayers,
+  IconFlow, IconTable, IconDatabase, IconBox, IconClock, IconScroll, IconUsers, IconCpu,
+} from './icons';
 import SidebarV2 from './SidebarV2';
 import ContextPane from './ContextPane';
 import LegalCommandPalette from './LegalCommandPalette';
@@ -84,10 +89,13 @@ type NavEntry = {
   needsCase?: boolean;
 };
 
+type NavTone = 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate';
+
 type NavDomain = {
   id: string;
   label: string;
-  icon: string;
+  icon: React.ReactNode;
+  tone?: NavTone;
   entries: NavEntry[];
 };
 
@@ -96,19 +104,22 @@ const NAV_DOMAINS: NavDomain[] = [
   {
     id: 'domain-home',
     label: '概览',
-    icon: '📊',
+    icon: <IconGrid />,
+    tone: 'indigo',
     entries: [{ id: 'overview', label: '概览' }],
   },
   {
     id: 'domain-cases',
     label: '案件',
-    icon: '📁',
+    icon: <IconFolder />,
+    tone: 'blue',
     entries: [{ id: 'my-cases', label: '我的案件' }],
   },
   {
     id: 'domain-tools',
     label: '案件工具',
-    icon: '🧰',
+    icon: <IconBriefcase />,
+    tone: 'teal',
     entries: [
       { id: 'materials', label: '材料管理', needsCase: true },
       { id: 'search', label: '智能检索', needsCase: true },
@@ -123,7 +134,8 @@ const NAV_DOMAINS: NavDomain[] = [
   {
     id: 'domain-advanced',
     label: '高级工具',
-    icon: '🧩',
+    icon: <IconSparkles />,
+    tone: 'violet',
     entries: [
       { id: 'extraction-tables', label: '审查表', needsCase: true },
       { id: 'workflow', label: '工作流', needsCase: true },
@@ -134,7 +146,8 @@ const NAV_DOMAINS: NavDomain[] = [
   {
     id: 'domain-manage',
     label: '管理',
-    icon: '🗂️',
+    icon: <IconLayers />,
+    tone: 'amber',
     entries: [
       { id: 'clients', label: '客户与联系人' },
       { id: 'templates', label: '文书模板库' },
@@ -146,7 +159,8 @@ const NAV_DOMAINS: NavDomain[] = [
   {
     id: 'domain-settings',
     label: '设置',
-    icon: '⚙️',
+    icon: <IconSliders />,
+    tone: 'slate',
     entries: [{ id: 'settings', label: '设置' }],
   },
 ];
@@ -154,55 +168,55 @@ const NAV_DOMAINS: NavDomain[] = [
 /** 每个案件工具自己的面板说明，替代笼统的「请选择案件」 */
 const MODULE_INTROS: Partial<Record<View, ModuleIntro>> = {
   materials: {
-    icon: '📄',
+    icon: <IconFile />,
     title: '材料管理',
     description: '上传合同、判决、证据等材料，解析为可检索、可定位的段落。',
     tips: ['支持 PDF / DOCX', '解析后可逐段引用', '可查看 PDF 原文并高亮'],
   },
   search: {
-    icon: '🔍',
+    icon: <IconSearch />,
     title: '智能检索',
     description: '在法条库与判例库中检索，命中结果可加入研究摘要作为来源。',
     tips: ['法条 / 判例双库', '结果带 locator', '可批量加入研究'],
   },
   research: {
-    icon: '📚',
+    icon: <IconBook />,
     title: '研究摘要',
     description: '基于本案材料与检索结果生成摘要，每个结论都能回到来源。',
     tips: ['强制引用来源', '支持人工确认', '可导出交付'],
   },
   contract: {
-    icon: '📝',
+    icon: <IconPen />,
     title: '合同审查',
     description: '逐条审查合同风险，按 Playbook 检查缺失条款，并生成修订建议。',
     tips: ['条款锚点定位', 'Playbook 缺失检测', '可导出 Word 修订'],
   },
   litigation: {
-    icon: '⚖️',
+    icon: <IconScale />,
     title: '诉讼文书',
     description: '基于事实与证据生成起诉状、代理词等文书初稿。',
     tips: ['事实时间线驱动', '模板变量填充', '可导出 DOCX'],
   },
   facts: {
-    icon: '🧾',
+    icon: <IconList />,
     title: '案件事实',
     description: '维护事实要素表，标注每项事实的来源材料与位置。',
     tips: ['事实与来源绑定', '可生成时间线', '供文书引用'],
   },
   'template-tasks': {
-    icon: '🗂️',
+    icon: <IconLayers />,
     title: '模板任务',
     description: '按模板批量创建任务，例如证据整理、期限提醒、材料清单。',
     tips: ['模板可复用', '任务可追踪', '与期限联动'],
   },
   'extraction-tables': {
-    icon: '📊',
+    icon: <IconTable />,
     title: '审查表',
     description: '把多份材料的关键字段横向拉平对比，每个单元格都能回溯来源。',
     tips: ['自定义字段', '单元格可溯源', '适合批量比对'],
   },
   workflow: {
-    icon: '🧭',
+    icon: <IconFlow />,
     title: '工作流',
     description: '用模板固化办案流程，按步骤推进并记录完成情况。',
     tips: ['模板复用', '步骤可关联任务类型', '进度可视化'],
@@ -603,6 +617,7 @@ export default function App() {
     label: domain.label,
     icon: domain.icon,
     route: domain.entries[0].id,
+    tone: domain.tone as 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate' | undefined,
     pinned: domain.id === 'domain-settings',
     badge:
       domain.id === 'domain-manage' && remindersCount > 0 ? remindersCount : undefined,
@@ -622,17 +637,20 @@ export default function App() {
 
   // Render topbar
   const renderTopBar = () => {
-    const caseTitle = selectedCase
-      ? `${selectedCase.name} ${selectedCase.archived_at ? '(已归档)' : ''}`
-      : '无案件选中';
-    const caseSubtitle = selectedCase
-      ? `案号：${selectedCase.case_no || '无'} · 编号：${selectedCase.id}`
-      : '';
+    const caseTitle = selectedCase ? selectedCase.name : '无案件选中';
+    const caseMeta = selectedCase ? (
+      <>
+        {selectedCase.archived_at && <span className="topbar-tag">已归档</span>}
+        <span className="topbar-meta-item">案号：{selectedCase.case_no || '无'}</span>
+        <span className="topbar-meta-item">编号：{selectedCase.id.slice(0, 8)}</span>
+      </>
+    ) : null;
 
     return (
       <TopBar
         title={caseTitle}
-        subtitle={caseSubtitle}
+        meta={caseMeta}
+        subtitle={undefined}
         rightActions={
           <>
             {contextPaneAvailable && contextPaneCollapsed && (
