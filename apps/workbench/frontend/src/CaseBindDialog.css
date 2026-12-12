@@ -1,0 +1,174 @@
+/* 关联案件弹窗 */
+
+.dialog.case-bind-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+}
+
+.case-bind-dialog .dialog-heading {
+  margin-bottom: 12px;
+}
+
+.case-bind-dialog .dialog-heading p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.case-bind-list {
+  flex: 1;
+  min-height: 120px;
+  max-height: 50vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.case-bind-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.case-bind-option:hover {
+  border-color: #b7d4cb;
+}
+
+.case-bind-option.selected {
+  border-color: #176b5d;
+  background: #eef5f3;
+}
+
+.case-bind-option.archived {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.case-bind-option input {
+  accent-color: #176b5d;
+  flex: 0 0 auto;
+}
+
+.case-bind-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.case-bind-main strong {
+  color: #0f172a;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-bind-main small {
+  color: #94a3b8;
+  font-size: 9px;
+}
+
+.case-bind-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.case-bind-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 10px;
+}
+
+.case-bind-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.case-bind-page-size select {
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #64748b;
+  font-family: inherit;
+  font-size: 10px;
+}
+
+.case-bind-pager {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.case-bind-page-btn {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #64748b;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.case-bind-page-btn:hover:not(:disabled) {
+  border-color: #b7d4cb;
+  background: #eef5f3;
+  color: #12604f;
+}
+
+.case-bind-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.case-bind-page-info {
+  min-width: 46px;
+  color: #64748b;
+  font-size: 10px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.case-bind-footer .dialog-actions {
+  margin: 0 0 0 auto;
+}
+
+@media (max-width: 520px) {
+  .case-bind-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .case-bind-footer .dialog-actions {
+    align-self: flex-end;
+  }
+}

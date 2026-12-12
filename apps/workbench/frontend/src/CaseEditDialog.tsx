@@ -236,7 +236,7 @@ export default function CaseEditDialog({ caseItem, clients, busy, onSave, onClos
               </select>
             </div>
           </div>
-          <p className="field-help">案件名称创建后不可修改；客户可在「客户与联系人」中新建。</p>
+          <p className="field-help">案件名称创建后不可修改；客户可在「联系人」中新建。</p>
           <div className="dialog-actions">
             <button className="button secondary" type="button" onClick={onClose} disabled={busy}>
               取消

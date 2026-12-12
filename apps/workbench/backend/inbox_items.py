@@ -19,7 +19,7 @@ from typing import Any
 from .cases import utc_now
 from .db import connect as db_connect
 
-KINDS = ("deadline", "task", "update", "manual")
+KINDS = ("deadline", "task", "update", "agent", "manual")
 PRIORITIES = ("important", "normal")
 STATUSES = ("todo", "doing", "done")
 
@@ -206,6 +206,20 @@ class InboxItemRepository:
             updated = connection.execute("SELECT * FROM inbox_items WHERE id = ?", (item_id,)).fetchone()
         return self._to_dict(updated)
 
+    def mark_ref_done(self, ref_type: str, ref_id: str) -> int:
+        """审批完成后把对应通知标记为已读/完成。"""
+        now = utc_now()
+        with db_connect(self.db_path) as connection:
+            result = connection.execute(
+                """
+                UPDATE inbox_items
+                SET status = 'done', read_at = COALESCE(read_at, ?), updated_at = ?
+                WHERE ref_type = ? AND ref_id = ? AND status != 'done'
+                """,
+                (now, now, ref_type, ref_id),
+            )
+            return result.rowcount
+
     def mark_all_read(self) -> int:
         now = utc_now()
         with db_connect(self.db_path) as connection:
@@ -224,10 +238,33 @@ class InboxItemRepository:
         ref_type: str = "manual",
         ref_id: str | None = None,
         priority: str = "normal",
+        case_id: str | None = None,
     ) -> dict[str, Any]:
         if kind not in KINDS:
             raise ValueError(f"未知消息类型：{kind}")
         now = utc_now()
+
+        # 有稳定来源（如 update:<version>）时按来源去重，避免定时检测重复插入。
+        if ref_type != "manual" and ref_id:
+            with db_connect(self.db_path) as connection:
+                self._upsert(
+                    connection,
+                    kind=kind,
+                    title=title,
+                    body=body,
+                    case_id=case_id,
+                    ref_type=ref_type,
+                    ref_id=ref_id,
+                    default_priority=priority,
+                    default_status="todo",
+                    now=now,
+                )
+                row = connection.execute(
+                    "SELECT * FROM inbox_items WHERE ref_type = ? AND ref_id = ?",
+                    (ref_type, ref_id),
+                ).fetchone()
+            return self._to_dict(row)
+
         item_id = str(uuid.uuid4())
         with db_connect(self.db_path) as connection:
             connection.execute(
@@ -235,9 +272,9 @@ class InboxItemRepository:
                 INSERT INTO inbox_items(
                     id, kind, title, body, case_id, ref_type, ref_id,
                     priority, status, read_at, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 'todo', NULL, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'todo', NULL, ?, ?)
                 """,
-                (item_id, kind, title, body, ref_type, ref_id or item_id, priority, now, now),
+                (item_id, kind, title, body, case_id, ref_type, ref_id or item_id, priority, now, now),
             )
             row = connection.execute("SELECT * FROM inbox_items WHERE id = ?", (item_id,)).fetchone()
         return self._to_dict(row)

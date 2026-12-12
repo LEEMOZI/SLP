@@ -23,6 +23,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 interface Props {
   initialTitle?: string;
+  initialSummary?: string;
   onInitialConsumed?: () => void;
   onConverted?: (caseId: string) => void;
 }
@@ -42,6 +43,7 @@ function formatTime(value: string): string {
 
 export default function ConsultationsView({
   initialTitle,
+  initialSummary,
   onInitialConsumed,
   onConverted,
 }: Props) {
@@ -89,10 +91,11 @@ export default function ConsultationsView({
     if (!initialTitle || seedConsumed.current) return;
     seedConsumed.current = true;
     setTitle(initialTitle);
+    if (initialSummary) setSummary(initialSummary);
     onInitialConsumed?.();
     const timer = window.setTimeout(() => titleRef.current?.focus(), 0);
     return () => window.clearTimeout(timer);
-  }, [initialTitle, onInitialConsumed]);
+  }, [initialTitle, initialSummary, onInitialConsumed]);
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();

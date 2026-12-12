@@ -453,6 +453,36 @@ class TaskRepository:
                 ),
             )
 
+    def record_agent_decision(
+        self,
+        task_id: str,
+        attempt_id: str,
+        *,
+        result: dict[str, Any],
+        stage: str,
+        detail: str,
+    ) -> None:
+        """把 Agent 审批结果回写到已完成的 partial 任务，状态保持 partial。"""
+        now = utc_now()
+        payload = dumps(result)
+        with self.connect() as connection:
+            connection.execute(
+                """
+                UPDATE task_attempts
+                SET result = ?, current_stage = ?, progress_detail = ?
+                WHERE id = ? AND status = 'partial'
+                """,
+                (payload, stage, detail, attempt_id),
+            )
+            connection.execute(
+                """
+                UPDATE tasks
+                SET result = ?, current_stage = ?, progress_detail = ?, updated_at = ?
+                WHERE id = ? AND active_attempt_id = ? AND status = 'partial'
+                """,
+                (payload, stage, detail, now, task_id, attempt_id),
+            )
+
     def is_cancellation_requested(self, task_id: str, attempt_id: str) -> bool:
         with self.connect() as connection:
             row = connection.execute(

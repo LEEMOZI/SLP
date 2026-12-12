@@ -101,7 +101,13 @@ interface SearchPanelProps {
   onAddResearchSources: (sources: SourceReference[]) => void;
   initialQuestion?: string;
   initialMode?: 'law' | 'cases';
+  initialFilters?: { cause?: string; court?: string; yearFrom?: string; yearTo?: string };
   onInitialConsumed?: () => void;
+  /** 固定检索模式：法规检索 / 案例检索专用页 */
+  lockedMode?: 'law' | 'cases';
+  /** 页面标题与说明 */
+  heading?: string;
+  description?: string;
 }
 
 export default function SearchPanel({
@@ -115,12 +121,18 @@ export default function SearchPanel({
   onAddResearchSources,
   initialQuestion,
   initialMode,
+  initialFilters,
   onInitialConsumed,
+  lockedMode,
+  heading,
+  description,
 }: SearchPanelProps) {
   const [form, setForm] = useState<SearchFormState>(() => {
     const base = emptyForm();
     if (initialQuestion) base.question = initialQuestion;
-    if (initialMode) base.mode = initialMode;
+    if (lockedMode) base.mode = lockedMode;
+    else if (initialMode) base.mode = initialMode;
+    if (initialFilters) Object.assign(base, initialFilters);
     return base;
   });
   const [versionOptions, setVersionOptions] = useState<VersionOption[]>([]);
@@ -144,11 +156,12 @@ export default function SearchPanel({
     seedConsumed.current = true;
     setForm(current => ({
       ...current,
+      ...(initialFilters ?? {}),
       question: initialQuestion,
-      mode: initialMode ?? current.mode,
+      mode: lockedMode ?? initialMode ?? current.mode,
     }));
     onInitialConsumed?.();
-  }, [initialQuestion, initialMode, onInitialConsumed]);
+  }, [initialQuestion, initialMode, initialFilters, lockedMode, onInitialConsumed]);
 
   const loadHistory = useCallback(
     async (showLoading = false) => {
@@ -367,13 +380,35 @@ export default function SearchPanel({
     setNotice('');
   }
 
+  const modeLabel = form.mode === 'law' ? '法规' : form.mode === 'cases' ? '类案' : '自动';
+  const pageHeading =
+    heading ??
+    (lockedMode === 'law'
+      ? '法规检索'
+      : lockedMode === 'cases'
+        ? '案例检索'
+        : '智能检索');
+  const pageDescription =
+    description ??
+    (lockedMode === 'law'
+      ? '检索法律、行政法规、司法解释等规范性文件，结果可加入材料分析来源。'
+      : lockedMode === 'cases'
+        ? '检索裁判文书与指导案例，可按年份、法院与案由过滤。'
+        : '自动判断法规或类案来源，展示检索词、命中原因与覆盖状态。');
+
   return (
     <section className="search-panel" aria-labelledby="search-title">
       <div className="panel-heading">
         <div>
-          <span className="eyebrow">UNIFIED RESEARCH</span>
-          <h3 id="search-title">统一法规与类案检索</h3>
-          <p>规则路由并行查询来源；展示实际检索词、命中原因与覆盖状态，不生成研究摘要。</p>
+          <span className="eyebrow">
+            {lockedMode === 'law'
+              ? 'LEGAL SEARCH'
+              : lockedMode === 'cases'
+                ? 'CASE SEARCH'
+                : 'SMART SEARCH'}
+          </span>
+          <h3 id="search-title">{pageHeading}</h3>
+          <p>{pageDescription}</p>
         </div>
       </div>
 
@@ -399,7 +434,15 @@ export default function SearchPanel({
           onSubmit={event => void handleSubmit(event)}
         >
           <div className="search-form-heading">
-            <strong>{retryTaskId ? '配置新检索 Attempt' : '新建统一检索'}</strong>
+            <strong>
+              {retryTaskId
+                ? '配置新检索 Attempt'
+                : lockedMode === 'law'
+                  ? '新建法规检索'
+                  : lockedMode === 'cases'
+                    ? '新建案例检索'
+                    : '新建智能检索'}
+            </strong>
             {retryTaskId && (
               <button className="button secondary" type="button" onClick={cancelRetry}>
                 取消重试
@@ -407,14 +450,20 @@ export default function SearchPanel({
             )}
           </div>
           <label className="field-label" htmlFor="search-question">
-            研究问题
+            检索问题
           </label>
           <textarea
             id="search-question"
             className="search-question"
             value={form.question}
             onChange={event => updateForm('question', event.target.value)}
-            placeholder="例如：合同解除后的违约责任和赔偿范围是什么？"
+            placeholder={
+              lockedMode === 'law'
+                ? '例如：违法解除劳动合同的赔偿标准'
+                : lockedMode === 'cases'
+                  ? '例如：竞业限制违约金过高的裁判观点'
+                  : '例如：合同解除后的违约责任和赔偿范围是什么？'
+            }
             maxLength={2000}
             required
             disabled={submitting}
@@ -422,15 +471,19 @@ export default function SearchPanel({
           <div className="search-form-grid">
             <label>
               检索模式
-              <select
-                value={form.mode}
-                onChange={event => updateForm('mode', event.target.value as SearchMode)}
-                disabled={submitting}
-              >
-                <option value="auto">自动</option>
-                <option value="law">法规</option>
-                <option value="cases">类案</option>
-              </select>
+              {lockedMode ? (
+                <span className="search-mode-fixed">{modeLabel}</span>
+              ) : (
+                <select
+                  value={form.mode}
+                  onChange={event => updateForm('mode', event.target.value as SearchMode)}
+                  disabled={submitting}
+                >
+                  <option value="auto">自动</option>
+                  <option value="law">法规</option>
+                  <option value="cases">类案</option>
+                </select>
+              )}
             </label>
             <label>
               每源结果上限
@@ -456,8 +509,9 @@ export default function SearchPanel({
             maxLength={2000}
             disabled={submitting}
           />
-          <fieldset className="filter-fieldset">
-            <legend>裁判文书过滤</legend>
+          {form.mode !== 'law' && (
+            <fieldset className="filter-fieldset">
+              <legend>裁判文书过滤</legend>
             <div className="filter-grid">
               <label>
                 起始年份
@@ -507,7 +561,8 @@ export default function SearchPanel({
             <p className="field-help">
               过滤条件仅提交给裁判文书来源；材料不会自动生成法院、年份或案由条件。
             </p>
-          </fieldset>
+            </fieldset>
+          )}
           <details className="material-version-picker" open={form.materialVersionIds.length > 0}>
             <summary>使用材料辅助构造检索词（已选 {form.materialVersionIds.length}/10）</summary>
             {versionOptions.length === 0 ? (
@@ -533,14 +588,26 @@ export default function SearchPanel({
           </details>
           <div className="search-submit-row">
             <span>
-              类案模式以裁判文书为主、指导案例为补充；业务参考仅在明确指引或学习意图时触发。
+              {lockedMode === 'law'
+                ? '法规检索优先返回现行有效的法律、行政法规与司法解释。'
+                : lockedMode === 'cases'
+                  ? '案例检索以裁判文书为主、指导案例为补充。'
+                  : '类案模式以裁判文书为主、指导案例为补充；业务参考仅在明确指引或学习意图时触发。'}
             </span>
             <button
               className="button primary"
               type="submit"
               disabled={submitting || !form.question.trim() || form.limit < 1 || form.limit > 50}
             >
-              {submitting ? '正在提交…' : retryTaskId ? '创建新 Attempt' : '开始统一检索'}
+              {submitting
+                ? '正在提交…'
+                : retryTaskId
+                  ? '创建新 Attempt'
+                  : lockedMode === 'law'
+                    ? '开始法规检索'
+                    : lockedMode === 'cases'
+                      ? '开始案例检索'
+                      : '开始智能检索'}
             </button>
           </div>
         </form>

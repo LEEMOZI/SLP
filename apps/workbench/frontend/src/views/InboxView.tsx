@@ -1,4 +1,4 @@
-/** 消息中心：事项卡片，支持已读、重要/一般、待办/在办/已完成 */
+/** 通知：事项卡片，支持已读、重要/一般、待办/在办/已完成 */
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
@@ -16,6 +16,7 @@ const KIND_LABEL: Record<string, string> = {
   deadline: '期限',
   task: '任务',
   update: '更新',
+  agent: '审批',
   manual: '提醒',
 };
 
@@ -112,7 +113,7 @@ export default function InboxView({ onUnreadChange }: Props) {
         <div>
           <h1 className="page-heading">
             <IconBell size={20} />
-            消息中心
+            通知
             {unread > 0 && <span className="inbox-unread-badge">{unread}</span>}
           </h1>
           <p>软件更新、期限到期、待办与未完成任务</p>

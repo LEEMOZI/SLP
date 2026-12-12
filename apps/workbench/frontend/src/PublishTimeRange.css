@@ -1,0 +1,81 @@
+/* 发布/裁判年份：三个年份下拉框等宽、等高并铺满整行 */
+
+.publish-time-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: auto 30px;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.publish-time-label {
+  grid-column: 1;
+  grid-row: 1;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.publish-time-range select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.publish-time-select {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.publish-time-start {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.publish-time-dash {
+  grid-column: 3;
+  grid-row: 2;
+  color: #94a3b8;
+  font-size: 12px;
+  font-style: normal;
+}
+
+.publish-time-end {
+  grid-column: 4;
+  grid-row: 2;
+}
+
+.publish-time-range select:focus {
+  border-color: #176b5d;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(23, 107, 93, 0.08);
+}
+
+.publish-time-range select:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+  background: #f8fafc;
+}
+
+@media (max-width: 760px) {
+  .publish-time-range {
+    column-gap: 6px;
+  }
+
+  .publish-time-range select {
+    padding: 0 4px;
+    font-size: 10px;
+  }
+}

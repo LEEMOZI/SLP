@@ -17,8 +17,7 @@ CASE_CATEGORIES: dict[str, dict] = {
     "LITIGATION_CASE": {
         "label": "诉讼案件",
         "children": {
-            "CIVIL": "民事诉讼",
-            "COMMERCIAL": "商事诉讼",
+            "CIVIL_COMMERCIAL": "民商诉讼",
             "ADMINISTRATIVE": "行政诉讼",
             "CRIMINAL": "刑事诉讼",
         },
@@ -43,6 +42,8 @@ def validate_category(category: str | None, subcategory: str | None) -> tuple[st
         raise ValueError(f"未知案件分类：{category}")
 
     children = meta["children"]
+    if category == "LITIGATION_CASE" and subcategory in {"CIVIL", "COMMERCIAL"}:
+        subcategory = "CIVIL_COMMERCIAL"
     if not children:
         if subcategory:
             raise ValueError(f"{meta['label']}没有子分类")

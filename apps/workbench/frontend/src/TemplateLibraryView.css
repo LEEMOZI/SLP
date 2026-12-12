@@ -1,0 +1,42 @@
+/* 管理 › 模板库：文书模板 + 任务模板 */
+
+.template-library-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.template-library-head p {
+  margin: 6px 0 0;
+  max-width: 720px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.template-library-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.template-library-block {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.template-library-block > .page-panel {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.template-library-block #templates-title,
+.template-library-block .task-templates-main .page-heading {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}

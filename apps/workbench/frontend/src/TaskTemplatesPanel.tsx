@@ -13,6 +13,8 @@ interface Props {
   caseId: string;
   onCreated: (task: TaskItem, template: TaskTemplate) => void;
   onExported: (delivery: DeliveryVersion, template: TaskTemplate) => void;
+  /** 页面级已提供标题时，隐藏面板内重复标题 */
+  hideHeading?: boolean;
 }
 
 const DOC_TYPE_OPTIONS = [
@@ -22,7 +24,12 @@ const DOC_TYPE_OPTIONS = [
   { value: 'legal_opinion', label: '法律意见书' },
 ];
 
-export default function TaskTemplatesPanel({ caseId, onCreated, onExported }: Props) {
+export default function TaskTemplatesPanel({
+  caseId,
+  onCreated,
+  onExported,
+  hideHeading = false,
+}: Props) {
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -188,10 +195,12 @@ export default function TaskTemplatesPanel({ caseId, onCreated, onExported }: Pr
 
   return (
     <section className="panel templates-panel" aria-label="任务模板">
-      <header className="panel-section-heading">
-        <h4>任务模板</h4>
-        <span>{loading ? '加载中…' : `${availableCount} 个可用`}</span>
-      </header>
+      {!hideHeading && (
+        <header className="panel-section-heading">
+          <h4>任务模板</h4>
+          <span>{loading ? '加载中…' : `${availableCount} 个可用`}</span>
+        </header>
+      )}
       {(loadError || error) && (
         <div className="notice error" role="alert">
           {loadError || error}

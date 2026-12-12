@@ -34,6 +34,11 @@ from .review_generator import (
     ReviewGenerator,
     ReviewRequest,
 )
+from .structured import (
+    StructuredGenerationError,
+    StructuredGenerator,
+    StructuredRequest,
+)
 from .summarizer import (
     SummaryGenerationError,
     SummaryGenerator,
@@ -41,7 +46,19 @@ from .summarizer import (
     SummarySettings,
 )
 
-APP_VERSION = "0.4.1"
+APP_VERSION = "0.5.0"
+
+
+def _default_material_root() -> str:
+    """优先跟随工作台的数据目录设置，避免切换数据目录后解析不到材料。"""
+    try:
+        config = json.loads((Path.home() / ".slp-workbench" / "storage.json").read_text(encoding="utf-8"))
+        data_dir = config.get("data_dir")
+        if isinstance(data_dir, str) and data_dir.strip():
+            return str(Path(data_dir).expanduser() / "files" / "cases")
+    except (OSError, ValueError):
+        pass
+    return "~/.slp-workbench/dev/files/cases"
 
 
 @dataclass(frozen=True)
@@ -57,13 +74,9 @@ class AdapterSettings:
     def from_env(cls) -> "AdapterSettings":
         module_root = Path(__file__).resolve().parents[2]
         deadline = _positive_float_env("SLP_JUDGMENT_SEARCH_DEADLINE_S", 45.0)
+        material_env = os.environ.get("SLP_WORKBENCH_MATERIAL_ROOT", "").strip()
         return cls(
-            material_root=Path(
-                os.environ.get(
-                    "SLP_WORKBENCH_MATERIAL_ROOT",
-                    "~/.slp-workbench/dev/files/cases",
-                )
-            ).expanduser(),
+            material_root=Path(material_env or _default_material_root()).expanduser(),
             judgment_db_dir=Path(
                 os.environ.get(
                     "SLP_JUDGMENT_DB_DIR",
@@ -119,6 +132,7 @@ def create_app(
     summary_generator: SummaryGenerator | None = None,
     review_generator: ReviewGenerator | None = None,
     litigation_generator: LitigationGenerator | None = None,
+    structured_generator: StructuredGenerator | None = None,
 ) -> FastAPI:
     settings = settings or AdapterSettings.from_env()
     material_parser = material_parser or MaterialParser(settings.material_root, settings.parser_limits)
@@ -129,6 +143,7 @@ def create_app(
     review_generator = review_generator or ReviewGenerator(settings=settings.summary, retriever=retriever)
     litigation_generator = litigation_generator or LitigationGenerator(settings=settings.summary, retriever=retriever)
     assistant_generator = AssistantGenerator(settings=settings.summary)
+    structured_generator = structured_generator or StructuredGenerator(settings.summary)
     app = FastAPI(title="SLP Capability Adapter", version=APP_VERSION)
     app.state.settings = settings
     app.state.material_parser = material_parser
@@ -138,6 +153,7 @@ def create_app(
     app.state.review_generator = review_generator
     app.state.litigation_generator = litigation_generator
     app.state.assistant_generator = assistant_generator
+    app.state.structured_generator = structured_generator
 
     @app.middleware("http")
     async def internal_token_auth(request: Request, call_next):
@@ -177,6 +193,7 @@ def create_app(
             "sources": sources,
             "summary": summary_generator.capability(),
             "review": review_generator.capability(),
+            "structured": structured_generator.capability(),
         }
 
     @app.post("/v1/parse")
@@ -309,6 +326,21 @@ def create_app(
             return JSONResponse(
                 status_code=error.status_code,
                 content={"detail": {"code": error.code, "message": error.message}},
+            )
+
+    @app.post("/v1/agent/structured")
+    async def generate_structured(payload: StructuredRequest):
+        try:
+            return await structured_generator.generate(payload)
+        except StructuredGenerationError as error:
+            return JSONResponse(
+                status_code=error.status_code,
+                content={
+                    "detail": {
+                        "code": error.code,
+                        "message": error.message,
+                    }
+                },
             )
 
     @app.post("/v1/litigation")

@@ -1,7 +1,7 @@
-/** B2：右栏助手面板 */
+/** 右栏案内问答面板 */
 
 import { test, expect } from '@playwright/test';
-import { archiveCreatedCases, createCase } from './helpers';
+import { archiveCreatedCases, createCase, openCaseDetail } from './helpers';
 
 test.afterEach(async ({ page }, testInfo) => {
   await archiveCreatedCases(page, testInfo);
@@ -22,15 +22,13 @@ const ANSWER = {
 };
 
 async function openAssistantTab(page: import('@playwright/test').Page, caseName: string) {
-  await page.goto('/');
-  await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-  await page.locator('.case-list-item', { hasText: caseName }).first().click();
-  await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click();
-  await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
-  await page.locator('.context-pane-tab', { hasText: '助手' }).click();
+  await openCaseDetail(page, caseName);
+  await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
+  await page.locator('.sidebar-v2-secondary-item', { hasText: '智能检索' }).click();
+  await page.locator('.context-pane-tab', { hasText: '案内问答' }).click();
 }
 
-test.describe('案内助手', () => {
+test.describe('案内问答', () => {
   test('提问后显示回答与可点击引用', async ({ page }) => {
     await page.route('**/api/cases/*/assistant', route =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ANSWER) }),
@@ -47,9 +45,9 @@ test.describe('案内助手', () => {
     await expect(cite).toHaveCount(1);
     await expect(cite).toContainText('劳动合同.pdf');
 
-    // 点击引用应触发溯源跳转（回到材料管理）
+    // 点击引用应触发溯源跳转（回到案件详情内的材料管理）
     await cite.click();
-    await expect(page.locator('.case-context-bar')).toBeVisible();
+    await expect(page.locator('.materials-panel')).toBeVisible();
   });
 
   test('无引用时展示警示', async ({ page }) => {
@@ -92,11 +90,12 @@ test.describe('案内助手', () => {
     await expect(page.locator('.context-assistant-error')).toBeVisible();
   });
 
-  test('未选案件时提示先选案件', async ({ page }) => {
+  test('未选案件时不显示案内问答', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '期限中心' }).click();
-    await page.locator('.context-pane-tab', { hasText: '助手' }).click();
-    await expect(page.locator('.context-empty', { hasText: '请先选择案件' })).toBeVisible();
+    await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '智能检索' }).click();
+    await expect(page.locator('.agent-workspace')).toBeVisible();
+    await expect(page.locator('.context-pane')).toHaveCount(0);
+    await expect(page.locator('.context-pane-tab', { hasText: '案内问答' })).toHaveCount(0);
   });
 });

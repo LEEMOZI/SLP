@@ -5,6 +5,7 @@ import type {
   LitigationDocument,
   LitigationDocumentDetail,
 } from './types';
+import AgentRunCard from './AgentRunCard';
 import { api, ApiRequestError } from './api';
 
 const DOC_TYPE_LABELS: Record<LitigationDocType, string> = {
@@ -19,6 +20,8 @@ interface Props {
   archived: boolean;
   refreshToken: number;
   initialTitle?: string;
+  initialDocType?: LitigationDocType;
+  initialDocumentId?: string;
   onInitialConsumed?: () => void;
 }
 
@@ -27,6 +30,8 @@ export default function LitigationDraftingPanel({
   archived,
   refreshToken,
   initialTitle,
+  initialDocType,
+  initialDocumentId,
   onInitialConsumed,
 }: Props) {
   const [docs, setDocs] = useState<LitigationDocument[]>([]);
@@ -45,7 +50,9 @@ export default function LitigationDraftingPanel({
   } | null>(null);
 
   // 创建表单
-  const [draftType, setDraftType] = useState<LitigationDocType>('complaint');
+  const [draftType, setDraftType] = useState<LitigationDocType>(
+    initialDocType ?? 'complaint',
+  );
   const [draftTitle, setDraftTitle] = useState(initialTitle ?? '');
   const [draftParties, setDraftParties] = useState('');
   const [draftClaims, setDraftClaims] = useState('');
@@ -59,6 +66,20 @@ export default function LitigationDraftingPanel({
     setDraftTitle(initialTitle);
     onInitialConsumed?.();
   }, [initialTitle, onInitialConsumed]);
+
+  useEffect(() => {
+    if (initialDocType) setDraftType(initialDocType);
+  }, [initialDocType]);
+
+  useEffect(() => {
+    if (!initialDocumentId) return;
+    if (detail?.document.id === initialDocumentId) {
+      onInitialConsumed?.();
+      return;
+    }
+    void handleSelectDoc(initialDocumentId).then(() => onInitialConsumed?.());
+    // handleSelectDoc 是组件内函数；仅跟随外部 seed 与当前选中文书变化。
+  }, [initialDocumentId, detail?.document.id]);
 
   useEffect(() => {
     if (!caseId) return;
@@ -92,7 +113,7 @@ export default function LitigationDraftingPanel({
     if (!detail) return;
     setDraftBody(detail.current_version?.body || '');
     setDirty(false);
-  }, [detail?.document.id]);
+  }, [detail?.document.id, detail?.current_version?.id]);
 
   async function handleSelectDoc(docId: string) {
     setNotice('');
@@ -101,6 +122,15 @@ export default function LitigationDraftingPanel({
       setDetail(await api.getLitigationDoc(docId));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '加载诉讼文书失败');
+    }
+  }
+
+  async function refreshDetail() {
+    if (!detail) return;
+    try {
+      setDetail(await api.getLitigationDoc(detail.document.id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '刷新法律文书失败');
     }
   }
 
@@ -124,7 +154,7 @@ export default function LitigationDraftingPanel({
       setDraftClaims('');
       setDraftFacts('');
       setDraftFocus('');
-      setNotice('已创建诉讼文书，点击「生成文书」让模型检索法条并起草');
+      setNotice('已创建文件，点击「生成文书」让模型检索法条并起草');
     } catch (cause) {
       setError(cause instanceof ApiRequestError ? cause.message : '创建失败');
     } finally {
@@ -153,7 +183,7 @@ export default function LitigationDraftingPanel({
         );
       });
       setDetail(await api.getLitigationDoc(detail.document.id));
-      setNotice('诉讼文书已生成 — 请复核法条引用与文书结构，确认后形成不可变版本');
+      setNotice('文件已生成 — 请复核法条引用与文书结构，确认后形成不可变版本');
     } catch (cause) {
       setError(cause instanceof ApiRequestError ? cause.message : '生成失败');
     } finally {
@@ -188,7 +218,8 @@ export default function LitigationDraftingPanel({
     try {
       const updated = await api.confirmLitigation(detail.document.id);
       setDetail(updated);
-      setNotice('诉讼文书已确认 — 法条引用完整，可导出交付版本');
+      setNotice('文件已确认 — 法条引用完整，可导出交付版本');
+      window.dispatchEvent(new Event('slp-inbox-changed'));
     } catch (cause) {
       if (cause instanceof ApiRequestError && cause.issues && cause.issues.length > 0) {
         const codes = [...new Set(cause.issues.map(i => i.code))].join('、');
@@ -228,10 +259,10 @@ export default function LitigationDraftingPanel({
   const current = detail?.current_version;
 
   return (
-    <section className="panel litigation-panel" aria-label="诉讼文书起草">
+    <section className="panel litigation-panel" aria-label="文件起草">
       <div className="panel-side">
         <div className="panel-side-heading">
-          <h3>诉讼文书起草</h3>
+          <h3>文件起草</h3>
           <span>{docs.length} 份文书 · 法条检索 + LLM 起草</span>
         </div>
         <div className="contract-create-form">
@@ -287,7 +318,7 @@ export default function LitigationDraftingPanel({
             disabled={archived || !draftFacts.trim() || action !== null}
             onClick={() => void handleCreate()}
           >
-            {action === 'create' ? '创建中…' : '创建诉讼文书'}
+            {action === 'create' ? '创建中…' : '创建文件'}
           </button>
         </div>
         <div className="panel-list">
@@ -311,15 +342,23 @@ export default function LitigationDraftingPanel({
             );
           })}
           {docs.length === 0 && (
-            <div className="empty-state compact">暂无诉讼文书；创建一个开始起草吧。</div>
+            <div className="empty-state compact">暂无文件；创建一个开始起草吧。</div>
           )}
         </div>
       </div>
       <div className="panel-body">
         {!detail ? (
-          <div className="empty-state">选择左侧诉讼文书，或先创建一个。</div>
+          <div className="empty-state">选择左侧文件，或先创建一个。</div>
         ) : !current ? (
           <div className="panel-group">
+            <AgentRunCard
+              resourceType="litigation"
+              resourceId={detail.document.id}
+              archived={archived}
+              resourceConfirmed={false}
+              onDraftReady={() => void refreshDetail()}
+              onApproved={() => void refreshDetail()}
+            />
             <h4>尚无版本 — 点击「生成文书」开始</h4>
             <p className="panel-hint">
               文书类型：{DOC_TYPE_LABELS[detail.document.doc_type]} · 当事人：
@@ -332,7 +371,7 @@ export default function LitigationDraftingPanel({
               disabled={archived || action !== null}
               onClick={() => void handleGenerate()}
             >
-              {action === 'generate' ? '生成中…' : '生成诉讼文书（法条检索 + LLM）'}
+              {action === 'generate' ? '生成中…' : '生成文件（法条检索 + LLM）'}
             </button>
           </div>
         ) : (
@@ -386,6 +425,14 @@ export default function LitigationDraftingPanel({
                 </div>
               </div>
             )}
+            <AgentRunCard
+              resourceType="litigation"
+              resourceId={detail.document.id}
+              archived={archived}
+              resourceConfirmed={current?.status === 'confirmed'}
+              onDraftReady={() => void refreshDetail()}
+              onApproved={() => void refreshDetail()}
+            />
             <section className="review-editor">
               <h4>文书正文（可手工编辑）</h4>
               <textarea
@@ -465,7 +512,7 @@ export default function LitigationDraftingPanel({
             )}
             <section className="delivery-list" aria-labelledby="litigation-delivery-list-title">
               <div className="result-section-heading">
-                <h4 id="litigation-delivery-list-title">诉讼文书交付版本</h4>
+                <h4 id="litigation-delivery-list-title">文件交付版本</h4>
                 <span>{deliveries.length} 个交付文件 · 正式交付不可变</span>
               </div>
               {deliveries.length === 0 ? (

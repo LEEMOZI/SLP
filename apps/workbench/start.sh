@@ -5,8 +5,16 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-VENV="$PROJECT_ROOT/.venv/bin/python"
+if [[ -x "$PROJECT_ROOT/.venv/bin/python" ]]; then
+  VENV="$PROJECT_ROOT/.venv/bin/python"
+elif [[ -x "$PROJECT_ROOT/venv/bin/python" ]]; then
+  VENV="$PROJECT_ROOT/venv/bin/python"
+else
+  VENV="$(command -v python3)"
+fi
 ENV_FILE="$SCRIPT_DIR/.env"
+WORKBENCH_HOST="${SLP_WORKBENCH_HOST:-127.0.0.1}"
+ADAPTER_HOST="${SLP_CAPABILITY_ADAPTER_HOST:-127.0.0.1}"
 
 # 加载 .env
 if [[ -f "$ENV_FILE" ]]; then
@@ -42,18 +50,18 @@ fi
 export VITE_SLP_TOKEN="$SLP_WORKBENCH_TOKEN"
 
 start_sidecar() {
-  echo "==> 启动 Capability Adapter sidecar (127.0.0.1:8790)"
+  echo "==> 启动 Capability Adapter sidecar ($ADAPTER_HOST:8790)"
   "$VENV" -m uvicorn apps.capability_adapter.app:app \
-    --host 127.0.0.1 --port 8790 \
+    --host "$ADAPTER_HOST" --port 8790 \
     --app-dir "$PROJECT_ROOT" &
   SIDECAR_PID=$!
   echo "    PID: $SIDECAR_PID"
 }
 
 start_workbench() {
-  echo "==> 启动工作台后端 (127.0.0.1:8780)"
+  echo "==> 启动工作台后端 ($WORKBENCH_HOST:8780)"
   "$VENV" -m uvicorn apps.workbench.backend.app:app \
-    --host 127.0.0.1 --port 8780 \
+    --host "$WORKBENCH_HOST" --port 8780 \
     --app-dir "$PROJECT_ROOT" &
   WORKBENCH_PID=$!
   echo "    PID: $WORKBENCH_PID"
@@ -95,6 +103,19 @@ case "$TARGET" in
     start_frontend
     wait
     ;;
+  server)
+    start_sidecar
+    sleep 2
+    start_workbench
+    echo ""
+    echo "=========================================="
+    echo "  SLP 服务端已启动（不启动 Vite）"
+    echo "  后端 API: http://$WORKBENCH_HOST:8780"
+    echo "  Sidecar:  http://$ADAPTER_HOST:8790"
+    echo "  Token:    $WORKBENCH_TOKEN_FILE"
+    echo "=========================================="
+    wait
+    ;;
   all)
     start_sidecar
     sleep 2
@@ -112,7 +133,7 @@ case "$TARGET" in
     wait
     ;;
   *)
-    echo "用法: $0 [sidecar|workbench|frontend|all]"
+    echo "用法: $0 [sidecar|workbench|server|frontend|all]"
     exit 1
     ;;
 esac

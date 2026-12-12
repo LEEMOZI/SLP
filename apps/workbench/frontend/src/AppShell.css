@@ -1,9 +1,17 @@
 /* AppShell styles */
 .app-shell {
   display: flex;
+  flex-direction: column;
   height: 100vh;
   overflow: hidden;
   background-color: #FFFFFF;
+}
+
+.app-shell-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .app-shell-main {
@@ -162,7 +170,7 @@
 
 /* Responsive */
 @media (max-width: 768px) {
-  .app-shell {
+  .app-shell-body {
     flex-direction: column;
   }
   

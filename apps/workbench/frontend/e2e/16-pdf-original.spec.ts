@@ -1,7 +1,7 @@
 /** PDF 最小闭环：上传 PDF → 查看原文 → 渲染页数 */
 
 import { test, expect } from '@playwright/test';
-import { archiveCreatedCases, createCase } from './helpers';
+import { archiveCreatedCases, createCase, openCaseDetail } from './helpers';
 
 test.afterEach(async ({ page }, testInfo) => {
   await archiveCreatedCases(page, testInfo);
@@ -48,11 +48,7 @@ test.describe('PDF 原文', () => {
     });
     expect(upload.status(), await upload.text()).toBe(201);
 
-    await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
-    await page.locator('.case-list-item', { hasText: name }).first().click();
-    await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
+    await openCaseDetail(page, name);
 
     // 选中最新的 PDF 材料
     await page.locator('.material-list-item', { hasText: '劳动合同.pdf' }).first().click();

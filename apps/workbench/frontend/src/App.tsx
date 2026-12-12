@@ -1,12 +1,24 @@
-import React, { FormEvent, useCallback, useEffect, useState } from 'react';
-import { check } from '@tauri-apps/plugin-updater';
+import React, { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { listen } from '@tauri-apps/api/event';
 import { api } from './api';
+import { isTauri } from './connection';
 import CaseDashboard from './CaseDashboard';
 import CaseEditDialog from './CaseEditDialog';
 import CaseFactSheetPanel from './CaseFactSheetPanel';
 import CaseTimeline from './CaseTimeline';
+import AgentWorkspace from './AgentWorkspace';
+import AgentChatPage, { type AgentChatSession } from './AgentChatPage';
+import AgentRunsView from './AgentRunsView';
+import {
+  AGENT_BY_VIEW,
+  AGENTS,
+  QUICK_ACTION_AGENT,
+  buildAgentQuestion,
+  loadAgentConfig,
+  type AgentId,
+} from './agents';
 import ClientsView from './views/ClientsView';
 import HomeOverview from './HomeOverview';
 import ContractReviewPanel from './ContractReviewPanel';
@@ -15,18 +27,20 @@ import MaterialsPanel from './MaterialsPanel';
 import ResearchPanel from './ResearchPanel';
 import SearchPanel from './SearchPanel';
 import TaskCenter from './TaskCenter';
-import TaskTemplatesPanel from './TaskTemplatesPanel';
+import TemplateLibraryView from './TemplateLibraryView';
 import DeadlinesView from './views/DeadlinesView';
 import AuditView from './views/AuditView';
 import PlaybookView from './views/PlaybookView';
-import TemplatesDialog from './TemplatesDialog';
 import {
-  IconGrid, IconFolder, IconBriefcase, IconSparkles, IconGear,
+  IconGrid, IconFolder, IconBriefcase, IconBot, IconSparkles, IconGear,
   IconFile, IconSearch, IconBook, IconPen, IconScale, IconList, IconLayers,
   IconFlow, IconTable, IconDatabase, IconBox, IconClock, IconScroll, IconUsers, IconCpu,
-  IconBell, IconHelp,
+  IconBell, IconHelp, IconUser, IconGavel, IconLandmark, IconBuilding, IconHeart,
+  IconShield, IconArchive, IconFileText, IconCalendar, IconClipboard, IconActivity,
+  IconPaperclip, IconMessage, IconTemplate, IconBookOpen, IconBookMarked,
+  IconContactBook, IconBalance, IconGem, IconToolbox, IconPlug, IconPin,
 } from './icons';
-import SidebarV2 from './SidebarV2';
+import SidebarV2, { type SecondaryItem } from './SidebarV2';
 import ContextPane from './ContextPane';
 import LegalCommandPalette from './LegalCommandPalette';
 import ExtractionTablesView from './views/ExtractionTablesView';
@@ -34,7 +48,11 @@ import KnowledgeView from './views/KnowledgeView';
 import WorkflowView from './views/WorkflowView';
 import CasePackageView from './views/CasePackageView';
 import CasePickerPanel, { type ModuleIntro } from './CasePickerPanel';
-import SettingsView from './SettingsView';
+import SettingsView, { type UpdateStatus } from './SettingsView';
+import ModelConfigView from './views/ModelConfigView';
+import McpSettingsView from './views/McpSettingsView';
+import SkillSettingsView from './views/SkillSettingsView';
+import StatDetailView from './views/StatDetailView';
 import CaseCreateDialog from './CaseCreateDialog';
 import InboxView from './views/InboxView';
 import HelpView from './views/HelpView';
@@ -46,11 +64,16 @@ import { CLIENT_CATEGORIES } from './clientCategories';
 import TopBar from './TopBar';
 import TopBarQuote from './TopBarQuote';
 import AppShell from './AppShell';
+import StatusBar from './StatusBar';
 import type {
+  AgentRun,
   CaseItem,
   CaseUpdatePayload,
   ClientItem,
   HomeData,
+  HomeItem,
+  HomeItemKind,
+  LitigationDocType,
   ReadinessReport,
   SourceReference,
   TaskItem,
@@ -67,11 +90,31 @@ function formatDate(value: string | null) {
   }).format(new Date(value));
 }
 
+function litigationDocType(label: string): LitigationDocType {
+  if (label === '答辩状') return 'defense';
+  if (label === '代理词') return 'representation';
+  if (label === '法律意见书') return 'legal_opinion';
+  return 'complaint';
+}
+
+const PINNED_CASES_KEY = 'slp-pinned-case-ids';
+
+function loadPinnedCaseIds(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PINNED_CASES_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 type View =
   | 'overview'
   | 'my-cases'
   | 'materials'
   | 'search'
+  | 'law-search'
+  | 'case-search'
   | 'research'
   | 'contract'
   | 'litigation'
@@ -81,6 +124,7 @@ type View =
   | 'tasks'
   | 'clients'
   | 'templates'
+  | 'file-templates'
   | 'deadlines'
   | 'audit-logs'
   | 'playbook'
@@ -91,7 +135,12 @@ type View =
   | 'files'
   | 'inbox'
   | 'help'
-  | 'settings';
+  | 'settings'
+  | 'model-config'
+  | 'agent-runs'
+  | 'mcp'
+  | 'skill'
+  | 'stat-detail';
 
 type NavEntry = {
   id: View;
@@ -100,7 +149,22 @@ type NavEntry = {
   needsCase?: boolean;
 };
 
-type NavTone = 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate' | 'rose' | 'sky';
+/** 只有这些案件内工作页需要右侧上下文栏 */
+const CASE_CONTEXT_VIEWS = new Set<View>([
+  'materials',
+  'search',
+  'law-search',
+  'case-search',
+  'research',
+  'contract',
+  'litigation',
+  'facts',
+  'template-tasks',
+  'extraction-tables',
+  'workflow',
+]);
+
+type NavTone = 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate' | 'rose' | 'sky' | 'emerald' | 'cyan';
 
 type NavDomain = {
   id: string;
@@ -126,15 +190,7 @@ const NAV_DOMAINS: NavDomain[] = [
     tone: 'blue',
     entries: [
       { id: 'my-cases', label: '我的案件' },
-      { id: 'consultations', label: '法律咨询' },
     ],
-  },
-  {
-    id: 'domain-clients',
-    label: '客户',
-    icon: <IconUsers />,
-    tone: 'blue',
-    entries: [{ id: 'clients', label: '客户与联系人' }],
   },
   {
     id: 'domain-files',
@@ -145,62 +201,61 @@ const NAV_DOMAINS: NavDomain[] = [
   },
   {
     id: 'domain-tools',
-    label: '案件工具',
-    icon: <IconBriefcase />,
+    label: '助手',
+    icon: <IconBot />,
     tone: 'teal',
     entries: [
-      { id: 'materials', label: '材料管理', needsCase: true },
       { id: 'search', label: '智能检索', needsCase: true },
-      { id: 'research', label: '研究摘要', needsCase: true },
-      { id: 'contract', label: '合同审查', needsCase: true },
-      { id: 'litigation', label: '诉讼文书', needsCase: true },
-      { id: 'facts', label: '案件事实', needsCase: true },
-      { id: 'template-tasks', label: '模板任务', needsCase: true },
-      { id: 'tasks', label: '任务中心' },
-    ],
-  },
-  {
-    id: 'domain-advanced',
-    label: '高级工具',
-    icon: <IconSparkles />,
-    tone: 'violet',
-    entries: [
-      { id: 'extraction-tables', label: '审查表', needsCase: true },
-      { id: 'workflow', label: '工作流', needsCase: true },
-      { id: 'knowledge', label: '知识库' },
-      { id: 'case-package', label: '案件包' },
+      { id: 'law-search', label: '法规检索', needsCase: true },
+      { id: 'case-search', label: '案例检索', needsCase: true },
+      { id: 'litigation', label: '文件起草', needsCase: true },
+      { id: 'contract', label: '文件修改', needsCase: true },
+      { id: 'research', label: '材料分析', needsCase: true },
+      { id: 'consultations', label: '法律咨询' },
+      { id: 'agent-runs', label: 'Agent 运行' },
     ],
   },
   {
     id: 'domain-manage',
-    label: '管理',
-    icon: <IconLayers />,
+    label: '工具',
+    icon: <IconToolbox />,
     tone: 'amber',
     entries: [
+      { id: 'model-config', label: '模型' },
+      { id: 'mcp', label: 'MCP' },
+      { id: 'skill', label: 'SKILL' },
       { id: 'templates', label: '模板库' },
-      { id: 'playbook', label: '审查规则' },
+      { id: 'knowledge', label: '知识库' },
       { id: 'deadlines', label: '期限中心' },
+      { id: 'tasks', label: '任务中心' },
       { id: 'audit-logs', label: '审计日志' },
     ],
   },
   {
+    id: 'domain-clients',
+    label: '联系人',
+    icon: <IconUsers />,
+    tone: 'emerald',
+    entries: [{ id: 'clients', label: '联系人' }],
+  },
+  {
     id: 'domain-inbox',
-    label: '消息中心',
+    label: '通知',
     icon: <IconBell />,
     tone: 'rose',
-    entries: [{ id: 'inbox', label: '消息中心' }],
+    entries: [{ id: 'inbox', label: '通知' }],
   },
   {
     id: 'domain-help',
     label: '帮助',
     icon: <IconHelp />,
-    tone: 'sky',
+    tone: 'cyan',
     entries: [{ id: 'help', label: '帮助' }],
   },
   {
     id: 'domain-settings',
     label: '设置',
-    icon: <IconGear />,
+    icon: <IconGear size={18} />,
     tone: 'slate',
     entries: [{ id: 'settings', label: '设置' }],
   },
@@ -210,36 +265,43 @@ const NAV_DOMAINS: NavDomain[] = [
 const SECONDARY_ICONS: Record<string, React.ReactNode> = {
   'cat:': <IconGrid size={15} />,
   'cat:ANNUAL_COUNSEL': <IconBriefcase size={15} />,
-  'cat:SPECIAL_COUNSEL': <IconSparkles size={15} />,
-  'cat:LITIGATION_CASE': <IconScale size={15} />,
+  'cat:SPECIAL_COUNSEL': <IconGem size={15} />,
+  'cat:LITIGATION_CASE': <IconGavel size={15} />,
   'cat:ARBITRATION': <IconScale size={15} />,
   'my-cases': <IconFolder size={15} />,
-  consultations: <IconUsers size={15} />,
-  'clientcat:': <IconUsers size={15} />,
-  'clientcat:WORK_CLIENT': <IconUsers size={15} />,
-  'clientcat:COURT': <IconScale size={15} />,
-  'clientcat:ARBITRATION_INSTITUTION': <IconScale size={15} />,
-  'clientcat:GOVERNMENT': <IconBriefcase size={15} />,
-  'clientcat:SOCIAL_ORGANIZATION': <IconUsers size={15} />,
-  'clientcat:OPPOSING_PARTY': <IconUsers size={15} />,
-  'clientcat:OTHER': <IconBox size={15} />,
-  materials: <IconFile size={15} />,
+  consultations: <IconMessage size={15} />,
+  'clientcat:': <IconContactBook size={15} />,
+  'clientcat:WORK_CLIENT': <IconUser size={15} />,
+  'clientcat:COURT': <IconLandmark size={15} />,
+  'clientcat:ARBITRATION_INSTITUTION': <IconBalance size={15} />,
+  'clientcat:GOVERNMENT': <IconBuilding size={15} />,
+  'clientcat:SOCIAL_ORGANIZATION': <IconHeart size={15} />,
+  'clientcat:OPPOSING_PARTY': <IconShield size={15} />,
+  'clientcat:OTHER': <IconArchive size={15} />,
+  materials: <IconPaperclip size={15} />,
   search: <IconSearch size={15} />,
-  research: <IconBook size={15} />,
-  contract: <IconFile size={15} />,
+  'law-search': <IconScroll size={15} />,
+  'case-search': <IconBook size={15} />,
+  research: <IconBookOpen size={15} />,
+  contract: <IconFileText size={15} />,
   litigation: <IconPen size={15} />,
   facts: <IconList size={15} />,
-  'template-tasks': <IconLayers size={15} />,
-  tasks: <IconClock size={15} />,
+  'template-tasks': <IconTemplate size={15} />,
+  tasks: <IconClipboard size={15} />,
+  'agent-runs': <IconActivity size={15} />,
   'extraction-tables': <IconTable size={15} />,
   workflow: <IconFlow size={15} />,
   knowledge: <IconDatabase size={15} />,
   'case-package': <IconBox size={15} />,
-  clients: <IconUsers size={15} />,
-  templates: <IconLayers size={15} />,
-  deadlines: <IconClock size={15} />,
-  'audit-logs': <IconScroll size={15} />,
-  playbook: <IconScale size={15} />,
+  clients: <IconContactBook size={15} />,
+  'model-config': <IconCpu size={15} />,
+  mcp: <IconPlug size={15} />,
+  skill: <IconSparkles size={15} />,
+  templates: <IconBookMarked size={15} />,
+  'file-templates': <IconFileText size={15} />,
+  deadlines: <IconCalendar size={15} />,
+  'audit-logs': <IconActivity size={15} />,
+  playbook: <IconScroll size={15} />,
   settings: <IconGear size={15} />,
 };
 
@@ -254,25 +316,37 @@ const MODULE_INTROS: Partial<Record<View, ModuleIntro>> = {
   search: {
     icon: <IconSearch />,
     title: '智能检索',
-    description: '在法条库与判例库中检索，命中结果可加入研究摘要作为来源。',
-    tips: ['法条 / 判例双库', '结果带 locator', '可批量加入研究'],
+    description: '自动判断法规或类案来源，统一展示检索词、命中原因与覆盖状态。',
+    tips: ['法规 / 类案双库', '结果带 locator', '可批量加入材料分析'],
+  },
+  'law-search': {
+    icon: <IconScroll />,
+    title: '法规检索',
+    description: '检索法律、行政法规、司法解释等规范性文件，形成可引用依据。',
+    tips: ['现行有效优先', '条文级定位', '可加入材料分析来源'],
+  },
+  'case-search': {
+    icon: <IconBook />,
+    title: '案例检索',
+    description: '检索裁判文书与指导案例，可按年份、法院与案由过滤。',
+    tips: ['类案裁判观点', '法院与年份过滤', '结果可回溯原文'],
   },
   research: {
     icon: <IconBook />,
-    title: '研究摘要',
-    description: '基于本案材料与检索结果生成摘要，每个结论都能回到来源。',
-    tips: ['强制引用来源', '支持人工确认', '可导出交付'],
+    title: '材料分析',
+    description: '基于本案材料与检索结果形成分析结论，每个结论都能回到来源。',
+    tips: ['围绕争议焦点', '强制引用来源', '可导出交付'],
   },
   contract: {
     icon: <IconPen />,
-    title: '合同审查',
-    description: '逐条审查合同风险，按 Playbook 检查缺失条款，并生成修订建议。',
-    tips: ['条款锚点定位', 'Playbook 缺失检测', '可导出 Word 修订'],
+    title: '文件修改',
+    description: '逐条审查文件风险，按审查规则检查缺失条款，并生成修订建议。',
+    tips: ['条款锚点定位', '审查规则缺失检测', '可导出 Word 修订'],
   },
   litigation: {
     icon: <IconScale />,
-    title: '诉讼文书',
-    description: '基于事实与证据生成起诉状、代理词等文书初稿。',
+    title: '文件起草',
+    description: '基于案件事实与证据起草起诉状、答辩状、代理词等文件初稿。',
     tips: ['事实时间线驱动', '模板变量填充', '可导出 DOCX'],
   },
   facts: {
@@ -324,6 +398,9 @@ export default function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [view, setView] = useState<View>('overview');
+  const [contractTab, setContractTab] = useState<'review' | 'playbook'>('review');
+  const [pinnedCaseIds, setPinnedCaseIds] = useState<string[]>(loadPinnedCaseIds);
+  const [activeAgentChat, setActiveAgentChat] = useState<AgentChatSession | null>(null);
   const [remindersCount, setRemindersCount] = useState<number>(0);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [focusSegmentId, setFocusSegmentId] = useState<string | null>(null);
@@ -337,17 +414,64 @@ export default function App() {
   const [researchRefreshToken, setResearchRefreshToken] = useState(0);
   const [addingResearch, setAddingResearch] = useState(false);
   const [home, setHome] = useState<HomeData | null>(null);
+  const [homeItems, setHomeItems] = useState<Record<HomeItemKind, HomeItem[]>>({
+    todo: [],
+    active: [],
+    review: [],
+  });
+  const [statKind, setStatKind] = useState<HomeItemKind>('todo');
   const [loadingHome, setLoadingHome] = useState(true);
   const [clients, setClients] = useState<ClientItem[]>([]);
   const [caseEditorOpen, setCaseEditorOpen] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [availableVersion, setAvailableVersion] = useState('');
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
+    phase: 'idle',
+    version: '',
+    received: 0,
+    total: 0,
+    message: '',
+  });
+  const pendingUpdate = useRef<Update | null>(null);
   // 概览页快捷输入带入目标页面
-  const [searchSeed, setSearchSeed] = useState<{ question: string; mode: 'law' | 'cases' } | null>(null);
+  const [searchSeed, setSearchSeed] = useState<{
+    question: string;
+    mode: 'law' | 'cases';
+    filters?: { cause?: string; court?: string; yearFrom?: string; yearTo?: string };
+  } | null>(null);
   const [knowledgeSeed, setKnowledgeSeed] = useState('');
   const [draftSeed, setDraftSeed] = useState('');
+  const [draftSeedType, setDraftSeedType] = useState<LitigationDocType>('complaint');
   const [reviewSeed, setReviewSeed] = useState('');
+  const [agentResourceSeed, setAgentResourceSeed] = useState<{
+    workflow: string;
+    resourceId: string;
+  } | null>(null);
   const [consultSeed, setConsultSeed] = useState('');
+  const [consultSeedSummary, setConsultSeedSummary] = useState('');
+  const [analysisSeed, setAnalysisSeed] = useState('');
+
+  useEffect(() => {
+    if (!activeAgentChat) return;
+    if (view !== activeAgentChat.agent.view) setActiveAgentChat(null);
+  }, [view, activeAgentChat]);
+
+  useEffect(() => {
+    if (view !== 'contract') setContractTab('review');
+  }, [view]);
+
+  useEffect(() => {
+    localStorage.setItem(PINNED_CASES_KEY, JSON.stringify(pinnedCaseIds));
+  }, [pinnedCaseIds]);
+
+  const togglePinnedCase = useCallback((caseId: string) => {
+    setPinnedCaseIds(current =>
+      current.includes(caseId)
+        ? current.filter(id => id !== caseId)
+        : [...current, caseId],
+    );
+  }, []);
 
   const loadCases = useCallback(async () => {
     setLoadingCases(true);
@@ -378,9 +502,18 @@ export default function App() {
   const loadHome = useCallback(async () => {
     setLoadingHome(true);
     try {
-      setHome(await api.home());
-    } catch {
-      // 首页概览失败不阻塞案件操作
+      const [homeResult, todoResult, activeResult, reviewResult] = await Promise.allSettled([
+        api.home(),
+        api.homeItems('todo', 3),
+        api.homeItems('active', 3),
+        api.homeItems('review', 3),
+      ]);
+      if (homeResult.status === 'fulfilled') setHome(homeResult.value);
+      setHomeItems({
+        todo: todoResult.status === 'fulfilled' ? todoResult.value.items : [],
+        active: activeResult.status === 'fulfilled' ? activeResult.value.items : [],
+        review: reviewResult.status === 'fulfilled' ? reviewResult.value.items : [],
+      });
     } finally {
       setLoadingHome(false);
     }
@@ -452,6 +585,17 @@ export default function App() {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    const refreshInbox = () => {
+      void api
+        .getInboxUnreadCount()
+        .then(result => setInboxUnread(result.count))
+        .catch(() => undefined);
+    };
+    window.addEventListener('slp-inbox-changed', refreshInbox);
+    return () => window.removeEventListener('slp-inbox-changed', refreshInbox);
+  }, []);
     useEffect(() => {
     void loadHome();
   }, [loadHome]);
@@ -462,46 +606,146 @@ export default function App() {
     setResearchRefreshToken(0);
   }, [selectedCase?.id]);
 
-  const runUpdateCheck = useCallback(async () => {
+  const notifyUpdateAvailable = useCallback((update: Update) => {
+    const date = update.date ? new Date(update.date) : null;
+    const release =
+      date && !Number.isNaN(date.getTime())
+        ? `，发布时间 ${date.toLocaleString('zh-CN', { hour12: false })}`
+        : '';
+    void api
+      .createInboxItem({
+        kind: 'update',
+        title: `发现新版本 v${update.version}`,
+        body: `当前版本 v${update.currentVersion}，可更新至 v${update.version}${release}。请前往设置 → 关于查看。`,
+        ref_type: 'update',
+        ref_id: update.version,
+        priority: 'normal',
+      })
+      .then(() => api.getInboxUnreadCount())
+      .then(result => setInboxUnread(result.count))
+      .catch(() => undefined);
+  }, []);
+
+  const startUpdateCheck = useCallback(async () => {
+    if (pendingUpdate.current) return;
+    if (!isTauri()) {
+      setUpdateStatus({
+        phase: 'error',
+        version: '',
+        received: 0,
+        total: 0,
+        message: '浏览器预览不支持应用内更新，请在桌面应用中使用',
+      });
+      return;
+    }
+    setUpdateStatus({ phase: 'checking', version: '', received: 0, total: 0, message: '' });
     try {
       const update = await check();
       if (!update) {
-        setNotice('当前版本已是最新版');
-        setError('');
         setUpdateAvailable(false);
+        setAvailableVersion('');
+        setUpdateStatus({ phase: 'latest', version: '', received: 0, total: 0, message: '' });
         return;
       }
-      setNotice(`发现新版本 v${update.version}，正在下载并安装…`);
-      await update.downloadAndInstall();
+      pendingUpdate.current = update;
+      setUpdateAvailable(true);
+      setAvailableVersion(update.version);
+      notifyUpdateAvailable(update);
+      setUpdateStatus({ phase: 'downloading', version: update.version, received: 0, total: 0, message: '' });
+
+      let received = 0;
+      let total = 0;
+      await update.download(event => {
+        if (event.event === 'Started') {
+          total = event.data.contentLength ?? 0;
+          setUpdateStatus(current => ({ ...current, total }));
+        } else if (event.event === 'Progress') {
+          received += event.data.chunkLength;
+          setUpdateStatus(current => ({ ...current, received }));
+        }
+      });
+      setUpdateStatus(current => ({
+        ...current,
+        phase: 'ready',
+        received,
+        total: total || current.total,
+      }));
+    } catch (cause) {
+      await pendingUpdate.current?.close().catch(() => undefined);
+      pendingUpdate.current = null;
+      setUpdateStatus({
+        phase: 'error',
+        version: '',
+        received: 0,
+        total: 0,
+        message: `检查更新失败：${cause instanceof Error ? cause.message : String(cause)}`,
+      });
+    }
+  }, [notifyUpdateAvailable]);
+
+  const installUpdate = useCallback(async () => {
+    const update = pendingUpdate.current;
+    if (!update) return;
+    setUpdateStatus(current => ({ ...current, phase: 'installing' }));
+    try {
+      await update.install();
       await relaunch();
     } catch (cause) {
-      setError(`检查更新失败：${cause instanceof Error ? cause.message : String(cause)}`);
+      pendingUpdate.current = null;
+      setUpdateStatus({
+        phase: 'error',
+        version: update.version,
+        received: 0,
+        total: 0,
+        message: `安装失败：${cause instanceof Error ? cause.message : String(cause)}`,
+      });
     }
   }, []);
+
+  const openUpdatePanel = useCallback(() => {
+    setView('settings');
+    void startUpdateCheck();
+  }, [startUpdateCheck]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     void listen('slp-check-update', () => {
-      void runUpdateCheck();
+      openUpdatePanel();
     }).then(fn => {
       unlisten = fn;
     });
     return () => {
       unlisten?.();
     };
-  }, [runUpdateCheck]);
+  }, [openUpdatePanel]);
 
-  // 检查更新并设置 sidebar badge
-  useEffect(() => {
-    void (async () => {
-      try {
-        const update = await check();
-        setUpdateAvailable(!!update);
-      } catch {
-        // 忽略静默检查错误
+  // 定时静默检查更新，供关于卡片与状态栏显示可更新提示
+  const refreshUpdateAvailability = useCallback(async () => {
+    if (pendingUpdate.current) return;
+    try {
+      const update = await check();
+      if (update) {
+        setUpdateAvailable(true);
+        setAvailableVersion(update.version);
+        notifyUpdateAvailable(update);
+        await update.close();
+      } else {
+        setUpdateAvailable(false);
+        setAvailableVersion('');
       }
-    })();
-  }, []);
+    } catch {
+      // 忽略静默检查错误
+    }
+  }, [notifyUpdateAvailable]);
+
+  useEffect(() => {
+    void refreshUpdateAvailability();
+    const timer = window.setInterval(
+      () => void refreshUpdateAvailability(),
+      30 * 60 * 1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [refreshUpdateAvailability]);
 
   async function handleCreate(payload: {
     name: string;
@@ -535,50 +779,100 @@ export default function App() {
     }
   }
 
+  function launchAgentChat(
+    agentId: AgentId,
+    question: string,
+    params: Record<string, string>,
+    caseName: string | undefined,
+    returnView: View,
+  ) {
+    const agent = AGENTS[agentId];
+    setActiveAgentChat({
+      id: crypto.randomUUID(),
+      agent,
+      config: loadAgentConfig(agent),
+      params,
+      caseName,
+      messages: [],
+      initialQuestion: question,
+      title: question.split('\n')[0].slice(0, 80),
+      createdAt: new Date().toISOString(),
+      returnView,
+    });
+    setView(agent.view as View);
+  }
+
   function handleQuickAction(choice: AssociationChoice) {
-    const target =
-      choice.action === 'law-search' || choice.action === 'case-search'
-        ? choice.mode === 'none'
-          ? 'knowledge'
-          : 'search'
-        : choice.action === 'draft'
-          ? 'litigation'
-          : choice.action === 'revise'
-            ? 'contract'
-            : 'consultations';
-
+    const agentId = QUICK_ACTION_AGENT[choice.action];
+    if (!agentId) return;
     const text = choice.text.trim();
-    if (choice.action === 'law-search' || choice.action === 'case-search') {
-      const mode = choice.action === 'law-search' ? 'law' : 'cases';
-      if (choice.mode === 'none') {
-        setKnowledgeSeed(text);
-      } else {
-        setSearchSeed({ question: text, mode });
-      }
+    const param = (key: string) => choice.params?.[key]?.trim() ?? '';
+    const picked =
+      choice.mode === 'existing'
+        ? cases.find(item => item.id === choice.caseId) ?? null
+        : null;
+
+    if (picked) setSelectedCase(picked);
+    else if (choice.mode === 'none') setSelectedCase(null);
+
+    let params: Record<string, string>;
+    if (choice.action === 'consult') {
+      params = {
+        business: param('business') || '合同纠纷',
+        type: param('type') || '口头咨询',
+        urgency: param('urgency') || '普通',
+        question: text,
+      };
+    } else if (choice.action === 'law-search') {
+      params = {
+        scope: param('scope') || '全部法规',
+        effect: param('effect') || '现行有效',
+        publishTime: param('publishTime') || '不限年份',
+        publishTimeStart: param('publishTimeStart'),
+        publishTimeEnd: param('publishTimeEnd'),
+        publisher: param('publisher') || '全部主体',
+        keyword: text,
+      };
+    } else if (choice.action === 'case-search') {
+      params = {
+        cause: param('cause'),
+        region: param('region') || '全部区域',
+        court: param('court') || '全部法院',
+        year: param('year') || '不限年份',
+        yearStart: param('yearStart'),
+        yearEnd: param('yearEnd'),
+        keyword: text,
+      };
     } else if (choice.action === 'draft') {
-      setDraftSeed(text);
+      params = {
+        fileType: param('docType') || '起诉状',
+        fileFormat: param('fileFormat') || 'Word',
+        style: param('style') || '标准',
+        template: param('template') || '不使用模板',
+        requirements: text,
+      };
     } else if (choice.action === 'revise') {
-      setReviewSeed(text);
+      params = {
+        fileType: param('fileType') || '合同',
+        output: param('output') || '清洁稿',
+        focus: text,
+      };
     } else {
-      setConsultSeed(text);
+      params = {
+        dimension: param('dimension') || '全面分析',
+        depth: param('depth') || '标准',
+        focus: text,
+      };
     }
 
-    if (choice.mode === 'new') {
-      setPendingQuickView(target);
-      setCreateDialogOpen(true);
-      return;
-    }
-
-    if (choice.mode === 'existing') {
-      const picked = cases.find(item => item.id === choice.caseId) ?? null;
-      if (picked) setSelectedCase(picked);
-      setView(target);
-      return;
-    }
-
-    // 不关联：清空案件；需要案件上下文的功能会显示各自的入口面板
-    setSelectedCase(null);
-    setView(target);
+    const agent = AGENTS[agentId];
+    launchAgentChat(
+      agentId,
+      buildAgentQuestion(agent, params, picked?.name),
+      params,
+      picked?.name,
+      'overview',
+    );
   }
 
   async function handleOpen(caseId: string) {
@@ -685,6 +979,29 @@ export default function App() {
     [selectedCase, activeSummaryId, addingResearch]
   );
 
+  const handleOpenAgentResource = useCallback(
+    (run: AgentRun) => {
+      const target = cases.find(item => item.id === run.case_id);
+      if (target) setSelectedCase(target);
+      const resourceId =
+        run.workflow === 'contract_review' ? run.review_id : run.document_id;
+      if (resourceId) {
+        setAgentResourceSeed({ workflow: run.workflow, resourceId });
+      }
+      setReviewSeed('');
+      setDraftSeed('');
+      if (run.workflow === 'contract_review') {
+        setView('contract');
+      } else if (run.workflow === 'litigation_draft') {
+        setView('litigation');
+      } else {
+        setView('my-cases');
+      }
+      setError('');
+    },
+    [cases]
+  );
+
   const handleRetryTask = useCallback(
     (task: TaskItem) => {
       const target = cases.find(item => item.id === task.case_id);
@@ -695,7 +1012,7 @@ export default function App() {
       setSelectedCase(target);
       setView(
         task.task_type === 'parse'
-          ? 'materials'
+          ? 'my-cases'
           : task.task_type === 'summarize'
             ? 'research'
             : 'search'
@@ -710,7 +1027,15 @@ export default function App() {
 
   const filteredCases = cases.filter(item => {
     if (categoryFilter && item.case_category !== categoryFilter) return false;
-    if (subFilter && item.case_subcategory !== subFilter) return false;
+    if (subFilter) {
+      if (subFilter === 'CIVIL_COMMERCIAL') {
+        if (!['CIVIL_COMMERCIAL', 'CIVIL', 'COMMERCIAL'].includes(item.case_subcategory ?? '')) {
+          return false;
+        }
+      } else if (item.case_subcategory !== subFilter) {
+        return false;
+      }
+    }
     return true;
   });
   const filterNode = CASE_CATEGORIES.find(item => item.value === categoryFilter);
@@ -730,23 +1055,36 @@ export default function App() {
   const activeDomainId = findDomainId(view);
   const activeDomain = NAV_DOMAINS.find(d => d.id === activeDomainId) ?? NAV_DOMAINS[0];
 
-  const primaryItems = NAV_DOMAINS.map(domain => ({
+  const NAV_ORDER = [
+    'domain-home',
+    'domain-cases',
+    'domain-tools',
+    'domain-manage',
+    'domain-files',
+    'domain-clients',
+    'domain-inbox',
+    'domain-help',
+    'domain-settings',
+  ];
+  const primaryItems = [...NAV_DOMAINS]
+    .filter(domain => domain.id !== 'domain-inbox')
+    .sort((left, right) => NAV_ORDER.indexOf(left.id) - NAV_ORDER.indexOf(right.id))
+    .map(domain => ({
     id: domain.id,
     label: domain.label,
     icon: domain.icon,
     route: domain.entries[0].id,
-    tone: domain.tone as 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate' | undefined,
-    pinned: ['domain-inbox', 'domain-help', 'domain-settings'].includes(domain.id),
+    tone: domain.tone as 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate' | 'rose' | 'sky' | 'emerald' | 'cyan' | undefined,
+    // 帮助、设置固定在左侧栏底部（展开按钮上方），通知仍留在顶栏
+    pinned: domain.id === 'domain-help' || domain.id === 'domain-settings',
     badge:
-      domain.id === 'domain-inbox' && inboxUnread > 0
-        ? inboxUnread
-        : domain.id === 'domain-manage' && remindersCount > 0
-          ? remindersCount
-          : undefined,
+      domain.id === 'domain-manage' && remindersCount > 0
+        ? remindersCount
+        : undefined,
   }));
 
-  // 「案件」域 = 案件分类 + 法律咨询；「客户」域 = 客户分类
-  const secondaryItems =
+  // 「案件」域 = 案件分类；「客户」域 = 客户分类
+  const secondaryItems: SecondaryItem[] =
     activeDomainId === 'domain-cases'
       ? [
           {
@@ -761,13 +1099,6 @@ export default function App() {
             route: `cat:${category.value}`,
             icon: SECONDARY_ICONS[`cat:${category.value}`],
           })),
-          {
-            id: 'consultations',
-            label: '法律咨询',
-            route: 'consultations',
-            divider: true,
-            icon: SECONDARY_ICONS.consultations,
-          },
         ]
       : activeDomainId === 'domain-clients'
         ? [
@@ -812,26 +1143,27 @@ export default function App() {
         title={caseTitle}
         meta={caseMeta}
         subtitle={undefined}
-        lead={<TopBarQuote />}
+        center={!selectedCase ? <TopBarQuote /> : undefined}
         rightActions={
           <>
-            {contextPaneAvailable && contextPaneCollapsed && (
-              <button
-                className="topbar-action"
-                onClick={() => setContextPaneCollapsed(false)}
-                type="button"
-                title="展开上下文栏 (Ctrl+.)"
-                aria-label="展开上下文栏"
-              >
-                ◧
-              </button>
-            )}
             <button
               className="topbar-action"
               onClick={() => setCreateDialogOpen(true)}
               type="button"
             >
               <span aria-hidden="true">＋</span> 新建案件
+            </button>
+            <button
+              className={`topbar-icon-action ${view === 'inbox' ? 'active' : ''}`}
+              type="button"
+              title={inboxUnread > 0 ? `通知（${inboxUnread} 条未读）` : '通知'}
+              aria-label="通知"
+              onClick={() => setView('inbox')}
+            >
+              <IconBell size={18} />
+              {inboxUnread > 0 && (
+                <span className="topbar-icon-badge">{inboxUnread > 99 ? '99+' : inboxUnread}</span>
+              )}
             </button>
           </>
         }
@@ -841,17 +1173,78 @@ export default function App() {
 
   // Render view content
   const renderViewContent = () => {
+    if (activeAgentChat) {
+      return (
+        <div className="view-content">
+          <AgentChatPage
+            session={activeAgentChat}
+            onBack={() => {
+              const back = activeAgentChat.returnView as View;
+              setActiveAgentChat(null);
+              setView(back);
+            }}
+          />
+        </div>
+      );
+    }
+
+    const activeAgentId = AGENT_BY_VIEW[view];
+    const activeAgent = activeAgentId ? AGENTS[activeAgentId] : null;
+
+    if (activeAgent) {
+      return (
+        <div className="view-content">
+          <AgentWorkspace
+            key={activeAgent.id}
+            agent={activeAgent}
+            cases={cases}
+            selectedCaseId={selectedCase?.id ?? null}
+            contextCollapsed={Boolean(selectedCase) && contextPaneCollapsed}
+            onExpandContext={() => setContextPaneCollapsed(false)}
+            onOpenChat={({ agent, params, caseName, question }) => {
+              launchAgentChat(agent.id, question, params, caseName, view);
+            }}
+            onOpenHistory={task => {
+              setActiveAgentChat({
+                id: task.id,
+                agent: activeAgent,
+                config: loadAgentConfig(activeAgent),
+                params: task.params ?? {},
+                caseName: task.caseName,
+                messages: task.messages,
+                title: task.title,
+                createdAt: task.createdAt,
+                returnView: view,
+              });
+            }}
+          />
+        </div>
+      );
+    }
+
     switch (view) {
-      case 'overview':
-        return (
+      case 'overview':        return (
           <div className="view-content">
             <HomeOverview
               home={home}
               loading={loadingHome}
               cases={cases}
               selectedCaseId={selectedCase?.id ?? null}
+              homeItems={homeItems}
+              pinnedCaseIds={pinnedCaseIds}
+              onTogglePinnedCase={togglePinnedCase}
+              onOpenCaseManagement={() => {
+                setCategoryFilter('');
+                setSubFilter('');
+                setSelectedCase(null);
+                setView('my-cases');
+              }}
               onQuickAction={handleQuickAction}
               onOpenCase={caseId => void handleOpen(caseId)}
+              onOpenStatDetail={kind => {
+                setStatKind(kind);
+                setView('stat-detail');
+              }}
             />
           </div>
         );
@@ -910,43 +1303,59 @@ export default function App() {
                     </div>
                   ) : (
                     filteredCases.map(item => (
-                      <button
-                        className={[
-                          'case-list-item',
-                          item.archived_at ? 'archived' : '',
-                          selectedCase?.id === item.id ? 'selected' : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                        type="button"
-                        key={item.id}
-                        onClick={() => {
-                          setRetryTask(null);
-                          if (item.archived_at) {
-                            setSelectedCase(item);
-                            setView('my-cases');
-                          } else {
-                            void handleOpen(item.id);
-                            setView('my-cases');
-                          }
-                        }}
-                      >
-                        <span className="case-list-title">{item.name}</span>
-                        {item.case_category && (
-                          <span className={`case-category-badge ${item.case_category.toLowerCase()}`}>
-                            {categoryPath(item.case_category, item.case_subcategory)}
+                      <div className="case-list-row" key={item.id}>
+                        <button
+                          className={[
+                            'case-list-item',
+                            item.archived_at ? 'archived' : '',
+                            selectedCase?.id === item.id ? 'selected' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                          type="button"
+                          onClick={() => {
+                            setRetryTask(null);
+                            if (item.archived_at) {
+                              setSelectedCase(item);
+                              setView('my-cases');
+                            } else {
+                              void handleOpen(item.id);
+                              setView('my-cases');
+                            }
+                          }}
+                        >
+                          <span className="case-list-title">{item.name}</span>
+                          {item.case_category && (
+                            <span className={`case-category-badge ${item.case_category.toLowerCase()}`}>
+                              {categoryPath(item.case_category, item.case_subcategory)}
+                            </span>
+                          )}
+                          <span className="case-list-date">
+                            {item.archived_at ? '已归档' : `更新于 ${new Intl.DateTimeFormat('zh-CN', {
+                              year: 'numeric',
+                              month: '2-digit',
+                              day: '2-digit',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            }).format(new Date(item.updated_at))}`}
                           </span>
+                        </button>
+                        {!item.archived_at && (
+                          <button
+                            type="button"
+                            className={`case-pin-btn ${pinnedCaseIds.includes(item.id) ? 'active' : ''}`}
+                            onClick={() => togglePinnedCase(item.id)}
+                            aria-label={
+                              pinnedCaseIds.includes(item.id)
+                                ? `取消置顶 ${item.name}`
+                                : `置顶 ${item.name}`
+                            }
+                            title={pinnedCaseIds.includes(item.id) ? '取消置顶' : '置顶案件'}
+                          >
+                            <IconPin size={13} />
+                          </button>
                         )}
-                        <span className="case-list-date">
-                          {item.archived_at ? '已归档' : `更新于 ${new Intl.DateTimeFormat('zh-CN', {
-                            year: 'numeric',
-                            month: '2-digit',
-                            day: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          }).format(new Date(item.updated_at))}`}
-                        </span>
-                      </button>
+                      </div>
                     ))
                   )}
                 </div>
@@ -1036,7 +1445,26 @@ export default function App() {
                     </div>
                   </div>
                   <CaseDashboard caseId={selectedCase.id} refreshToken={researchRefreshToken} />
+                  <CaseFactSheetPanel
+                    caseId={selectedCase.id}
+                    archived={Boolean(selectedCase.archived_at)}
+                    refreshToken={researchRefreshToken}
+                  />
                   <CaseTimeline caseId={selectedCase.id} refreshToken={researchRefreshToken} />
+                  <MaterialsPanel
+                    caseId={selectedCase.id}
+                    archived={Boolean(selectedCase.archived_at)}
+                    retryTask={
+                      retryTask?.task_type === 'parse' && retryTask.case_id === selectedCase.id
+                        ? retryTask
+                        : null
+                    }
+                    onRetryHandled={clearRetryRequest}
+                    addingResearch={addingResearch}
+                    onAddResearchSource={(source) => handleAddResearchSources([source])}
+                    focusSegmentId={focusSegmentId}
+                    onFocusHandled={() => setFocusSegmentId(null)}
+                  />
                   <div className="case-more-hint">
                     事实表与模板任务已移至左侧「案件工具」下的独立入口。
                   </div>
@@ -1054,11 +1482,11 @@ export default function App() {
 
       case 'materials':
       case 'search':
+      case 'law-search':
+      case 'case-search':
       case 'research':
       case 'contract':
       case 'litigation':
-      case 'facts':
-      case 'template-tasks':
       case 'extraction-tables':
       case 'workflow':
         return (
@@ -1074,6 +1502,16 @@ export default function App() {
                     <span className="case-context-number">案号：{selectedCase.case_no || '无'}</span>
                   </div>
                   <div className="case-context-actions">
+                    {contextPaneCollapsed && (
+                      <button
+                        className="case-context-select"
+                        type="button"
+                        onClick={() => setContextPaneCollapsed(false)}
+                        aria-label="展开上下文栏"
+                      >
+                        展开上下文
+                      </button>
+                    )}
                     <button
                       className="case-context-select"
                       type="button"
@@ -1108,7 +1546,42 @@ export default function App() {
                       onAddResearchSources={handleAddResearchSources}
                       initialQuestion={searchSeed?.question}
                       initialMode={searchSeed?.mode}
+                      initialFilters={searchSeed?.filters}
                       onInitialConsumed={() => setSearchSeed(null)}
+                    />
+                  )}
+                  {view === 'law-search' && selectedCase && !selectedCase.archived_at && (
+                    <SearchPanel
+                      caseId={selectedCase.id}
+                      archived={Boolean(selectedCase.archived_at)}
+                      retryTask={retryTask?.task_type === 'search' ? retryTask : null}
+                      onRetryHandled={clearRetryRequest}
+                      stagedSources={stagedSources}
+                      addingResearch={addingResearch}
+                      onToggleResearchSource={handleToggleResearchSource}
+                      onAddResearchSources={handleAddResearchSources}
+                      initialQuestion={searchSeed?.question}
+                      initialMode="law"
+                      initialFilters={searchSeed?.filters}
+                      onInitialConsumed={() => setSearchSeed(null)}
+                      lockedMode="law"
+                    />
+                  )}
+                  {view === 'case-search' && selectedCase && !selectedCase.archived_at && (
+                    <SearchPanel
+                      caseId={selectedCase.id}
+                      archived={Boolean(selectedCase.archived_at)}
+                      retryTask={retryTask?.task_type === 'search' ? retryTask : null}
+                      onRetryHandled={clearRetryRequest}
+                      stagedSources={stagedSources}
+                      addingResearch={addingResearch}
+                      onToggleResearchSource={handleToggleResearchSource}
+                      onAddResearchSources={handleAddResearchSources}
+                      initialQuestion={searchSeed?.question}
+                      initialMode="cases"
+                      initialFilters={searchSeed?.filters}
+                      onInitialConsumed={() => setSearchSeed(null)}
+                      lockedMode="cases"
                     />
                   )}
                   {view === 'research' && selectedCase && !selectedCase.archived_at && (
@@ -1120,17 +1593,53 @@ export default function App() {
                       refreshToken={researchRefreshToken}
                       retryTask={retryTask?.task_type === 'summarize' ? retryTask : null}
                       onRetryHandled={clearRetryRequest}
+                      initialQuestion={analysisSeed}
+                      onInitialConsumed={() => setAnalysisSeed('')}
                     />
                   )}
                   {view === 'contract' && (
-                    <ContractReviewPanel
-                      caseId={selectedCase.id}
-                      archived={Boolean(selectedCase.archived_at)}
-                      refreshToken={researchRefreshToken}
-                      initialFocus={reviewSeed}
-                      onInitialConsumed={() => setReviewSeed('')}
-                      onOpenPlaybook={() => setView('playbook')}
-                    />
+                    <div className="contract-module">
+                      <div className="contract-module-tabs" role="tablist" aria-label="文件修改功能">
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={contractTab === 'review'}
+                          className={contractTab === 'review' ? 'active' : ''}
+                          onClick={() => setContractTab('review')}
+                        >
+                          文件修改
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={contractTab === 'playbook'}
+                          className={contractTab === 'playbook' ? 'active' : ''}
+                          onClick={() => setContractTab('playbook')}
+                        >
+                          审查规则
+                        </button>
+                      </div>
+                      {contractTab === 'review' ? (
+                        <ContractReviewPanel
+                          caseId={selectedCase.id}
+                          archived={Boolean(selectedCase.archived_at)}
+                          refreshToken={researchRefreshToken}
+                          initialFocus={reviewSeed}
+                          initialReviewId={
+                            agentResourceSeed?.workflow === 'contract_review'
+                              ? agentResourceSeed.resourceId
+                              : undefined
+                          }
+                          onInitialConsumed={() => {
+                            setReviewSeed('');
+                            setAgentResourceSeed(null);
+                          }}
+                          onOpenPlaybook={() => setContractTab('playbook')}
+                        />
+                      ) : (
+                        <PlaybookView />
+                      )}
+                    </div>
                   )}
                   {view === 'litigation' && (
                     <LitigationDraftingPanel
@@ -1138,14 +1647,16 @@ export default function App() {
                       archived={Boolean(selectedCase.archived_at)}
                       refreshToken={researchRefreshToken}
                       initialTitle={draftSeed}
-                      onInitialConsumed={() => setDraftSeed('')}
-                    />
-                  )}
-                  {view === 'facts' && (
-                    <CaseFactSheetPanel
-                      caseId={selectedCase.id}
-                      archived={Boolean(selectedCase.archived_at)}
-                      refreshToken={researchRefreshToken}
+                      initialDocType={draftSeedType}
+                      initialDocumentId={
+                        agentResourceSeed?.workflow === 'litigation_draft'
+                          ? agentResourceSeed.resourceId
+                          : undefined
+                      }
+                      onInitialConsumed={() => {
+                        setDraftSeed('');
+                        setAgentResourceSeed(null);
+                      }}
                     />
                   )}
                   {view === 'workflow' && (
@@ -1158,19 +1669,6 @@ export default function App() {
                     <ExtractionTablesView
                       caseId={selectedCase.id}
                       archived={Boolean(selectedCase.archived_at)}
-                    />
-                  )}
-                  {view === 'template-tasks' && !selectedCase.archived_at && (
-                    <TaskTemplatesPanel
-                      caseId={selectedCase.id}
-                      onCreated={(_task, template) => {
-                        setNotice(`已按模板"${template.name}"创建任务`);
-                        setError('');
-                        setResearchRefreshToken(current => current + 1);
-                      }}
-                      onExported={(_delivery, _template) => {
-                        // 导出回调暂不处理
-                      }}
                     />
                   )}
                 </div>
@@ -1248,9 +1746,35 @@ export default function App() {
       case 'consultations':
         return (
           <div className="view-content">
+            <AgentWorkspace
+              key="consult"
+              agent={AGENTS.consult}
+              cases={cases}
+              selectedCaseId={selectedCase?.id ?? null}
+              onOpenChat={({ agent, params, caseName, question }) => {
+                launchAgentChat(agent.id, question, params, caseName, 'consultations');
+              }}
+              onOpenHistory={task => {
+                setActiveAgentChat({
+                  id: task.id,
+                  agent: AGENTS.consult,
+                  config: loadAgentConfig(AGENTS.consult),
+                  params: task.params ?? {},
+                  caseName: task.caseName ?? selectedCase?.name,
+                  messages: task.messages,
+                  title: task.title,
+                  createdAt: task.createdAt,
+                  returnView: 'consultations',
+                });
+              }}
+            />
             <ConsultationsView
               initialTitle={consultSeed}
-              onInitialConsumed={() => setConsultSeed('')}
+              initialSummary={consultSeedSummary}
+              onInitialConsumed={() => {
+                setConsultSeed('');
+                setConsultSeedSummary('');
+              }}
               onConverted={() => {
                 void loadCases();
                 void loadHome();
@@ -1266,6 +1790,43 @@ export default function App() {
           </div>
         );
 
+      case 'agent-runs':
+        return (
+          <div className="view-content">
+            <AgentRunsView
+              cases={cases}
+              onOpenResource={handleOpenAgentResource}
+              onNotify={(message, isError) => {
+                if (isError) {
+                  setError(message);
+                  setNotice('');
+                } else {
+                  setNotice(message);
+                  setError('');
+                }
+              }}
+            />
+          </div>
+        );
+
+      case 'templates':
+        return (
+          <div className="view-content">
+            <TemplateLibraryView
+              cases={cases}
+              onNotify={(message, isError) => {
+                if (isError) {
+                  setError(message);
+                  setNotice('');
+                } else {
+                  setNotice(message);
+                  setError('');
+                }
+              }}
+            />
+          </div>
+        );
+
       case 'clients':
         return (
           <div className="view-content">
@@ -1278,17 +1839,20 @@ export default function App() {
           </div>
         );
 
-      case 'templates':
-        return (
-          <div className="view-content">
-            <TemplatesDialog asPage />
-          </div>
-        );
-
       case 'deadlines':
         return (
           <div className="view-content">
-            <DeadlinesView />
+            <DeadlinesView
+              onNotify={(message, isError) => {
+                if (isError) {
+                  setError(message);
+                  setNotice('');
+                } else {
+                  setNotice(message);
+                  setError('');
+                }
+              }}
+            />
           </div>
         );
 
@@ -1303,6 +1867,68 @@ export default function App() {
         return (
           <div className="view-content">
             <PlaybookView />
+          </div>
+        );
+
+      case 'model-config':
+        return (
+          <div className="view-content">
+            <ModelConfigView
+              onNotify={(message, isError) => {
+                if (isError) {
+                  setError(message);
+                  setNotice('');
+                } else {
+                  setNotice(message);
+                  setError('');
+                }
+              }}
+            />
+          </div>
+        );
+
+      case 'mcp':
+        return (
+          <div className="view-content">
+            <McpSettingsView
+              onNotify={(message, isError) => {
+                if (isError) {
+                  setError(message);
+                  setNotice('');
+                } else {
+                  setNotice(message);
+                  setError('');
+                }
+              }}
+            />
+          </div>
+        );
+
+      case 'skill':
+        return (
+          <div className="view-content">
+            <SkillSettingsView
+              onNotify={(message, isError) => {
+                if (isError) {
+                  setError(message);
+                  setNotice('');
+                } else {
+                  setNotice(message);
+                  setError('');
+                }
+              }}
+            />
+          </div>
+        );
+
+      case 'stat-detail':
+        return (
+          <div className="view-content">
+            <StatDetailView
+              key={statKind}
+              initialKind={statKind}
+              onBack={() => setView('overview')}
+            />
           </div>
         );
 
@@ -1322,7 +1948,11 @@ export default function App() {
               }}
               checkingHealth={checkingHealth}
               onRecheck={() => void loadReadiness()}
-              onCheckUpdate={runUpdateCheck}
+              onCheckUpdate={startUpdateCheck}
+              onInstallUpdate={installUpdate}
+              updateStatus={updateStatus}
+              availableVersion={availableVersion}
+              updateAvailable={updateAvailable}
               notice={notice}
               error={error}
               onDismiss={() => {
@@ -1343,7 +1973,7 @@ export default function App() {
     if (!selectedCase) return;
     if (source.kind === 'material_segment') {
       setFocusSegmentId(source.source_id);
-      setView('materials');
+      setView('my-cases');
       return;
     }
     setView('search');
@@ -1386,17 +2016,8 @@ export default function App() {
     },
   ];
 
-  // 概览、设置、文件与「我的案件」列表页不使用右栏：
-  // 列表页是宽多列布局，被右栏挤压后会错位
-  const contextPaneAvailable =
-    view !== 'overview' &&
-    view !== 'settings' &&
-    view !== 'my-cases' &&
-    view !== 'clients' &&
-    view !== 'files' &&
-    view !== 'consultations' &&
-    view !== 'inbox' &&
-    view !== 'help';
+  // 右栏只服务已选案件的办案页；全局管理页和列表页不显示，避免空白上下文
+  const contextPaneAvailable = Boolean(selectedCase) && CASE_CONTEXT_VIEWS.has(view);
   const showContextPane = contextPaneAvailable && !contextPaneCollapsed;
 
   return (
@@ -1425,6 +2046,8 @@ export default function App() {
           primaryItems={primaryItems}
           secondaryItems={secondaryItems}
           currentView={view}
+          activePrimaryId={activeDomainId}
+          secondaryKey={activeDomainId}
           activeSecondaryId={
             activeDomainId === 'domain-cases' && view === 'my-cases'
               ? `cat:${categoryFilter}`
@@ -1456,7 +2079,18 @@ export default function App() {
           }}
         />
       }
-      topbar={renderTopBar()}
+      topbar={view === 'overview' ? renderTopBar() : null}
+      statusbar={
+        <StatusBar
+          services={readiness?.services ?? []}
+          checkingHealth={checkingHealth}
+          connected={Boolean(readiness)}
+          updateAvailable={updateAvailable}
+          onOpenSettings={() => setView('settings')}
+          onRecheck={() => void loadReadiness()}
+          onCheckUpdate={openUpdatePanel}
+        />
+      }
     >
       {error || notice ? (
         <div

@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, Field
 
+from .agents import skills_prompt
 from .summarizer import SummarySettings
 
 MAX_SOURCE_CHARS = 1500
@@ -103,7 +104,7 @@ class AssistantGenerator:
                     json={
                         "model": self.settings.model_for(quality),
                         "messages": [
-                            {"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "system", "content": SYSTEM_PROMPT + skills_prompt()},
                             {"role": "user", "content": prompt},
                         ],
                         "temperature": 0.1,

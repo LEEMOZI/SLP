@@ -7,7 +7,7 @@ import httpx
 
 # R1 安全项 10：/api/capabilities 白名单脱敏——只放行前端所需键，
 # 上游新增的路径、环境变量、调试字段一律不出网。
-_CAPABILITY_TOP_KEYS = {"version", "parser", "sources", "summary", "review"}
+_CAPABILITY_TOP_KEYS = {"version", "parser", "sources", "summary", "review", "structured"}
 _CAPABILITY_PARSER_KEYS = {"formats", "version", "ocr_available", "limits"}
 
 
@@ -129,6 +129,27 @@ class CapabilityGateway:
             raise
         except (httpx.HTTPError, ValueError) as error:
             raise CapabilityError("助手服务暂不可用") from error
+
+    async def generate_structured(self, payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            response = await self.client.post("/v1/agent/structured", json=payload)
+            if response.status_code != 200:
+                message = "结构化生成服务请求失败"
+                try:
+                    detail = response.json().get("detail")
+                    if isinstance(detail, dict) and isinstance(detail.get("message"), str):
+                        message = detail["message"]
+                except (ValueError, AttributeError):
+                    pass
+                raise CapabilityError(message)
+            result = response.json()
+            if not isinstance(result, dict) or not isinstance(result.get("data"), dict):
+                raise CapabilityError("结构化生成服务返回了无效结果")
+            return result
+        except CapabilityError:
+            raise
+        except (httpx.HTTPError, ValueError) as error:
+            raise CapabilityError("结构化生成服务暂不可用") from error
 
     async def judgment_source(self, year: int, rowid: int) -> dict[str, Any]:
         try:

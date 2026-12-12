@@ -4,6 +4,7 @@ import os
 # Host 白名单包含 TestClient 默认的 testserver。
 os.environ["SLP_WORKBENCH_TOKEN"] = ""
 os.environ["SLP_WORKBENCH_ALLOWED_HOSTS"] = "testserver,127.0.0.1:8780,localhost:8780,127.0.0.1,localhost"
+os.environ["SLP_WORKBENCH_DISABLE_AUTO_BACKUP"] = "1"
 
 import pytest
 from fastapi.testclient import TestClient

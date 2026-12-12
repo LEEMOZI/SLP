@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, Field, field_validator
 
+from .agents import skills_prompt
 from .retrieval import search as retrieval_search
 from .summarizer import SummarySettings
 
@@ -350,7 +351,7 @@ class LitigationGenerator:
                         "messages": [
                             {
                                 "role": "system",
-                                "content": "你是一名资深中国执业律师，专长诉讼文书起草。",
+                                "content": "你是一名资深中国执业律师，专长诉讼文书起草。" + skills_prompt(),
                             },
                             {"role": "user", "content": prompt},
                         ],

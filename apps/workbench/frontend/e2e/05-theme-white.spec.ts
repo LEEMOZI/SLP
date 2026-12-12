@@ -12,7 +12,7 @@ test.describe('全白主题', () => {
   test('侧栏一级栏、二级栏背景为白色', async ({ page }) => {
     await page.goto('/');
     expect(await bg(page.locator('.sidebar-v2-primary'))).toBe(WHITE);
-    await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
+    await page.locator('.sidebar-v2-nav-item[data-label="工具"]').click();
     expect(await bg(page.locator('.sidebar-v2-secondary'))).toBe(WHITE);
   });
 
@@ -25,7 +25,7 @@ test.describe('全白主题', () => {
 
   test('正文主色为深色（白底可读）', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
+    await page.locator('.sidebar-v2-nav-item[data-label="工具"]').click();
     const color = await page
       .locator('.sidebar-v2-secondary-label')
       .first()

@@ -6,9 +6,9 @@ import { test, expect, type Page } from '@playwright/test';
 const DOMAINS: Array<{ name: string; entries: string[] }> = [
   // 概览、文件为单入口页面，不显示二级栏，点击一级图标即进入
   { name: '概览', entries: [''] },
-  { name: '案件', entries: ['案件管理', '法律咨询'] },
+  { name: '案件', entries: ['案件管理'] },
   {
-    name: '客户',
+    name: '联系人',
     entries: [
       '全部联系人',
       '工作客户',
@@ -22,18 +22,13 @@ const DOMAINS: Array<{ name: string; entries: string[] }> = [
   },
   { name: '文件', entries: [''] },
   {
-    name: '案件工具',
-    entries: ['材料管理', '智能检索', '研究摘要', '合同审查', '诉讼文书', '案件事实', '模板任务', '任务中心'],
+    name: '助手',
+    entries: ['智能检索', '法规检索', '案例检索', '文件起草', '文件修改', '材料分析', '法律咨询'],
   },
   {
-    name: '高级工具',
-    entries: ['审查表', '工作流', '知识库', '案件包'],
+    name: '工具',
+    entries: ['模型', 'MCP', 'SKILL', '模板库', '知识库', '期限中心', '任务中心', '审计日志'],
   },
-  {
-    name: '管理',
-    entries: ['模板库', '审查规则', '期限中心', '审计日志'],
-  },
-  { name: '设置', entries: [''] },
 ];
 
 /** 忽略与业务无关的噪声：浏览器里没有 Tauri 运行时、favicon */

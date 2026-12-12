@@ -1,11 +1,12 @@
 /** 客户与联系人：分类 → 列表 → 详情；按自然人 / 机构展示不同信息项 */
 
-import { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import { api } from '../api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { api, ApiRequestError } from '../api';
+import { parseVCards } from '../contactsImport';
 import { CLIENT_CATEGORIES, clientCategoryLabel } from '../clientCategories';
 import type { CaseItem, ClientItem, ContactItem } from '../types';
-import { IconSearch, IconUsers } from '../icons';
+import { IconContactBook, IconSearch, IconUsers } from '../icons';
 import './ClientsView.css';
 
 interface Props {
@@ -176,7 +177,7 @@ function EntityFields({
       ) : (
         <>
           <label>
-            <span>统一社会组织机构代码</span>
+            <span>统一社会组织信用代码</span>
             <input
               className="text-input"
               value={form.legalCode}
@@ -270,10 +271,13 @@ export default function ClientsView({ category, onChanged }: Props) {
   const [contactRole, setContactRole] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState('');
+  const [editingContactId, setEditingContactId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(
     async (preferId?: string | null) => {
@@ -332,6 +336,7 @@ export default function ClientsView({ category, onChanged }: Props) {
   async function handleSelect(clientId: string) {
     setSelectedId(clientId);
     setEditForm(null);
+    resetContactForm();
     try {
       setContacts((await api.listContacts(clientId)).items);
       setError('');
@@ -385,21 +390,61 @@ export default function ClientsView({ category, onChanged }: Props) {
     if (!selected || !contactName.trim()) return;
     setBusy(true);
     try {
-      await api.createContact(selected.id, {
-        name: contactName,
-        role: contactRole,
-        phone: contactPhone,
-        email: contactEmail,
-      });
-      setContactName('');
-      setContactRole('');
-      setContactPhone('');
-      setContactEmail('');
+      if (editingContactId) {
+        await api.updateContact(selected.id, editingContactId, {
+          name: contactName,
+          role: contactRole,
+          phone: contactPhone,
+          email: contactEmail,
+        });
+        setNotice('联系人已更新');
+      } else {
+        await api.createContact(selected.id, {
+          name: contactName,
+          role: contactRole,
+          phone: contactPhone,
+          email: contactEmail,
+        });
+        setNotice('联系人已添加');
+      }
+      resetContactForm();
       setContacts((await api.listContacts(selected.id)).items);
-      setNotice('联系人已添加');
       setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '联系人添加失败');
+      setError(cause instanceof Error ? cause.message : '联系人保存失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function resetContactForm() {
+    setEditingContactId(null);
+    setContactName('');
+    setContactRole('');
+    setContactPhone('');
+    setContactEmail('');
+  }
+
+  function startEditContact(contact: ContactItem) {
+    setEditingContactId(contact.id);
+    setContactName(contact.name);
+    setContactRole(contact.role);
+    setContactPhone(contact.phone);
+    setContactEmail(contact.email);
+  }
+
+  async function handleDeleteContact(contact: ContactItem) {
+    if (!selected) return;
+    if (!window.confirm(`确定删除联系人「${contact.name}」？`)) return;
+    setBusy(true);
+    try {
+      await api.deleteContact(selected.id, contact.id);
+      if (editingContactId === contact.id) resetContactForm();
+      setContacts((await api.listContacts(selected.id)).items);
+      setNotice('联系人已删除');
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '联系人删除失败');
     } finally {
       setBusy(false);
     }
@@ -411,6 +456,64 @@ export default function ClientsView({ category, onChanged }: Props) {
     );
     setCaseQuery('');
     setShowCasePicker(true);
+  }
+
+  async function handleImport(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!/\.(vcf|vcard)$/i.test(file.name)) {
+      setError('请选择 vCard 通讯录文件（.vcf 或 .vcard）');
+      return;
+    }
+
+    setImporting(true);
+    setError('');
+    setNotice('');
+    try {
+      const contacts = parseVCards(await file.text());
+      if (contacts.length === 0) {
+        setError('未从通讯录文件中解析到联系人');
+        return;
+      }
+
+      const targetCategory = category || 'OTHER';
+      let created = 0;
+      let skipped = 0;
+      let failed = 0;
+      let firstId: string | null = null;
+
+      for (const contact of contacts) {
+        try {
+          const client = await api.createClient({
+            name: contact.name,
+            category: targetCategory,
+            entity_type: contact.entityType,
+            phone: contact.phone,
+            email: contact.email,
+            address: contact.address,
+            employer: contact.employer,
+            notes: contact.notes,
+          });
+          created += 1;
+          firstId ??= client.id;
+        } catch (cause) {
+          if (cause instanceof ApiRequestError && cause.status === 409) skipped += 1;
+          else failed += 1;
+        }
+      }
+
+      await load(firstId);
+      onChanged?.();
+      const parts = [`已导入 ${created} 位联系人`];
+      if (skipped) parts.push(`跳过 ${skipped} 位重复`);
+      if (failed) parts.push(`${failed} 位失败`);
+      setNotice(parts.join('，'));
+    } catch (cause) {
+      setError(`通讯录导入失败：${cause instanceof Error ? cause.message : String(cause)}`);
+    } finally {
+      setImporting(false);
+    }
   }
 
   async function handleSaveCaseLinks() {
@@ -451,14 +554,35 @@ export default function ClientsView({ category, onChanged }: Props) {
     <div className="clients-view">
       <aside className="clients-list-panel">
         <div className="clients-panel-head">
-          <div>
-            <span className="eyebrow">CONTACTS</span>
+          <span className="eyebrow">CONTACTS</span>
+          <div className="clients-title-row">
             <h2>
               <IconUsers size={18} />
               {category ? clientCategoryLabel(category) : '全部联系人'}
             </h2>
+            <span className="clients-count">{clients.length}</span>
+            <button
+              className="clients-import-btn"
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              disabled={importing}
+              title="导入通讯录（.vcf）"
+            >
+              {importing ? (
+                <span className="clients-import-spinner" aria-hidden="true" />
+              ) : (
+                <IconContactBook size={13} />
+              )}
+              {importing ? '导入中…' : '导入通讯录'}
+            </button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".vcf,.vcard,text/vcard,text/x-vcard"
+              hidden
+              onChange={event => void handleImport(event)}
+            />
           </div>
-          <span className="clients-count">{clients.length}</span>
         </div>
 
         <div className="clients-search">
@@ -545,7 +669,18 @@ export default function ClientsView({ category, onChanged }: Props) {
             <header className="client-detail-head">
               <div>
                 <span className="eyebrow">CONTACT DETAIL</span>
-                <h1>{selected.name}</h1>
+                <div className="client-name-row">
+                  <h1>{selected.name}</h1>
+                  {!editForm && (
+                    <button
+                      className="btn-secondary client-action-btn"
+                      type="button"
+                      onClick={() => setEditForm(formFromClient(selected))}
+                    >
+                      编辑信息
+                    </button>
+                  )}
+                </div>
                 <div className="client-detail-meta">
                   <span className="client-category-badge">
                     {ENTITY_LABELS[isPerson ? 'PERSON' : 'ORGANIZATION']}
@@ -555,15 +690,6 @@ export default function ClientsView({ category, onChanged }: Props) {
                   <span>更新 {formatTime(selected.updated_at)}</span>
                 </div>
               </div>
-              {!editForm && (
-                <button
-                  className="btn-secondary"
-                  type="button"
-                  onClick={() => setEditForm(formFromClient(selected))}
-                >
-                  编辑信息
-                </button>
-              )}
             </header>
 
             {editForm ? (
@@ -587,7 +713,8 @@ export default function ClientsView({ category, onChanged }: Props) {
                 </div>
               </form>
             ) : (
-              <dl className="client-info-grid">
+              <>
+                <dl className="client-info-grid">
                 {isPerson ? (
                   <>
                     <div>
@@ -622,7 +749,7 @@ export default function ClientsView({ category, onChanged }: Props) {
                       <dd>{selected.name}</dd>
                     </div>
                     <div>
-                      <dt>统一社会组织机构代码</dt>
+                      <dt>统一社会组织信用代码</dt>
                       <dd>{selected.legal_code || '—'}</dd>
                     </div>
                     <div>
@@ -652,6 +779,7 @@ export default function ClientsView({ category, onChanged }: Props) {
                   <dd>{selected.notes || '—'}</dd>
                 </div>
               </dl>
+              </>
             )}
 
             <section className="client-related-cases">
@@ -660,7 +788,11 @@ export default function ClientsView({ category, onChanged }: Props) {
                   关联案件
                   <span className="clients-count">{linkedCases.length}</span>
                 </h3>
-                <button className="btn-secondary" type="button" onClick={openCasePicker}>
+                <button
+                  className="btn-secondary client-action-btn"
+                  type="button"
+                  onClick={openCasePicker}
+                >
                   选择案件
                 </button>
               </div>
@@ -684,11 +816,34 @@ export default function ClientsView({ category, onChanged }: Props) {
 
             {!isPerson && (
               <>
+                <hr className="client-section-divider" />
                 <section className="client-detail-block">
-                  <h3>
-                    附加联系人
-                    <span className="clients-count">{contacts.length}</span>
-                  </h3>
+                  <div className="client-related-head">
+                    <h3>
+                      附加联系人
+                      <span className="clients-count">{contacts.length}</span>
+                    </h3>
+                    <div className="client-contact-form-actions">
+                      {editingContactId && (
+                        <button
+                          className="btn-secondary client-action-btn"
+                          type="button"
+                          onClick={resetContactForm}
+                          disabled={busy}
+                        >
+                          取消
+                        </button>
+                      )}
+                      <button
+                        className="btn-secondary client-action-btn"
+                        type="submit"
+                        form="client-contact-form"
+                        disabled={busy || !contactName.trim()}
+                      >
+                        {editingContactId ? '保存修改' : '添加联系人'}
+                      </button>
+                    </div>
+                  </div>
                   {contacts.length === 0 ? (
                     <div className="clients-empty compact">暂无附加联系人，可在下方添加。</div>
                   ) : (
@@ -696,8 +851,26 @@ export default function ClientsView({ category, onChanged }: Props) {
                       {contacts.map(contact => (
                         <li key={contact.id} className="client-contact-card">
                           <div className="client-contact-head">
-                            <strong>{contact.name}</strong>
-                            <span>{contact.role || '—'}</span>
+                            <div className="client-contact-name">
+                              <strong>{contact.name}</strong>
+                              <span>{contact.role || '—'}</span>
+                            </div>
+                            <div className="client-contact-actions">
+                              <button
+                                type="button"
+                                className="client-contact-action"
+                                onClick={() => startEditContact(contact)}
+                              >
+                                编辑
+                              </button>
+                              <button
+                                type="button"
+                                className="client-contact-action danger"
+                                onClick={() => void handleDeleteContact(contact)}
+                              >
+                                删除
+                              </button>
+                            </div>
                           </div>
                           <div className="client-contact-meta">
                             <span>{contact.phone || '无电话'}</span>
@@ -711,10 +884,10 @@ export default function ClientsView({ category, onChanged }: Props) {
                 </section>
 
                 <form
+                  id="client-contact-form"
                   className="client-contact-form"
                   onSubmit={event => void handleCreateContact(event)}
                 >
-                  <h3>添加附加联系人</h3>
                   <div className="client-contact-grid">
                     <input
                       className="text-input"
@@ -749,13 +922,6 @@ export default function ClientsView({ category, onChanged }: Props) {
                       disabled={busy}
                     />
                   </div>
-                  <button
-                    className="btn-primary"
-                    type="submit"
-                    disabled={busy || !contactName.trim()}
-                  >
-                    添加联系人
-                  </button>
                 </form>
               </>
             )}

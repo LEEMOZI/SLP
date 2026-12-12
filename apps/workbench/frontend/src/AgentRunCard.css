@@ -1,0 +1,245 @@
+.agent-review-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+
+.agent-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-review-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.agent-review-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.agent-review-link {
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.agent-review-link:hover {
+  color: #0f172a;
+}
+
+.agent-review-link:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.agent-review-badge {
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.agent-review-badge.waiting {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.agent-review-badge.done {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.agent-review-badge.error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.agent-review-badge.running {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.agent-review-card .notice.compact {
+  margin: 8px 0 0;
+  padding: 6px 9px;
+  font-size: 11px;
+}
+
+.agent-review-intro {
+  margin-top: 8px;
+}
+
+.agent-review-intro p {
+  margin: 0 0 10px;
+  color: #475569;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.agent-review-running {
+  margin-top: 10px;
+}
+
+.agent-review-running-line {
+  display: flex;
+  justify-content: space-between;
+  color: #475569;
+  font-size: 11px;
+}
+
+.agent-review-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: #e2e8f0;
+  overflow: hidden;
+  margin: 6px 0;
+}
+
+.agent-review-progress > span {
+  display: block;
+  height: 100%;
+  background: #2563eb;
+  transition: width 0.3s ease;
+}
+
+.agent-review-running p {
+  margin: 0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.agent-review-body {
+  margin-top: 10px;
+}
+
+.agent-review-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #334155;
+  font-size: 11px;
+}
+
+.agent-review-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.agent-review-warnings {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: #92400e;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.agent-review-approval {
+  margin-top: 10px;
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 10px;
+}
+
+.agent-review-approval p {
+  margin: 0 0 8px;
+  color: #475569;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.agent-review-approval textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: #0f172a;
+  background: #ffffff;
+  resize: vertical;
+}
+
+.agent-review-approval-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.agent-review-result {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.agent-review-result.done {
+  color: #166534;
+}
+
+.agent-review-result.rejected {
+  color: #92400e;
+}
+
+.agent-review-result.error {
+  color: #991b1b;
+}
+
+.agent-review-events {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  list-style: none;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.agent-review-events li {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+  border-bottom: 1px solid #f1f5f9;
+  color: #475569;
+  font-size: 10.5px;
+}
+
+.agent-review-events li:last-child {
+  border-bottom: 0;
+}
+
+.agent-review-event-node {
+  color: #64748b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-review-events time {
+  color: #94a3b8;
+  white-space: nowrap;
+}

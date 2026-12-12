@@ -1,10 +1,10 @@
-/** 设置页：服务状态一行四列，其余三项一行；图标即可触发检查更新 */
+/** 设置页：服务状态一行四列；服务连接；数据与备份、关于各一项 */
 
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import ModelSettingsCard from './ModelSettingsCard';
-import ICloudCard from './ICloudCard';
-import { IconPlug, IconRefresh, IconDrive, IconInfo, IconGear } from './icons';
+import ConnectionSettingsCard from './ConnectionSettingsCard';
+import StorageSettingsCard from './StorageSettingsCard';
+import { IconPlug, IconRefresh, IconUpgrade, IconInfo, IconGear } from './icons';
 import './SettingsView.css';
 
 interface ServiceInfo {
@@ -15,15 +15,53 @@ interface ServiceInfo {
   latency_ms: number;
 }
 
+export type UpdatePhase =
+  | 'idle'
+  | 'checking'
+  | 'downloading'
+  | 'ready'
+  | 'installing'
+  | 'latest'
+  | 'error';
+
+export interface UpdateStatus {
+  phase: UpdatePhase;
+  version: string;
+  received: number;
+  total: number;
+  message: string;
+}
+
 interface Props {
   services: ServiceInfo[];
   onNotify: (message: string, isError?: boolean) => void;
   checkingHealth: boolean;
   onRecheck: () => void;
   onCheckUpdate: () => Promise<void> | void;
+  onInstallUpdate: () => Promise<void> | void;
+  updateStatus: UpdateStatus;
+  availableVersion: string;
+  updateAvailable: boolean;
   notice: string;
   error: string;
   onDismiss: () => void;
+}
+
+function formatBytes(bytes: number) {
+  if (!bytes) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatReleaseDate(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
 }
 
 export default function SettingsView({
@@ -32,20 +70,27 @@ export default function SettingsView({
   checkingHealth,
   onRecheck,
   onCheckUpdate,
+  onInstallUpdate,
+  updateStatus,
+  availableVersion,
+  updateAvailable,
   notice,
   error,
   onDismiss,
 }: Props) {
   const [version, setVersion] = useState('');
+  const [releasedAt, setReleasedAt] = useState('');
   const [metaError, setMetaError] = useState('');
-  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
         const meta = await api.getMeta();
-        if (!cancelled) setVersion(meta.version);
+        if (!cancelled) {
+          setVersion(meta.version);
+          setReleasedAt(meta.released_at ?? '');
+        }
       } catch {
         if (!cancelled) setMetaError('版本读取失败');
       }
@@ -58,13 +103,78 @@ export default function SettingsView({
   const healthy = services.filter(item => item.status === 'healthy').length;
   const allHealthy = services.length > 0 && healthy === services.length;
 
-  const handleUpdateClick = async () => {
-    if (updating) return;
-    setUpdating(true);
-    try {
-      await onCheckUpdate();
-    } finally {
-      setUpdating(false);
+  const busy =
+    updateStatus.phase === 'checking' ||
+    updateStatus.phase === 'downloading' ||
+    updateStatus.phase === 'installing' ||
+    updateStatus.phase === 'ready';
+  const progress =
+    updateStatus.total > 0
+      ? Math.min(100, Math.round((updateStatus.received / updateStatus.total) * 100))
+      : null;
+
+  const renderUpdateStatus = () => {
+    switch (updateStatus.phase) {
+      case 'checking':
+        return <div className="settings-update-line">正在检查更新…</div>;
+      case 'downloading':
+        return (
+          <>
+            <div className="settings-update-line">
+              <span>正在下载 v{updateStatus.version}…</span>
+              <span className="settings-update-pct">
+                {progress !== null ? `${progress}%` : formatBytes(updateStatus.received)}
+              </span>
+            </div>
+            <div className={`settings-progress ${progress === null ? 'indeterminate' : ''}`}>
+              <span style={progress !== null ? { width: `${progress}%` } : undefined} />
+            </div>
+            <div className="settings-update-meta">
+              {updateStatus.total > 0
+                ? `${formatBytes(updateStatus.received)} / ${formatBytes(updateStatus.total)}`
+                : '正在获取下载大小…'}
+            </div>
+          </>
+        );
+      case 'ready':
+        return (
+          <>
+            <div className="settings-update-line">
+              <span>新版本 v{updateStatus.version} 已下载</span>
+            </div>
+            <p className="settings-update-note">安装完成后应用将自动重启。</p>
+            <div className="settings-update-actions">
+              <button className="btn-primary" type="button" onClick={() => void onInstallUpdate()}>
+                安装并重启
+              </button>
+            </div>
+          </>
+        );
+      case 'installing':
+        return (
+          <>
+            <div className="settings-update-line">正在安装更新…</div>
+            <div className="settings-progress indeterminate">
+              <span />
+            </div>
+            <p className="settings-update-note">应用即将自动重启。</p>
+          </>
+        );
+      case 'latest':
+        return (
+          <div className="settings-update-line">
+            <span>当前已是最新版本</span>
+            <span className="settings-update-badge">已是最新</span>
+          </div>
+        );
+      case 'error':
+        return <div className="settings-update-line">{updateStatus.message || '检查更新失败'}</div>;
+      default:
+        return availableVersion ? (
+          <div className="settings-update-line">
+            可更新至 v{availableVersion}，点击版本号后的刷新图标下载
+          </div>
+        ) : null;
     }
   };
 
@@ -75,7 +185,7 @@ export default function SettingsView({
           <IconGear size={20} />
           设置
         </h1>
-        <p>服务连通性、版本更新与本地数据管理</p>
+        <p>服务连通性、服务连接、版本更新与本地数据管理</p>
       </header>
 
       {(notice || error) && (
@@ -128,76 +238,58 @@ export default function SettingsView({
         </div>
       </section>
 
-      {/* 其余三项：一行三列 */}
+      <ConnectionSettingsCard />
+
+      {/* 数据与备份、关于（含软件更新） */}
       <div className="settings-row">
-        <section className="settings-card settings-card-update">
-          <div className="settings-card-head">
-            <button
-              className={`settings-card-icon as-button ${updating ? 'busy' : ''}`}
-              type="button"
-              onClick={() => void handleUpdateClick()}
-              disabled={updating}
-              title="点击检查更新"
-              aria-label="检查更新"
-            >
-              {updating ? <span className="settings-spinner" aria-hidden="true" /> : <IconRefresh size={18} />}
-            </button>
-            <div className="settings-card-heading">
-              <h2>软件更新</h2>
-              <p>点击图标检查新版本</p>
-            </div>
-          </div>
+        <StorageSettingsCard />
 
-          <div className="settings-kv">
-            <span>当前版本</span>
-            <strong>{version ? `v${version}` : metaError || '读取中…'}</strong>
-          </div>
-        </section>
-
-        <section className="settings-card">
-          <div className="settings-card-head">
-            <span className="settings-card-icon" aria-hidden="true">
-              <IconDrive size={18} />
-            </span>
-            <div className="settings-card-heading">
-              <h2>数据与备份</h2>
-              <p>本地数据目录</p>
-            </div>
-          </div>
-
-          <div className="settings-kv">
-            <span>数据目录</span>
-            <code>~/.slp-workbench</code>
-          </div>
-          <p className="settings-hint">
-            数据全部保存在本机。备份与恢复尚未接入界面，当前请手动复制该目录。
-          </p>
-        </section>
-
-        <section className="settings-card">
+        <section className="settings-card settings-card-about">
           <div className="settings-card-head">
             <span className="settings-card-icon" aria-hidden="true">
               <IconInfo size={18} />
             </span>
             <div className="settings-card-heading">
               <h2>关于</h2>
-              <p>版本与构建</p>
             </div>
           </div>
 
           <div className="settings-kv">
             <span>应用版本</span>
-            <strong>{version ? `v${version}` : '—'}</strong>
+            <div className="settings-version-value">
+              <strong>{version ? `v${version}` : metaError || '读取中…'}</strong>
+              <button
+                className={`settings-update-btn ${busy ? 'busy' : ''} ${updateAvailable ? 'has-update' : ''}`}
+                type="button"
+                onClick={() => void onCheckUpdate()}
+                disabled={busy}
+                title={updateAvailable ? '发现新版本，点击更新' : '检查更新'}
+                aria-label="检查软件更新"
+              >
+                {updateStatus.phase === 'checking' ||
+                updateStatus.phase === 'downloading' ||
+                updateStatus.phase === 'installing' ? (
+                  <span className="settings-spinner" aria-hidden="true" />
+                ) : updateAvailable ? (
+                  <IconUpgrade size={14} />
+                ) : (
+                  <IconRefresh size={14} />
+                )}
+              </button>
+            </div>
           </div>
           <div className="settings-kv">
-            <span>构建类型</span>
-            <strong>本地开发版</strong>
+            <span>发布日期</span>
+            <strong>{releasedAt ? formatReleaseDate(releasedAt) : '—'}</strong>
           </div>
+
+          {(updateStatus.phase !== 'idle' || availableVersion) && (
+            <div className={`settings-update-box ${updateStatus.phase}`} role="status" aria-live="polite">
+              {renderUpdateStatus()}
+            </div>
+          )}
         </section>
       </div>
-
-      <ModelSettingsCard onNotify={onNotify} />
-      <ICloudCard onNotify={onNotify} />
     </div>
   );
 }

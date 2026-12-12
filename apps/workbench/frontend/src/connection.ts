@@ -40,6 +40,92 @@ export function saveConnection(config: ConnectionConfig): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
 }
 
+export interface ConnectionInfo {
+  ok: boolean;
+  message: string;
+  device: string;
+  version: string;
+  latencyMs: number;
+}
+
+function internalToken(): string {
+  if (typeof document !== 'undefined') {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="slp-token"]');
+    if (meta?.getAttribute('content')) return meta.getAttribute('content') ?? '';
+  }
+  if (typeof window === 'undefined') return '';
+  return (
+    localStorage.getItem(LOCAL_TOKEN_KEY) ||
+    ((import.meta.env.VITE_SLP_TOKEN as string | undefined) ?? '')
+  );
+}
+
+/** 探测连接并返回服务器设备名、版本与延迟。 */
+export async function inspectConnection(config: ConnectionConfig): Promise<ConnectionInfo> {
+  const failed = (message: string, latencyMs = 0): ConnectionInfo => ({
+    ok: false,
+    message,
+    device: '',
+    version: '',
+    latencyMs,
+  });
+
+  if (config.mode === 'remote' && !config.remoteBase.trim()) {
+    return failed('请填写远程后端地址');
+  }
+  if (isTauri() && config.mode === 'remote' && !config.token.trim()) {
+    return failed('远程模式需要填写访问令牌');
+  }
+
+  const base = isTauri()
+    ? config.mode === 'remote'
+      ? config.remoteBase.trim().replace(/\/+$/, '')
+      : LOCAL_BASE
+    : '';
+  const headers: HeadersInit = {};
+  const token = config.mode === 'remote' ? config.token.trim() : internalToken();
+  if (token) {
+    headers['X-SLP-Token'] = token;
+  }
+
+  const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch(`${base}/api/meta`, { headers, signal: controller.signal });
+    const latencyMs = Math.round(
+      (typeof performance !== 'undefined' ? performance.now() : Date.now()) - started,
+    );
+    if (response.status === 401 || response.status === 403) {
+      return failed('令牌无效或缺失（远程模式需配置访问令牌）', latencyMs);
+    }
+    if (!response.ok) return failed(`后端返回 ${response.status}`, latencyMs);
+    const data = (await response.json()) as { version?: string; device?: string };
+    if (!data.version) return failed('后端响应异常', latencyMs);
+    return {
+      ok: true,
+      message: '',
+      device:
+        typeof data.device === 'string' ? data.device.replace(/\.local$/i, '') : '',
+      version: data.version,
+      latencyMs,
+    };
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return failed('连接超时：请确认后端已启动、Tailscale 已连接');
+    }
+    return failed('无法连接到后端：请检查地址、端口与网络');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 探测候选配置是否可用；返回空串表示成功。 */
+export async function probeConnection(config: ConnectionConfig): Promise<string> {
+  const info = await inspectConnection(config);
+  return info.ok ? '' : info.message;
+}
+
 export function clearConnection(): void {
   localStorage.removeItem(STORAGE_KEY);
 }

@@ -55,7 +55,7 @@ test.describe('期限与任务联动', () => {
     );
 
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click();
+    await page.locator('.sidebar-v2-nav-item[data-label="工具"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '期限中心' }).click();
 
     const linked = page.locator('.deadlines-item', { hasText: '提交证据' });

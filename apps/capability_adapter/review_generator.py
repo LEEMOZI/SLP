@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, Field, field_validator
 
+from .agents import skills_prompt
 from .retrieval import search as retrieval_search
 from .summarizer import SummarySettings
 
@@ -334,7 +335,7 @@ class ReviewGenerator:
                         "messages": [
                             {
                                 "role": "system",
-                                "content": "你是一名资深中国执业律师，专长合同审查。",
+                                "content": "你是一名资深中国执业律师，专长合同审查。" + skills_prompt(),
                             },
                             {"role": "user", "content": prompt},
                         ],

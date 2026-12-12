@@ -47,6 +47,111 @@ def test_answers_with_selected_model(client, monkeypatch):
     assert captured["model"]
 
 
+def test_history_model_and_attachments_forwarded(client, monkeypatch):
+    captured = {}
+
+    class _Client:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None, timeout=None):
+            captured["payload"] = json
+            return _FakeResponse({"choices": [{"message": {"content": "收到"}}]})
+
+    monkeypatch.setattr(module.httpx, "AsyncClient", lambda: _Client())
+
+    body = client.post(
+        "/api/help/chat",
+        json={
+            "question": "继续说明",
+            "mode": "local",
+            "model": "custom-model",
+            "history": [
+                {"role": "user", "content": "上一问"},
+                {"role": "assistant", "content": "上一答"},
+            ],
+            "attachments": [{"name": "note.txt", "text": "附件正文"}],
+        },
+    ).json()
+
+    assert body["model"] == "custom-model"
+    messages = captured["payload"]["messages"]
+    assert [item["role"] for item in messages] == ["system", "user", "assistant", "user"]
+    assert "上一问" in messages[1]["content"]
+    assert "上一答" in messages[2]["content"]
+    assert "附件正文" in messages[3]["content"]
+
+
+def test_agent_system_prompt_and_context_forwarded(client, monkeypatch):
+    captured = {}
+
+    class _Client:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, headers=None, json=None, timeout=None):
+            captured["payload"] = json
+            return _FakeResponse({"choices": [{"message": {"content": "收到"}}]})
+
+    monkeypatch.setattr(module.httpx, "AsyncClient", lambda: _Client())
+
+    body = client.post(
+        "/api/help/chat",
+        json={
+            "question": "执行法规检索",
+            "mode": "local",
+            "system_prompt": "你是法规检索 Agent。",
+            "context": "关联案件：测试案件",
+        },
+    ).json()
+
+    assert body["answer"] == "收到"
+    system_message = captured["payload"]["messages"][0]["content"]
+    assert "法规检索 Agent" in system_message
+    assert "测试案件" in system_message
+
+
+def test_attachment_upload_extracts_text(client):
+    response = client.post(
+        "/api/help/attachments",
+        files={"file": ("note.txt", b"hello attachment", "text/plain")},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "note.txt"
+    assert body["text"] == "hello attachment"
+
+
+def test_attachment_upload_reports_unreadable_docx(client):
+    response = client.post(
+        "/api/help/attachments",
+        files={
+            "file": (
+                "broken.docx",
+                b"not a zip",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+    assert response.status_code == 400
+    assert "DOCX 读取失败" in response.json()["detail"]
+
+
+def test_attachment_upload_notes_unsupported_type(client):
+    response = client.post(
+        "/api/help/attachments",
+        files={"file": ("photo.png", b"\x89PNG", "image/png")},
+    )
+    assert response.status_code == 200
+    assert "暂不支持" in response.json()["text"]
+
+
 def test_model_failure_returns_503(client, monkeypatch):
     class _Client:
         async def __aenter__(self):

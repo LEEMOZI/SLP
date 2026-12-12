@@ -153,6 +153,35 @@ await app.state.task_service.create_task(
 
 长时间循环应在每轮调用 `await context.checkpoint()`。只有具备确定总量和已完成量时才向 `report` 传入 `progress`；中间结果可通过 `result` 保存，以便取消或异常时保留。
 
+## Agent Runtime（LangGraph）
+
+工作台已接入 LangGraph 作为 Agent 工作流运行时，当前提供「结构化合同审查」：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/reviews/{review_id}/agent-generate` | 创建 Agent 合同审查任务（`task_type=agent_review`） |
+| GET | `/api/reviews/{review_id}/agent-run` | 该审查最近一次 Agent 运行、状态与事件 |
+| POST | `/api/litigation-docs/{doc_id}/agent-generate` | 创建 Agent 法律文书起草任务（`task_type=agent_litigation`） |
+| GET | `/api/litigation-docs/{doc_id}/agent-run` | 该文书最近一次 Agent 运行、状态与事件 |
+| GET | `/api/agent-runs` | 运行列表 + 状态统计（status/workflow/case_id/limit/offset） |
+| GET | `/api/agent-runs/{run_id}` | 运行详情、状态与事件 |
+| GET | `/api/agent-runs/{run_id}/events` | 运行事件列表 |
+| POST | `/api/agent-runs/{run_id}/resume` | 审批恢复：`approve` / `reject`（按 workflow 分发） |
+
+合同审查按「解析条款锚点 → 检索法条 → 模型结构化输出 → SLP 业务校验 → 组合报告 → 写入 draft → 审批门」执行；法律文书起草按「加载文书输入 → 检索法条 → 结构化起草 → 校验/修复 → 确定性组装 → 写入 draft → 审批门」执行。默认 `SLP_AGENT_REQUIRE_APPROVAL=1`：草稿保存后任务进入 `partial`、运行进入 `waiting_approval`；律师在合同审查或法律文书面板的 Agent 卡片中「确认并采用」（调用现有确认校验）或「驳回」。也可直接使用对应的 `confirm` 端点，确认后会把等待中的 Agent 运行标记为 `approved`。模型调用统一经过 Capability Adapter 的 `POST /v1/agent/structured`，工作台不直连 LM Studio。
+
+结构化输出模式由 `SLP_AGENT_STRUCTURED_MODE` 控制（`prompt` / `json_object` / `json_schema` / `auto`，默认 `prompt`）；schema 与业务校验的修复次数分别由 `SLP_AGENT_SCHEMA_REPAIR_ATTEMPTS`、`SLP_AGENT_VALIDATION_REPAIR_ATTEMPTS` 控制（默认 1）；送入模型的合同字符上限由 `SLP_AGENT_MAX_CLAUSE_CHARS` 控制（默认 40,000）；审批门由 `SLP_AGENT_REQUIRE_APPROVAL` 控制（默认 1，设为 0 关闭）。运行记录与 checkpoint 分别写入数据目录下的 `agent_runtime.db`、`agent_checkpoints.db`。
+
+侧栏「助手」域新增「Agent 运行」页面：按状态/工作流/案件筛选运行，查看事件时间线、校验警告，直接确认或驳回等待中的草稿，并可跳转到对应案件的合同审查/法律文书起草模块；支持分页加载、勾选等待审批运行、全选与批量通过/驳回。Agent 进入等待审批时会写入通知中心，审批后对应通知自动标记已读/完成。
+
+期限中心新增「同步提醒」，调用 `/api/reminders/check-and-notify` 将期限/任务同步到通知中心并刷新角标；Tauri 桌面端在有新增提醒时会发送 macOS 系统通知（浏览器预览静默降级，首次使用需系统授权）。模型配置、Agent 参数更新/恢复默认会写入 `audit_logs`，审计页可直接筛选查看。
+
+模型设置页下方新增「Agent 运行框架」卡片，可调整上述参数、文书情境上限、法条检索条数与输出 token 上限；参数保存在 `app_settings`（key=`agent_runtime`），保存后无需重启即可对新任务生效。API：`GET/PUT /api/settings/agent-runtime`、`POST /api/settings/agent-runtime/reset`。
+
+助手页 Agent Workspace 的配置与任务历史也已后端化：`GET /api/agent-workspace`、`PUT /api/agent-workspace/configs/{agent_id}`、`POST /api/agent-workspace/tasks`、`DELETE /api/agent-workspace/tasks/{task_id}`。前端保留 localStorage 作为离线缓存，首次进入自动 hydration 并把旧本地数据迁移到后端。
+
+完整架构、校验规则、安全边界与后续阶段见 `docs/design/AGENT_RUNTIME.md`。
+
 ## 隔离演示联调
 
 演示执行器和 `POST /api/demo/tasks` 仅在 `SLP_WORKBENCH_ENABLE_TASK_DEMO=1` 时注册。必须使用独立 `/tmp` 数据库，不得对正式开发库开启：

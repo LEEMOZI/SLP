@@ -20,8 +20,7 @@ export const CASE_CATEGORIES: CategoryNode[] = [
     value: 'LITIGATION_CASE',
     label: '诉讼案件',
     children: [
-      { value: 'CIVIL', label: '民事诉讼' },
-      { value: 'COMMERCIAL', label: '商事诉讼' },
+      { value: 'CIVIL_COMMERCIAL', label: '民商诉讼' },
       { value: 'ADMINISTRATIVE', label: '行政诉讼' },
       { value: 'CRIMINAL', label: '刑事诉讼' },
     ],
@@ -43,6 +42,7 @@ export function categoryLabel(value?: string | null): string {
 
 export function subcategoryLabel(value?: string | null): string {
   if (!value) return '';
+  if (value === 'CIVIL' || value === 'COMMERCIAL') return '民商诉讼';
   for (const node of CASE_CATEGORIES) {
     const hit = node.children.find(child => child.value === value);
     if (hit) return hit.label;

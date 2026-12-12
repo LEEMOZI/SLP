@@ -171,6 +171,15 @@ jobs:
             --hidden-import apps.workbench.backend \
             --hidden-import apps.workbench.backend.app \
             --collect-all apps.workbench.backend \
+            --collect-all langgraph \
+            --collect-all langgraph_sdk \
+            --collect-all langchain_core \
+            --copy-metadata langgraph \
+            --copy-metadata langchain-core \
+            --copy-metadata langgraph-checkpoint \
+            --copy-metadata langgraph-checkpoint-sqlite \
+            --copy-metadata langgraph-sdk \
+            --hidden-import aiosqlite \
             --collect-data docx_editor \
             apps/workbench/scripts/slp_workbench_entry.py
 

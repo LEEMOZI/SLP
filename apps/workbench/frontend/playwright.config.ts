@@ -16,10 +16,15 @@ import { defineConfig, devices } from '@playwright/test';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../../..');
 const backendDataDir = path.join(os.tmpdir(), 'slp-playwright-data');
+const backendStorageConfig = path.join(backendDataDir, `storage-${Date.now()}.json`);
+const backendMaterialRoot = path.join(backendDataDir, 'files', 'cases');
+fs.mkdirSync(backendMaterialRoot, { recursive: true });
 
 const BACKEND_PORT = process.env.SLP_E2E_BACKEND_PORT || '8791';
+const ADAPTER_PORT = process.env.SLP_E2E_ADAPTER_PORT || '8792';
 const FRONTEND_PORT = process.env.SLP_E2E_FRONTEND_PORT || '5174';
 const BACKEND_URL = `http://127.0.0.1:${BACKEND_PORT}`;
+const ADAPTER_URL = `http://127.0.0.1:${ADAPTER_PORT}`;
 const FRONTEND_URL = `http://127.0.0.1:${FRONTEND_PORT}`;
 
 /** 本机是 venv/，CI 是 .venv/：取存在的那个，直接调用其 python，避免依赖 shell activate */
@@ -30,6 +35,9 @@ const pythonBin = ['.venv', 'venv']
 const backendCommand = pythonBin
   ? `"${pythonBin}" -m uvicorn apps.workbench.backend.app:app --host 127.0.0.1 --port ${BACKEND_PORT}`
   : `python3 -m uvicorn apps.workbench.backend.app:app --host 127.0.0.1 --port ${BACKEND_PORT}`;
+const adapterCommand = pythonBin
+  ? `"${pythonBin}" -m uvicorn apps.capability_adapter.app:app --host 127.0.0.1 --port ${ADAPTER_PORT}`
+  : `python3 -m uvicorn apps.capability_adapter.app:app --host 127.0.0.1 --port ${ADAPTER_PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -58,11 +66,31 @@ export default defineConfig({
 
   webServer: [
     {
+      // 隔离测试 sidecar：材料解析走真实 adapter，不依赖 8790 开发服务
+      command: adapterCommand,
+      cwd: repoRoot,
+      env: {
+        SLP_CAPABILITY_ADAPTER_TOKEN: '',
+        SLP_WORKBENCH_MATERIAL_ROOT: backendMaterialRoot,
+        SLP_WORKBENCH_DATA_DIR: backendDataDir,
+        SLP_WORKBENCH_DISABLE_AUTO_BACKUP: '1',
+      },
+      url: `${ADAPTER_URL}/v1/capabilities`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+    {
       command: backendCommand,
       cwd: repoRoot,
       env: {
         SLP_WORKBENCH_TOKEN: '',
         SLP_WORKBENCH_DATA_DIR: backendDataDir,
+        SLP_STORAGE_CONFIG_FILE: backendStorageConfig,
+        SLP_WORKBENCH_DISABLE_AUTO_BACKUP: '1',
+        SLP_CAPABILITY_ADAPTER_URL: ADAPTER_URL,
+        SLP_CAPABILITY_ADAPTER_TOKEN: '',
         // 安全网关默认只放行 8780；E2E 用独立端口必须显式加入白名单
         SLP_WORKBENCH_ALLOWED_HOSTS: `127.0.0.1:${BACKEND_PORT},localhost:${BACKEND_PORT},127.0.0.1,localhost`,
       },

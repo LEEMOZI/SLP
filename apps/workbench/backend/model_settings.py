@@ -148,7 +148,7 @@ def public_state(state: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def test_connection(profile: dict[str, Any]) -> dict[str, Any]:
+def test_connection(profile: dict[str, Any], timeout: float = 5.0) -> dict[str, Any]:
     base = str(profile.get("base_url") or "").rstrip("/")
     if not base:
         return {"ok": False, "message": "未配置 base_url", "models": []}
@@ -157,7 +157,7 @@ def test_connection(profile: dict[str, Any]) -> dict[str, Any]:
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     try:
-        response = httpx.get(f"{base}/models", headers=headers, timeout=5.0)
+        response = httpx.get(f"{base}/models", headers=headers, timeout=timeout)
         response.raise_for_status()
         payload = response.json()
     except httpx.HTTPError as error:

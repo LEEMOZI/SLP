@@ -70,6 +70,14 @@ def test_home_aggregates_cases_consultations_and_counts(client, repository):
     }
     assert [service["name"] for service in body["services"]["services"]] == ["stub"]
 
+    todo = client.get("/api/home/items", params={"kind": "todo", "limit": 3}).json()["items"]
+    assert [(item["id"], item["status"]) for item in todo] == [("material:m1", "解析失败")]
+    active = client.get("/api/home/items", params={"kind": "active"}).json()["items"]
+    assert [(item["id"], item["status"]) for item in active] == [("task:t1", "执行中")]
+    review = client.get("/api/home/items", params={"kind": "review"}).json()["items"]
+    assert [(item["id"], item["item_type"]) for item in review] == [("summary:s1", "研究摘要")]
+    assert client.get("/api/home/items", params={"kind": "unknown"}).status_code == 422
+
 
 def test_home_excludes_archived_cases_and_converted_consultations(client):
     case = client.post("/api/cases", json={"name": "首页归档案件"}).json()

@@ -14,7 +14,7 @@ async function openCase(page: Page, name: string) {
   await expect(page.locator('.case-workspace')).toBeVisible();
 }
 
-const CASE_TOOLS = ['材料管理', '智能检索', '研究摘要', '合同审查', '诉讼文书', '案件事实', '模板任务'];
+const CASE_TOOLS = ['智能检索', '法规检索', '案例检索', '文件起草', '文件修改', '材料分析'];
 
 test.describe('选中案件后的工具面板', () => {
   for (const tool of CASE_TOOLS) {
@@ -22,17 +22,160 @@ test.describe('选中案件后的工具面板', () => {
       const { name } = await createCase(page, `工具验收-${tool}`);
       await openCase(page, name);
 
-      await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click(); // 案件工具域
+      await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click(); // 案件工具域
       await page.locator('.sidebar-v2-secondary-item', { hasText: tool }).click();
 
-      // 有案上下文条 + 具体面板必须出现（而不是空白页）
-      await expect(page.locator('.case-context-bar')).toBeVisible();
+      await expect(page.locator('.agent-workspace')).toBeVisible();
+      await expect(page.locator('.agent-workspace-head h2')).toHaveText(tool);
       await expect(page.locator('.view-error')).toHaveCount(0);
-      const content = page.locator('.view-content-inner');
-      await expect(content).toBeVisible();
-      await expect(content.locator('*')).not.toHaveCount(0);
+      await expect(page.locator('.agent-card')).toHaveCount(2);
     });
   }
+  test('Agent 工作区包含配置、任务参数与历史任务，执行进入问答页', async ({ page }) => {
+    const { name } = await createCase(page, 'Agent 工作区验收');
+    await openCase(page, name);
+    await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '智能检索' }).click();
+
+    await expect(page.locator('.agent-workspace')).toBeVisible();
+    await expect(page.locator('.agent-card')).toHaveCount(2);
+    await expect(page.locator('.agent-workspace-head h2')).toHaveText('智能检索');
+    await expect(page.locator('#agent-history-title')).toHaveText('历史任务');
+    await expect(page.locator('.agent-param-grid')).toBeVisible();
+    await expect(page.locator('.agent-composer')).toBeVisible();
+    await expect(page.locator('.agent-param-grid')).not.toContainText('关联案件');
+
+    const caseBind = page.locator('.agent-case-bind');
+    await expect(caseBind).toBeVisible();
+    await expect(caseBind).toContainText('关联案件');
+    await expect(caseBind.locator('svg')).toBeVisible();
+    await expect(caseBind.locator('span')).toHaveCSS('font-size', '11px');
+    await expect(caseBind.locator('select')).toHaveCount(0);
+    const bindBox = await caseBind.boundingBox();
+    const settingsBox = await page.locator('.agent-settings-btn').boundingBox();
+    expect(bindBox).not.toBeNull();
+    expect(settingsBox).not.toBeNull();
+    expect(bindBox!.x + bindBox!.width).toBeLessThanOrEqual(settingsBox!.x);
+
+    await caseBind.click();
+    const caseDialog = page.locator('.case-bind-dialog');
+    await expect(caseDialog).toBeVisible();
+    await expect(caseDialog.locator('.case-bind-option', { hasText: '不关联案件' })).toBeVisible();
+    const caseOption = caseDialog.locator('.case-bind-option', { hasText: name });
+    await expect(caseOption).toBeVisible();
+    await caseOption.locator('input').check();
+    await caseDialog.getByRole('button', { name: '确定关联' }).click();
+    await expect(caseDialog).toHaveCount(0);
+    await expect(caseBind).toHaveAttribute('title', `当前：${name}`);
+
+    await page.locator('.agent-settings-btn').click();
+    const dialog = page.locator('.agent-config-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('默认模型');
+    await expect(dialog).toContainText('权限模式');
+    await expect(dialog).toContainText('系统提示词');
+    await expect(dialog).toContainText('MCP 配置');
+    await expect(dialog).toContainText('Skills 配置');
+    await dialog.locator('.agent-system-prompt textarea').fill('测试系统提示词');
+    await dialog.getByRole('button', { name: '保存参数' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.agent-main-card .agent-save-hint')).toContainText('参数已保存');
+
+    await page.locator('.agent-param-grid textarea').fill('试用期解除劳动合同');
+    await page.locator('.agent-composer textarea').fill('重点关注赔偿标准');
+    await page.route('**/api/help/chat', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ answer: 'Agent 已执行', mode: '本地模型', model: 'test-model' }),
+      }),
+    );
+    await page.locator('.agent-composer-send').click();
+
+    await expect(page.locator('.agent-chat-page')).toBeVisible();
+    await expect(page.locator('.agent-chat-title h2')).toHaveText('智能检索');
+    await expect(page.locator('.agent-chat-message.user .agent-chat-bubble').first()).toContainText(
+      '补充要求：重点关注赔偿标准',
+    );
+    await expect(page.locator('.agent-chat-message.assistant').last()).toContainText('Agent 已执行');
+    await page.locator('.agent-chat-back').click();
+
+    await expect(page.locator('.agent-workspace')).toBeVisible();
+    await expect(page.locator('.agent-history-item').first()).toBeVisible();
+  });
+
+  test('关联案件列表支持分页，翻页组件位于底部按钮左侧', async ({ page }) => {
+    for (let index = 0; index < 12; index += 1) {
+      await createCase(page, `关联分页-${index}`);
+    }
+    await page.goto('/');
+    await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '智能检索' }).click();
+    await page.locator('.agent-case-bind').click();
+
+    const dialog = page.locator('.case-bind-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.case-bind-option').first()).toContainText('不关联案件');
+    await expect(dialog.locator('.case-bind-page-size select')).toHaveValue('10');
+    await expect(dialog.locator('.case-bind-page-size option')).toHaveText(['10', '20', '50']);
+    await expect(dialog.locator('.case-bind-page-info')).toContainText('/');
+
+    const paginationBox = await dialog.locator('.case-bind-pagination').boundingBox();
+    const actionsBox = await dialog.locator('.dialog-actions').boundingBox();
+    expect(paginationBox).not.toBeNull();
+    expect(actionsBox).not.toBeNull();
+    expect(paginationBox!.x + paginationBox!.width).toBeLessThan(actionsBox!.x);
+
+    const next = dialog.locator('.case-bind-page-btn[aria-label="下一页"]');
+    await expect(next).toBeEnabled();
+    await next.click();
+    const pageCases = dialog.locator('.case-bind-option').filter({ hasNotText: '不关联案件' });
+    await expect(pageCases.first()).toBeVisible();
+    await pageCases.first().locator('input').check();
+    const picked = (await pageCases.first().locator('strong').textContent())?.trim() ?? '';
+    await dialog.getByRole('button', { name: '确定关联' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.agent-case-bind')).toHaveAttribute('title', `当前：${picked}`);
+  });
+
+  test('未选案件时七个 Agent 工作区仍完整显示', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
+    for (const tool of ['智能检索', '法规检索', '案例检索', '文件起草', '文件修改', '材料分析', '法律咨询']) {
+      await page.locator('.sidebar-v2-secondary-item', { hasText: tool }).click();
+      await expect(page.locator('.agent-workspace')).toBeVisible();
+      await expect(page.locator('.agent-card')).toHaveCount(2);
+      await expect(page.locator('.agent-workspace-head h2')).toHaveText(tool);
+      await expect(page.locator('.agent-param-grid')).toBeVisible();
+      await expect(page.locator('#agent-history-title')).toHaveText('历史任务');
+      await expect(page.locator('.agent-settings-btn')).toBeVisible();
+    }
+  });
+
+  test('Agent 页面不再显示原专业工作台', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
+
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '智能检索' }).click();
+    await expect(page.locator('.agent-workspace')).toBeVisible();
+    await expect(page.locator('.search-panel')).toHaveCount(0);
+
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '文件起草' }).click();
+    await expect(page.locator('.agent-workspace')).toBeVisible();
+    await expect(page.locator('.litigation-panel')).toHaveCount(0);
+
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '文件修改' }).click();
+    await expect(page.locator('.agent-workspace')).toBeVisible();
+    await expect(page.locator('.contract-module')).toHaveCount(0);
+
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '材料分析' }).click();
+    await expect(page.locator('.agent-workspace')).toBeVisible();
+    await expect(page.locator('.research-panel')).toHaveCount(0);
+
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '法律咨询' }).click();
+    await expect(page.locator('.agent-workspace')).toBeVisible();
+    await expect(page.locator('.consultations-main')).toHaveCount(0);
+  });
 });
 
 test.describe('期限中心闭环', () => {
@@ -41,7 +184,7 @@ test.describe('期限中心闭环', () => {
     const title = `E2E 举证期限-${Date.now()}`;
 
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[data-label="管理"]').click(); // 管理域
+    await page.locator('.sidebar-v2-nav-item[data-label="工具"]').click(); // 工具域
     await page.locator('.sidebar-v2-secondary-item', { hasText: '期限中心' }).click();
     await expect(page.locator('.deadlines-main')).toBeVisible();
 

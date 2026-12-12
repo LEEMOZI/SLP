@@ -1,4 +1,4 @@
-/** 顶栏法律格言：紧邻 APP 图标，每 30 秒轮换一条 */
+/** 顶栏法律格言：未选中案件时居中显示，每 30 秒轮换一条 */
 
 import { useEffect, useState } from 'react';
 import { LEGAL_QUOTES } from './legalQuotes';

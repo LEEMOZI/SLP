@@ -1,0 +1,176 @@
+"""存储设置：数据目录切换与本地/远程备份配置。"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+
+import pytest
+
+from apps.workbench.backend import storage_settings
+
+
+@pytest.fixture(autouse=True)
+def _isolate_config(tmp_path, monkeypatch):
+    monkeypatch.setenv("SLP_STORAGE_CONFIG_FILE", str(tmp_path / "storage.json"))
+    monkeypatch.delenv("SLP_WORKBENCH_DATA_DIR", raising=False)
+
+
+def test_get_returns_runtime_dir_and_defaults(client, tmp_path):
+    body = client.get("/api/settings/storage").json()
+    assert body["data_dir"] == str(tmp_path)
+    assert body["data_dir_next"] == str(storage_settings.DEFAULT_DATA_DIR)
+    assert body["env_override"] is False
+    assert body["backup"]["local_dir"] == str(storage_settings.DEFAULT_BACKUP_DIR)
+    assert body["backup"]["remote_enabled"] is False
+
+
+def test_update_backup_persists(client, tmp_path):
+    local = tmp_path / "backups"
+    remote = tmp_path / "nas"
+    response = client.put(
+        "/api/settings/storage/backup",
+        json={
+            "local_dir": str(local),
+            "auto_enabled": True,
+            "remote_enabled": True,
+            "remote_kind": "nas",
+            "remote_dir": str(remote),
+        },
+    )
+    assert response.status_code == 200
+    backup = response.json()["backup"]
+    assert backup["local_dir"] == str(local)
+    assert backup["auto_enabled"] is True
+    assert backup["remote_enabled"] is True
+    assert backup["remote_kind"] == "nas"
+    assert backup["remote_dir"] == str(remote)
+
+    body = client.get("/api/settings/storage").json()
+    assert body["backup"] == backup
+    stored = json.loads((tmp_path / "storage.json").read_text(encoding="utf-8"))
+    assert stored["backup"]["remote_dir"] == str(remote)
+
+
+def test_manual_backup_creates_snapshot(client, tmp_path):
+    local = tmp_path / "backups"
+    client.put(
+        "/api/settings/storage/backup",
+        json={"local_dir": str(local), "auto_enabled": False, "remote_enabled": False},
+    )
+    response = client.post("/api/settings/storage/backup-now")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"].startswith("workbench-")
+    assert (local / body["name"]).exists()
+    assert body["size_bytes"] > 0
+
+    connection = sqlite3.connect(local / body["name"])
+    try:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    finally:
+        connection.close()
+
+
+def test_auto_backup_runs_once_per_day(client, tmp_path):
+    local = tmp_path / "backups"
+    client.put(
+        "/api/settings/storage/backup",
+        json={"local_dir": str(local), "auto_enabled": True, "remote_enabled": False},
+    )
+    first = storage_settings.auto_backup_if_due(tmp_path)
+    assert first is not None
+    assert (local / first["name"]).exists()
+    assert storage_settings.auto_backup_if_due(tmp_path) is None
+
+
+def test_auto_backup_skips_when_disabled(client, tmp_path):
+    local = tmp_path / "backups"
+    client.put(
+        "/api/settings/storage/backup",
+        json={"local_dir": str(local), "auto_enabled": False, "remote_enabled": False},
+    )
+    assert storage_settings.auto_backup_if_due(tmp_path) is None
+
+
+def test_backup_requires_remote_dir_when_enabled(client, tmp_path):
+    response = client.put(
+        "/api/settings/storage/backup",
+        json={
+            "local_dir": str(tmp_path / "backups"),
+            "remote_enabled": True,
+            "remote_kind": "cloud",
+            "remote_dir": "",
+        },
+    )
+    assert response.status_code == 400
+
+    response = client.put(
+        "/api/settings/storage/backup",
+        json={"local_dir": "relative/backups"},
+    )
+    assert response.status_code == 400
+
+
+def test_change_data_dir_copies_data(client, tmp_path):
+    sample = tmp_path / "files" / "cases" / "sample.txt"
+    sample.parent.mkdir(parents=True)
+    sample.write_text("hello", encoding="utf-8")
+
+    target = tmp_path.parent / f"{tmp_path.name}-new"
+    response = client.put(
+        "/api/settings/storage/data-dir",
+        json={"path": str(target)},
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["restart_required"] is True
+    assert result["copied"] is True
+    assert result["data_dir"] == str(target)
+
+    assert (target / "files" / "cases" / "sample.txt").read_text(encoding="utf-8") == "hello"
+    connection = sqlite3.connect(target / "workbench.db")
+    try:
+        assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    finally:
+        connection.close()
+
+    stored = json.loads((tmp_path / "storage.json").read_text(encoding="utf-8"))
+    assert stored["data_dir"] == str(target)
+
+    body = client.get("/api/settings/storage").json()
+    assert body["data_dir"] == str(tmp_path)
+    assert body["data_dir_next"] == str(target)
+
+
+def test_change_data_dir_rejects_foreign_non_empty_dir(client, tmp_path):
+    target = tmp_path / "foreign"
+    target.mkdir()
+    (target / "notes.txt").write_text("keep", encoding="utf-8")
+
+    response = client.put(
+        "/api/settings/storage/data-dir",
+        json={"path": str(target)},
+    )
+    assert response.status_code == 400
+
+
+def test_change_data_dir_rejects_subdirectory(client, tmp_path):
+    target = tmp_path / "nested"
+    response = client.put(
+        "/api/settings/storage/data-dir",
+        json={"path": str(target)},
+    )
+    assert response.status_code == 400
+
+
+def test_env_override_blocks_data_dir_change(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("SLP_WORKBENCH_DATA_DIR", str(tmp_path / "from-env"))
+    body = client.get("/api/settings/storage").json()
+    assert body["env_override"] is True
+
+    response = client.put(
+        "/api/settings/storage/data-dir",
+        json={"path": str(tmp_path.parent / f"{tmp_path.name}-env-new")},
+    )
+    assert response.status_code == 400

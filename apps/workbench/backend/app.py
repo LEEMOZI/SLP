@@ -2,11 +2,13 @@ import asyncio
 import json
 import logging
 import os
+import platform
+import sqlite3
 import subprocess
 import sys
 import tempfile
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime, UTC
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -20,9 +22,45 @@ from fastapi import (
     Request,
     UploadFile,
 )
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
+from . import storage_settings
+from .agent_runtime.handler import AgentReviewHandler, RunNodeContext
+from .agent_runtime.litigation_handler import AgentLitigationHandler
+from .agent_runtime.model_client import AgentModelClient
+from .agent_runtime.runtime import AgentRuntime
+from .agent_runtime.schemas import (
+    AgentEventList,
+    AgentResumeRequest,
+    AgentRunDetail,
+    AgentRunList,
+)
+from .agent_runtime.settings import (
+    configure_agent_runtime_settings,
+    defaults_from_env,
+    load_agent_runtime_settings,
+    reset_agent_runtime_settings,
+    save_agent_runtime_settings,
+)
+from .agent_runtime.store import AgentRunStore
+from .agent_runtime.tools import AgentTools
+from .agent_runtime.workflows.contract_review import (
+    build_contract_review_graph,
+    ContractReviewGraphContext,
+)
+from .agent_runtime.workflows.litigation_draft import (
+    build_litigation_draft_graph,
+    LitigationDraftGraphContext,
+)
+from .agent_settings import AgentSettingsRepository
+from .agent_settings import test_server as test_agent_server
+from .agent_workspace import (
+    AgentWorkspaceRepository,
+    AgentWorkspaceValidationError,
+)
 from .audit import AuditLogRepository
 from .case_categories import validate_category
 from .case_facts import (
@@ -59,6 +97,8 @@ from .clients import (
     Contact,
     ContactCreate,
     ContactList,
+    ContactNotFoundError,
+    ContactUpdate,
 )
 from .consultations import (
     Consultation,
@@ -118,7 +158,7 @@ from .document_templates import (
 from .extraction_tables import ExtractionTableRepository
 from .files_library import FileEntryList, FileLibrary, FileLibraryError
 from .health import HealthChecker, ReadinessReport
-from .help_assistant import HelpAssistant, HelpAssistantError
+from .help_assistant import extract_attachment_text, HelpAssistant, HelpAssistantError
 from .home import Home, HomeCounts
 from .icloud_calendar import ICloudCalendar, ICloudError
 from .ics_export import IcsExporter
@@ -191,6 +231,7 @@ from .searches import (
 from .security import (
     install_security_middleware,
     resolve_allowed_hosts,
+    resolve_allowed_origins,
     resolve_internal_token,
 )
 from .summaries import (
@@ -291,11 +332,7 @@ def create_app(
     data_dir=None,
 ) -> FastAPI:
     if data_dir is None:
-        data_dir = (
-            repository.db_path.parent
-            if repository is not None
-            else Path(os.getenv("SLP_WORKBENCH_DATA_DIR", "~/.slp-workbench/dev")).expanduser()
-        )
+        data_dir = repository.db_path.parent if repository is not None else storage_settings.resolve_data_dir()
     data_dir = Path(data_dir)
     repository = repository or CaseRepository(data_dir / "workbench.db")
     client_repository = ClientRepository(repository.db_path)
@@ -308,6 +345,8 @@ def create_app(
     help_assistant = HelpAssistant(repository.db_path)
     inbox_item_repository = InboxItemRepository(repository.db_path)
     model_settings_repository = ModelSettingsRepository(repository.db_path)
+    agent_settings_repository = AgentSettingsRepository(repository.db_path)
+    agent_workspace_repository = AgentWorkspaceRepository(repository.db_path)
     workflow_repository = WorkflowRepository(repository.db_path)
     audit_repository = AuditLogRepository(repository.db_path)
     playbook_repository = PlaybookRepository(repository.db_path)
@@ -350,6 +389,25 @@ def create_app(
         capability_gateway,
     )
     task_service.register_handler("review", review_handler)
+    agent_store = AgentRunStore(repository.db_path.parent / "agent_runtime.db")
+    agent_model_client = AgentModelClient(capability_gateway)
+    agent_tools = AgentTools(contract_review_repository, capability_gateway)
+    # checkpoint 与运行事件分库：LangGraph 在节点执行期间持有写事务，
+    # 同库再写事件会触发 SQLite database is locked。
+    agent_runtime = AgentRuntime(db_path=repository.db_path.parent / "agent_checkpoints.db")
+    agent_runtime.register("contract_review", build_contract_review_graph)
+    agent_runtime.register("litigation_draft", build_litigation_draft_graph)
+    agent_review_handler = AgentReviewHandler(
+        contract_review_repository,
+        task_service.repository,
+        agent_store,
+        agent_runtime,
+        agent_tools,
+        agent_model_client,
+        audit_repository,
+        inbox=inbox_item_repository,
+    )
+    task_service.register_handler("agent_review", agent_review_handler)
     litigation_document_repository = LitigationDocumentRepository(repository)
     litigation_handler = LitigationHandler(
         litigation_document_repository,
@@ -357,6 +415,17 @@ def create_app(
         capability_gateway,
     )
     task_service.register_handler("litigation", litigation_handler)
+    agent_litigation_handler = AgentLitigationHandler(
+        litigation_document_repository,
+        task_service.repository,
+        agent_store,
+        agent_runtime,
+        agent_tools,
+        agent_model_client,
+        audit_repository,
+        inbox=inbox_item_repository,
+    )
+    task_service.register_handler("agent_litigation", agent_litigation_handler)
     delivery_repository = DeliveryRepository(repository)
     delivery_storage = DeliveryStorage(data_dir)
     file_library = FileLibrary(repository.db_path, data_dir)
@@ -368,16 +437,33 @@ def create_app(
         # R1 安全项 10：危险配置组合在启动期即拒绝，不带病服务。
         startup_selfcheck(data_dir=data_dir, db_path=repository.db_path)
         repository.initialize()
+        configure_agent_runtime_settings(repository.db_path)
         task_service.repository.initialize()
+        agent_store.initialize()
+        agent_store.recover_interrupted()
         task_service.recover_interrupted()
         material_repository.recover_interrupted()
+        backup_task = None
+        if os.getenv("SLP_WORKBENCH_DISABLE_AUTO_BACKUP") != "1":
+            backup_task = asyncio.create_task(auto_backup_loop())
         try:
             yield
         finally:
+            if backup_task is not None:
+                backup_task.cancel()
             await task_service.shutdown()
             await capability_gateway.close()
 
-    app = FastAPI(title="SLP 法律工作台", version="0.4.1", lifespan=lifespan)
+    async def auto_backup_loop():
+        while True:
+            try:
+                await asyncio.to_thread(storage_settings.auto_backup_if_due, data_dir)
+            except Exception:
+                logging.getLogger(__name__).exception("自动备份失败")
+            await asyncio.sleep(3600)
+
+    app = FastAPI(title="SLP 法律工作台", version="0.5.0", lifespan=lifespan)
+    app.state.data_dir = str(data_dir)
     app.state.task_service = task_service
     app.state.material_repository = material_repository
     app.state.evidence_repository = evidence_repository
@@ -385,6 +471,10 @@ def create_app(
     app.state.summary_repository = summary_repository
     app.state.summary_handler = summary_handler
     app.state.capability_gateway = capability_gateway
+    app.state.agent_store = agent_store
+    app.state.agent_runtime = agent_runtime
+    app.state.agent_review_handler = agent_review_handler
+    app.state.agent_litigation_handler = agent_litigation_handler
 
     # 阶段 1.4：Host 白名单 + /api 内部 token（审计 §6.3）。
     # token 未配置时跳过 /api 校验（开发/测试模式），Host 校验始终生效。
@@ -417,6 +507,17 @@ def create_app(
         if response.headers.get("content-type", "").startswith("text/html"):
             response.headers.setdefault("Content-Security-Policy", _CSP)
         return response
+
+    # 远程模式：Tauri WebView 的 Origin 与后端不同，必须显式放行。
+    # 放在安全中间件之后注册，使 CORS 位于最外层，preflight 不会被 token/Host 校验拦截。
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=sorted(resolve_allowed_origins()),
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["Content-Disposition", "X-Correlation-ID"],
+    )
 
     def raise_task_error(error):
         if isinstance(error, (TaskNotFoundError, TaskCaseNotFoundError)):
@@ -521,8 +622,19 @@ def create_app(
 
     @app.get("/api/meta")
     def get_meta():
-        """应用元信息：供设置页显示真实版本，避免前端写死。"""
-        return {"name": app.title, "version": app.version}
+        """应用元信息：供设置页显示真实版本、服务器设备名与构建日期。"""
+        released_at = ""
+        try:
+            binary = Path(sys.executable) if getattr(sys, "frozen", False) else Path(__file__)
+            released_at = datetime.fromtimestamp(binary.stat().st_mtime, tz=UTC).isoformat()
+        except OSError:
+            pass
+        return {
+            "name": app.title,
+            "version": app.version,
+            "device": platform.node() or "本机",
+            "released_at": released_at,
+        }
 
     @app.get("/api/home", response_model=Home)
     async def home():
@@ -565,6 +677,72 @@ def create_app(
             ),
             services=readiness_report,
         )
+
+    @app.get("/api/home/items")
+    def home_items(kind: str, limit: int = 50):
+        """首页统计明细：待办 / 进行中任务 / 待审核成果。"""
+        if kind not in ("todo", "active", "review"):
+            raise HTTPException(status_code=422, detail="kind 只能是 todo/active/review")
+        limit = max(1, min(limit, 200))
+        today = date.today().isoformat()
+        with db_connect(repository.db_path) as connection:
+            if kind == "todo":
+                rows = connection.execute(
+                    """
+                    SELECT 'deadline:' || d.id AS id, d.title AS name, '期限' AS item_type,
+                           c.name AS case_name, d.created_at AS start_at, d.due_date AS end_at,
+                           '已逾期' AS status
+                    FROM deadlines d JOIN cases c ON c.id = d.case_id
+                    WHERE d.is_completed = 0 AND d.due_date < ?
+                    UNION ALL
+                    SELECT 'material:' || m.id, m.original_name, '材料解析', c.name,
+                           m.created_at, m.updated_at, '解析失败'
+                    FROM materials m JOIN cases c ON c.id = m.case_id
+                    WHERE m.status = 'failed'
+                    ORDER BY start_at DESC LIMIT ?
+                    """,
+                    (today, limit),
+                ).fetchall()
+            elif kind == "active":
+                rows = connection.execute(
+                    """
+                    SELECT 'task:' || t.id AS id, t.title AS name, t.task_type AS item_type,
+                           c.name AS case_name, t.created_at AS start_at, t.finished_at AS end_at,
+                           CASE t.status WHEN 'queued' THEN '排队中' ELSE '执行中' END AS status
+                    FROM tasks t JOIN cases c ON c.id = t.case_id
+                    WHERE t.status IN ('queued', 'running')
+                    ORDER BY t.created_at DESC LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    """
+                    SELECT 'summary:' || s.id AS id, s.title AS name, '研究摘要' AS item_type,
+                           c.name AS case_name, v.saved_at AS start_at, '' AS end_at, '待审核' AS status
+                    FROM research_summaries s
+                    JOIN cases c ON c.id = s.case_id
+                    JOIN research_summary_versions v ON v.id = s.current_version_id
+                    WHERE v.status != 'confirmed'
+                    UNION ALL
+                    SELECT 'review:' || r.id, r.title, '合同审查', c.name,
+                           v.saved_at, '', '待审核'
+                    FROM contract_reviews r
+                    JOIN cases c ON c.id = r.case_id
+                    JOIN contract_review_versions v ON v.id = r.current_version_id
+                    WHERE v.status != 'confirmed'
+                    UNION ALL
+                    SELECT 'litigation:' || d.id, d.title, '诉讼文书', c.name,
+                           v.saved_at, '', '待审核'
+                    FROM litigation_documents d
+                    JOIN cases c ON c.id = d.case_id
+                    JOIN litigation_document_versions v ON v.id = d.current_version_id
+                    WHERE v.status != 'confirmed'
+                    ORDER BY start_at DESC LIMIT ?
+                    """,
+                    (limit,),
+                ).fetchall()
+        return {"items": [dict(row) for row in rows]}
 
     # ------------------------------------------------------------------
     # R2 任务模板：目录 + 从模板创建生成任务
@@ -1040,17 +1218,35 @@ def create_app(
             raise_review_error(error)
 
     @app.post("/api/reviews/{review_id}/confirm", response_model=ContractReviewDetail)
-    def confirm_review(review_id: str):
+    async def confirm_review(review_id: str):
         try:
             review = contract_review_repository.get(review_id)
             contract_review_repository.require_case(review.case_id, writable=True)
-            return contract_review_repository.confirm(review_id)
+            detail = contract_review_repository.confirm(review_id)
         except (
             ContractReviewNotFoundError,
             CaseArchivedError,
             ContractReviewConfirmationError,
         ) as error:
             raise_review_error(error)
+        waiting_run = agent_store.mark_approved_by_review(review_id)
+        if waiting_run is not None:
+            task_service.repository.record_agent_decision(
+                waiting_run.task_id,
+                waiting_run.attempt_id,
+                result={
+                    **(waiting_run.result or {}),
+                    "approval": {"decision": "approve", "source": "review_confirm"},
+                },
+                stage="Agent 审查已通过",
+                detail="合同审查页确认",
+            )
+            inbox_item_repository.mark_ref_done("agent_run", waiting_run.id)
+            try:
+                await agent_runtime.delete_thread(waiting_run.thread_id)
+            except Exception:
+                logging.getLogger(__name__).warning("确认合同审查后清理 Agent checkpoint 失败", exc_info=True)
+        return detail
 
     @app.post("/api/reviews/{review_id}/generate", response_model=Task, status_code=201)
     async def generate_review(review_id: str, client_request_id: str | None = Header(default=None)):
@@ -1076,6 +1272,244 @@ def create_app(
             TaskIdempotencyConflictError,
         ) as error:
             raise_review_error(error)
+
+    @app.post("/api/reviews/{review_id}/agent-generate", response_model=Task, status_code=201)
+    async def generate_review_with_agent(review_id: str, client_request_id: str | None = Header(default=None)):
+        try:
+            review = contract_review_repository.get(review_id)
+            contract_review_repository.require_case(review.case_id, writable=True)
+            if agent_store.find_waiting_by_review(review_id) is not None:
+                raise HTTPException(status_code=409, detail="该合同审查已有等待审批的 Agent 运行，请先确认或驳回")
+            snapshot = agent_review_handler.prepare(review_id)
+            task = await task_service.create_task(
+                case_id=review.case_id,
+                task_type="agent_review",
+                title=f"Agent 合同审查：{review.title}",
+                input_snapshot=snapshot,
+                model_role="contract_review_agent",
+                client_request_id=client_request_id,
+            )
+            return task
+        except (
+            ContractReviewNotFoundError,
+            TaskCaseNotFoundError,
+            CaseArchivedError,
+            ContractReviewValidationError,
+            TaskStateError,
+            TaskIdempotencyConflictError,
+        ) as error:
+            raise_review_error(error)
+
+    @app.get("/api/reviews/{review_id}/agent-run", response_model=AgentRunDetail)
+    def get_review_agent_run(review_id: str):
+        run = agent_store.find_by_review(review_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="该合同审查尚无 Agent 运行记录")
+        return AgentRunDetail(run=run, events=agent_store.list_events(run.id))
+
+    @app.get("/api/agent-runs", response_model=AgentRunList)
+    def list_agent_runs(
+        status: str | None = Query(default=None),
+        workflow: str | None = Query(default=None),
+        case_id: str | None = Query(default=None),
+        limit: int = Query(default=50, ge=1, le=200),
+        offset: int = Query(default=0, ge=0),
+    ):
+        items = agent_store.list_runs(
+            status=status,
+            workflow=workflow,
+            case_id=case_id,
+            limit=limit,
+            offset=offset,
+        )
+        total = agent_store.count_runs(status=status, workflow=workflow, case_id=case_id)
+        counts = agent_store.count_by_status(workflow=workflow, case_id=case_id)
+        return AgentRunList(items=items, total=total, counts=counts)
+
+    @app.get("/api/agent-runs/{run_id}", response_model=AgentRunDetail)
+    def get_agent_run(run_id: str):
+        run = agent_store.find_run(run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="Agent 运行记录不存在")
+        return AgentRunDetail(run=run, events=agent_store.list_events(run_id))
+
+    @app.get("/api/agent-runs/{run_id}/events", response_model=AgentEventList)
+    def list_agent_run_events(run_id: str, limit: int = Query(default=200, ge=1, le=500)):
+        if agent_store.find_run(run_id) is None:
+            raise HTTPException(status_code=404, detail="Agent 运行记录不存在")
+        items = agent_store.list_events(run_id, limit=limit)
+        return AgentEventList(items=items, total=agent_store.count_events(run_id))
+
+    @app.post("/api/agent-runs/{run_id}/resume", response_model=AgentRunDetail)
+    async def resume_agent_run(run_id: str, payload: AgentResumeRequest):
+        run = agent_store.find_run(run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="Agent 运行记录不存在")
+        if run.status != "waiting_approval":
+            raise HTTPException(status_code=409, detail="Agent 运行不在等待审批状态")
+        node_context = RunNodeContext(agent_store, run.id)
+        if run.workflow == "contract_review":
+            review_id = run.review_id or str(run.input_snapshot.get("review_id") or "")
+            if not review_id:
+                raise HTTPException(status_code=409, detail="Agent 运行缺少合同审查标识")
+            try:
+                detail = contract_review_repository.detail(review_id)
+                current_version_id = detail.current_version.id if detail.current_version else None
+                expected_version_id = run.state.get("version_id") or (run.result or {}).get("version_id")
+                if expected_version_id and current_version_id and expected_version_id != current_version_id:
+                    raise HTTPException(status_code=409, detail="合同审查已产生新版本，请重新发起 Agent 审查")
+                if payload.decision == "approve":
+                    already_confirmed = (
+                        detail.current_version is not None and detail.current_version.status == "confirmed"
+                    )
+                    if not already_confirmed:
+                        contract_review_repository.require_case(detail.review.case_id, writable=True)
+                        contract_review_repository.confirm(review_id)
+            except ContractReviewConfirmationError as error:
+                raise_review_error(error)
+            except (
+                ContractReviewNotFoundError,
+                ContractReviewValidationError,
+                TaskCaseNotFoundError,
+                CaseArchivedError,
+            ) as error:
+                raise_review_error(error)
+
+            decision_result = {
+                "run_id": run.id,
+                "review_id": review_id,
+                "version_id": current_version_id,
+                "approval": payload.model_dump(),
+                "requires_approval": True,
+            }
+            graph_context = ContractReviewGraphContext(
+                reviews=contract_review_repository,
+                audit=audit_repository,
+                store=agent_store,
+                tools=agent_tools,
+                model=agent_model_client,
+                node_context=node_context,
+                run_id=run.id,
+                task_id=run.task_id,
+                attempt_id=run.attempt_id,
+            )
+            action_label = "合同审查"
+            decision_subject = "审查"
+        elif run.workflow == "litigation_draft":
+            document_id = run.document_id or str(run.input_snapshot.get("document_id") or "")
+            if not document_id:
+                raise HTTPException(status_code=409, detail="Agent 运行缺少法律文书标识")
+            try:
+                detail = litigation_document_repository.detail(document_id)
+                current_version_id = detail.current_version.id if detail.current_version else None
+                expected_version_id = run.state.get("version_id") or (run.result or {}).get("version_id")
+                if expected_version_id and current_version_id and expected_version_id != current_version_id:
+                    raise HTTPException(status_code=409, detail="法律文书已产生新版本，请重新发起 Agent 起草")
+                if payload.decision == "approve":
+                    already_confirmed = (
+                        detail.current_version is not None and detail.current_version.status == "confirmed"
+                    )
+                    if not already_confirmed:
+                        litigation_document_repository.require_case(detail.document.case_id, writable=True)
+                        litigation_document_repository.confirm(document_id)
+            except LitigationDocumentConfirmationError as error:
+                raise_litigation_error(error)
+            except (
+                LitigationDocumentNotFoundError,
+                LitigationDocumentValidationError,
+                TaskCaseNotFoundError,
+                CaseArchivedError,
+            ) as error:
+                raise_litigation_error(error)
+
+            decision_result = {
+                "run_id": run.id,
+                "document_id": document_id,
+                "version_id": current_version_id,
+                "approval": payload.model_dump(),
+                "requires_approval": True,
+            }
+            graph_context = LitigationDraftGraphContext(
+                documents=litigation_document_repository,
+                audit=audit_repository,
+                store=agent_store,
+                tools=agent_tools,
+                model=agent_model_client,
+                node_context=node_context,
+                run_id=run.id,
+                task_id=run.task_id,
+                attempt_id=run.attempt_id,
+            )
+            action_label = "法律文书"
+            decision_subject = "起草"
+        else:
+            raise HTTPException(status_code=400, detail=f"不支持的 Agent 工作流：{run.workflow}")
+
+        decided_status = "approved" if payload.decision == "approve" else "rejected"
+        decided_run = agent_store.update_run(
+            run.id,
+            status=decided_status,
+            result={**(run.result or {}), **decision_result},
+            finished_at=utc_now(),
+        )
+        agent_store.append_event(
+            run.id,
+            event_type="approval_recorded",
+            message=(
+                f"律师已确认 Agent {action_label}草稿"
+                if payload.decision == "approve"
+                else f"律师已驳回 Agent {action_label}草稿"
+            ),
+            node="approval",
+            payload={"decision": payload.decision, "comment": payload.comment},
+        )
+        task_service.repository.record_agent_decision(
+            run.task_id,
+            run.attempt_id,
+            result={**(decided_run.result or {}), "approval": payload.model_dump()},
+            stage=(
+                f"Agent {decision_subject}已通过"
+                if payload.decision == "approve"
+                else f"Agent {decision_subject}已驳回"
+            ),
+            detail=payload.comment or ("律师已确认采用草稿" if payload.decision == "approve" else "律师已驳回草稿"),
+        )
+        inbox_item_repository.mark_ref_done("agent_run", run.id)
+        try:
+            execution = await agent_runtime.resume(
+                workflow=run.workflow,
+                thread_id=run.thread_id,
+                value={"decision": payload.decision, "comment": payload.comment},
+                graph_context=graph_context,
+                node_context=node_context,
+            )
+        except Exception as error:
+            agent_store.append_event(
+                run.id,
+                event_type="approval_resume_warning",
+                message=f"审批已记录，但工作流收尾失败：{type(error).__name__}",
+                node="approval",
+                payload={"decision": payload.decision},
+            )
+        else:
+            final_result = execution.state.get("result")
+            if isinstance(final_result, dict) and final_result:
+                decided_run = agent_store.update_run(
+                    run.id,
+                    state=execution.state.get("compact_state") or run.state,
+                    result={**final_result, "approval": payload.model_dump()},
+                )
+                agent_store.append_event(
+                    run.id,
+                    event_type="run_completed",
+                    message=f"Agent {action_label}审批流程完成",
+                    node="finalize",
+                    payload={
+                        "decision": payload.decision,
+                        "version_id": final_result.get("version_id"),
+                    },
+                )
+        return AgentRunDetail(run=decided_run, events=agent_store.list_events(run.id))
 
     # ---- 诉讼文书起草路由 ----
 
@@ -1125,6 +1559,13 @@ def create_app(
             return litigation_document_repository.detail(doc_id)
         except LitigationDocumentNotFoundError as error:
             raise_litigation_error(error)
+
+    @app.get("/api/litigation-docs/{doc_id}/agent-run", response_model=AgentRunDetail)
+    def get_litigation_agent_run(doc_id: str):
+        run = agent_store.find_by_document(doc_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="该法律文书尚无 Agent 运行记录")
+        return AgentRunDetail(run=run, events=agent_store.list_events(run.id))
 
     @app.post(
         "/api/litigation-docs/{doc_id}/versions",
@@ -1179,20 +1620,77 @@ def create_app(
             raise_litigation_error(error)
 
     @app.post(
-        "/api/litigation-docs/{doc_id}/confirm",
-        response_model=LitigationDocumentDetail,
+        "/api/litigation-docs/{doc_id}/agent-generate",
+        response_model=Task,
+        status_code=201,
     )
-    def confirm_litigation_doc(doc_id: str):
+    async def generate_litigation_doc_with_agent(
+        doc_id: str,
+        client_request_id: str | None = Header(default=None),
+    ):
         try:
             doc = litigation_document_repository.get(doc_id)
             litigation_document_repository.require_case(doc.case_id, writable=True)
-            return litigation_document_repository.confirm(doc_id)
+            if agent_store.find_waiting_by_document(doc_id) is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="该法律文书已有等待审批的 Agent 运行，请先确认或驳回",
+                )
+            snapshot = agent_litigation_handler.prepare(doc_id)
+            task = await task_service.create_task(
+                case_id=doc.case_id,
+                task_type="agent_litigation",
+                title=f"Agent 法律文书起草：{doc.title}",
+                input_snapshot=snapshot,
+                model_role="litigation_agent",
+                client_request_id=client_request_id,
+            )
+            return task
         except (
             LitigationDocumentNotFoundError,
+            TaskCaseNotFoundError,
             CaseArchivedError,
-            LitigationDocumentConfirmationError,
+            LitigationDocumentValidationError,
+            TaskStateError,
+            TaskIdempotencyConflictError,
         ) as error:
             raise_litigation_error(error)
+
+    @app.post(
+        "/api/litigation-docs/{doc_id}/confirm",
+        response_model=LitigationDocumentDetail,
+    )
+    async def confirm_litigation_doc(doc_id: str):
+        try:
+            doc = litigation_document_repository.get(doc_id)
+            litigation_document_repository.require_case(doc.case_id, writable=True)
+            detail = litigation_document_repository.confirm(doc_id)
+        except (
+            LitigationDocumentNotFoundError,
+            TaskCaseNotFoundError,
+            CaseArchivedError,
+            LitigationDocumentConfirmationError,
+            LitigationDocumentValidationError,
+        ) as error:
+            raise_litigation_error(error)
+        waiting_run = agent_store.mark_approved_by_document(doc_id)
+        if waiting_run is not None:
+            task_service.repository.record_agent_decision(
+                waiting_run.task_id,
+                waiting_run.attempt_id,
+                result={
+                    **(waiting_run.result or {}),
+                    "approval": {"decision": "approve", "source": "document_confirm"},
+                },
+                stage="Agent 起草已通过",
+                detail="法律文书页确认",
+            )
+            inbox_item_repository.mark_ref_done("agent_run", waiting_run.id)
+            try:
+                await agent_runtime.delete_thread(waiting_run.thread_id)
+            except Exception:
+                logging.getLogger(__name__).warning("确认法律文书后清理 Agent checkpoint 失败", exc_info=True)
+        return detail
 
     @app.post(
         "/api/litigation-docs/{doc_id}/exports",
@@ -1731,6 +2229,25 @@ def create_app(
             raise HTTPException(status_code=500, detail="无法调用系统默认应用打开") from error
         return {"opened": True, "name": filename}
 
+    @app.post("/api/files/{file_id}/reveal")
+    def reveal_file(file_id: str):
+        """在系统文件管理器中定位原文件。"""
+        try:
+            path, filename = file_library.resolve(file_id)
+        except FileLibraryError as error:
+            raise HTTPException(status_code=404, detail=error.message) from error
+        if sys.platform == "darwin":
+            command = ["open", "-R", str(path)]
+        elif sys.platform == "win32":
+            command = ["explorer", f"/select,{path}"]
+        else:
+            command = ["xdg-open", str(path.parent)]
+        try:
+            subprocess.Popen(command)
+        except OSError as error:
+            raise HTTPException(status_code=500, detail="无法打开文件管理器") from error
+        return {"revealed": True, "name": filename, "folder": str(path.parent)}
+
     @app.get("/api/cases", response_model=CaseList)
     def list_cases(
         include_archived: bool = Query(default=False),
@@ -1867,6 +2384,16 @@ def create_app(
     def reminders_list():
         return [d.to_dict() for d in deadline_repository.list_all()]
 
+    @app.post("/api/reminders/check-and-notify")
+    def reminders_check_and_notify():
+        result = inbox_item_repository.refresh()
+        created = int(result.get("created") or 0)
+        return {
+            "status": "ok",
+            "message": f"已同步期限与任务提醒，新增 {created} 条通知",
+            "created": created,
+        }
+
     # ---------------- 审计日志 ----------------
     @app.get("/api/audit-logs", response_model=list[dict])
     def list_audit_logs(
@@ -1977,13 +2504,35 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(error)) from error
 
     # ---------------- 模型配置（本地 / 云端） ----------------
+    def audit_settings_change(action_type: str, target_id: str, snapshot: dict) -> None:
+        try:
+            audit_repository.insert(
+                actor="user",
+                action_type=action_type,
+                target_entity="app_settings",
+                target_id=target_id,
+                diff_snapshot=snapshot,
+            )
+        except Exception:
+            logging.getLogger(__name__).warning("设置审计写入失败", exc_info=True)
+
     @app.get("/api/settings/model")
     def get_model_settings():
         return model_public_state(model_settings_repository.load())
 
     @app.put("/api/settings/model")
     def update_model_settings(payload: dict):
-        return model_public_state(model_settings_repository.save(payload))
+        state = model_settings_repository.save(payload)
+        audit_settings_change(
+            "settings.model.update",
+            "model",
+            {
+                "mode": state["mode"],
+                "local_model": state["local"]["model"],
+                "cloud_model": state["cloud"]["model"],
+            },
+        )
+        return model_public_state(state)
 
     @app.post("/api/settings/model/test")
     def test_model_settings(payload: dict):
@@ -1997,6 +2546,191 @@ def create_app(
                 **{k: v for k, v in override.items() if not (isinstance(v, str) and not v.strip())},
             }
         return model_test_connection(profile)
+
+    @app.get("/api/settings/model/models")
+    def get_model_models(mode: str = "local"):
+        state = model_settings_repository.load()
+        key = "cloud" if mode in ("remote", "cloud") else "local"
+        profile = state[key]
+        result = model_test_connection(profile, timeout=2.0)
+        configured = [
+            name
+            for name in dict.fromkeys([str(profile.get("model") or ""), str(profile.get("quality_model") or "")])
+            if name
+        ]
+        models = list(dict.fromkeys([*result.get("models", []), *configured]))
+        return {
+            "mode": key,
+            "models": models,
+            "configured": configured,
+            "ok": result.get("ok", False),
+            "message": result.get("message", ""),
+        }
+
+    # ---------------- Agent Runtime 设置 ----------------
+    def agent_runtime_settings_state() -> dict:
+        settings = load_agent_runtime_settings()
+        return {
+            "settings": settings.model_dump(mode="json"),
+            "defaults": defaults_from_env().model_dump(mode="json"),
+            "workflows": agent_runtime.workflows,
+            "storage": {
+                "runtime_db": agent_store.db_path.name,
+                "checkpoint_db": agent_runtime.db_path.name,
+            },
+        }
+
+    @app.get("/api/settings/agent-runtime")
+    def get_agent_runtime_settings_state():
+        return agent_runtime_settings_state()
+
+    @app.put("/api/settings/agent-runtime")
+    def update_agent_runtime_settings(payload: dict):
+        try:
+            settings = save_agent_runtime_settings(payload)
+        except ValidationError as error:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "agent_runtime_settings_invalid",
+                    "message": "Agent 运行参数无效",
+                    "errors": [
+                        {
+                            "field": ".".join(str(part) for part in item.get("loc", ())),
+                            "message": item.get("msg", "invalid"),
+                        }
+                        for item in error.errors()[:20]
+                    ],
+                },
+            ) from error
+        audit_settings_change(
+            "settings.agent_runtime.update",
+            "agent_runtime",
+            settings.model_dump(mode="json"),
+        )
+        return agent_runtime_settings_state()
+
+    @app.post("/api/settings/agent-runtime/reset")
+    def reset_agent_runtime_settings_state():
+        settings = reset_agent_runtime_settings()
+        audit_settings_change(
+            "settings.agent_runtime.reset",
+            "agent_runtime",
+            settings.model_dump(mode="json"),
+        )
+        return agent_runtime_settings_state()
+
+    # ---------------- Agent Workspace（助手页配置 / 任务历史） ----------------
+    @app.get("/api/agent-workspace")
+    def get_agent_workspace():
+        return {
+            "configs": agent_workspace_repository.load_configs(),
+            "tasks": agent_workspace_repository.load_tasks(),
+        }
+
+    @app.put("/api/agent-workspace/configs/{agent_id}")
+    def save_agent_workspace_config(agent_id: str, payload: dict):
+        try:
+            config = agent_workspace_repository.save_config(agent_id, payload)
+        except AgentWorkspaceValidationError as error:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "agent_workspace_invalid", "message": str(error)},
+            ) from error
+        return {"agent_id": agent_id, "config": config}
+
+    @app.get("/api/agent-workspace/tasks")
+    def list_agent_workspace_tasks(agent_id: str | None = Query(default=None)):
+        tasks = agent_workspace_repository.load_tasks(agent_id)
+        return {"items": tasks, "total": len(tasks)}
+
+    @app.post("/api/agent-workspace/tasks", status_code=201)
+    def create_agent_workspace_task(payload: dict):
+        try:
+            return agent_workspace_repository.save_task(payload)
+        except AgentWorkspaceValidationError as error:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "agent_workspace_invalid", "message": str(error)},
+            ) from error
+
+    @app.delete("/api/agent-workspace/tasks/{task_id}", status_code=204)
+    def delete_agent_workspace_task(task_id: str):
+        if not agent_workspace_repository.delete_task(task_id):
+            raise HTTPException(status_code=404, detail="Agent 任务不存在")
+        return None
+
+    # ---------------- 存储设置（数据目录 / 备份） ----------------
+    @app.get("/api/settings/storage")
+    def get_storage_settings():
+        stored = storage_settings.load_settings()
+        env_override = bool(os.getenv("SLP_WORKBENCH_DATA_DIR"))
+        return {
+            "data_dir": str(Path(data_dir).expanduser()),
+            "data_dir_next": str(Path(data_dir).expanduser()) if env_override else stored["data_dir"],
+            "env_override": env_override,
+            "backup": stored["backup"],
+        }
+
+    @app.put("/api/settings/storage/backup")
+    def update_storage_backup(payload: dict):
+        try:
+            backup = storage_settings.update_backup(payload)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        return {"backup": backup}
+
+    @app.put("/api/settings/storage/data-dir")
+    def update_storage_data_dir(payload: dict):
+        try:
+            return storage_settings.change_data_dir(data_dir, payload.get("path"))
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        except OSError as error:
+            raise HTTPException(status_code=500, detail=f"数据迁移失败：{error}") from error
+
+    @app.post("/api/settings/storage/backup-now")
+    def create_storage_backup():
+        try:
+            return storage_settings.create_backup_now(data_dir)
+        except (ValueError, OSError, sqlite3.Error) as error:
+            raise HTTPException(status_code=500, detail=f"备份失败：{error}") from error
+
+    # ---------------- MCP / Skill 配置 ----------------
+    @app.get("/api/settings/agents/mcp")
+    def get_mcp_servers():
+        return {"servers": agent_settings_repository.load()["mcp_servers"]}
+
+    @app.put("/api/settings/agents/mcp")
+    def update_mcp_servers(payload: dict):
+        servers = payload.get("servers")
+        if not isinstance(servers, list):
+            raise HTTPException(status_code=422, detail="servers 必须是数组")
+        state = agent_settings_repository.save_servers(servers)
+        return {"servers": state["mcp_servers"]}
+
+    @app.post("/api/settings/agents/mcp/test")
+    def test_mcp_server(payload: dict):
+        return test_agent_server(payload.get("server") if "server" in payload else payload)
+
+    @app.get("/api/settings/agents/skills")
+    def get_agent_skills():
+        return {"skills": agent_settings_repository.load()["skills"]}
+
+    @app.put("/api/settings/agents/skills")
+    def update_agent_skills(payload: dict):
+        skills = payload.get("skills")
+        if not isinstance(skills, list):
+            raise HTTPException(status_code=422, detail="skills 必须是数组")
+        state = agent_settings_repository.save_skills(skills)
+        return {"skills": state["skills"]}
+
+    @app.get("/api/settings/agents/effective")
+    def get_effective_agent_context():
+        return {
+            "skills": agent_settings_repository.enabled_skills(),
+            "mcp_servers": agent_settings_repository.enabled_servers(),
+        }
 
     # ---------------- 案件包 ----------------
     @app.get("/api/cases/{case_id}/package")
@@ -2104,13 +2838,30 @@ def create_app(
         return None
 
     # ---------------- 帮助咨询 ----------------
+    @app.post("/api/help/attachments")
+    async def help_attachment(file: UploadFile = File(...)):
+        content = await file.read()
+        if len(content) > 10 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="附件不能超过 10MB")
+        name = Path(file.filename or "附件").name
+        try:
+            text = extract_attachment_text(name, content)
+        except HelpAssistantError as error:
+            raise HTTPException(status_code=error.status_code, detail=error.message) from error
+        return {"name": name, "size": len(content), "text": text}
+
     @app.post("/api/help/chat")
     async def help_chat(payload: dict):
-        """就 SLP 使用提问；mode=local 用本地模型，mode=remote 用云端模型。"""
+        """就 SLP 使用提问；支持多轮历史、指定模型与会话附件。"""
         try:
             return await help_assistant.ask(
                 str(payload.get("question") or ""),
                 str(payload.get("mode") or "local"),
+                model=payload.get("model"),
+                history=payload.get("history"),
+                attachments=payload.get("attachments"),
+                system_prompt=payload.get("system_prompt"),
+                context=payload.get("context"),
             )
         except HelpAssistantError as error:
             raise HTTPException(status_code=error.status_code, detail=error.message) from error
@@ -2401,6 +3152,25 @@ def create_app(
         except ClientNotFoundError as error:
             raise HTTPException(status_code=404, detail="客户不存在") from error
 
+    @app.patch("/api/clients/{client_id}/contacts/{contact_id}", response_model=Contact)
+    def update_contact(client_id: str, contact_id: str, payload: ContactUpdate):
+        try:
+            return client_repository.update_contact(client_id, contact_id, payload)
+        except ClientNotFoundError as error:
+            raise HTTPException(status_code=404, detail="客户不存在") from error
+        except ContactNotFoundError as error:
+            raise HTTPException(status_code=404, detail="联系人不存在") from error
+
+    @app.delete("/api/clients/{client_id}/contacts/{contact_id}", status_code=204)
+    def delete_contact(client_id: str, contact_id: str):
+        try:
+            client_repository.delete_contact(client_id, contact_id)
+        except ClientNotFoundError as error:
+            raise HTTPException(status_code=404, detail="客户不存在") from error
+        except ContactNotFoundError as error:
+            raise HTTPException(status_code=404, detail="联系人不存在") from error
+        return Response(status_code=204)
+
     @app.get("/api/consultations", response_model=ConsultationList)
     def list_consultations(status: str | None = Query(default=None)):
         items = consultation_repository.list(status=status)
@@ -2586,8 +3356,10 @@ def create_app(
                     scope = search_handler.normalize_retry(task.case_id, task.input_snapshot, scope)
                 elif task.task_type == "summarize":
                     scope = summary_handler.normalize_retry(scope)
+                elif task.task_type == "agent_review":
+                    scope = agent_review_handler.normalize_retry(scope)
             return await task_service.retry(task_id, scope=scope)
-        except (SearchValidationError, SummaryValidationError) as error:
+        except (SearchValidationError, SummaryValidationError, ContractReviewValidationError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         except (TaskNotFoundError, CaseArchivedError, TaskStateError) as error:
             raise_task_error(error)

@@ -1,7 +1,7 @@
 /** 启动连接自检：连不上后端时给出可操作的连接设置，而不是白屏。 */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { apiBase, isTauri, loadConnection, saveConnection, type ConnectionMode } from './connection';
+import { apiBase, isTauri, loadConnection, probeConnection, saveConnection } from './connection';
 import './ConnectionGate.css';
 
 interface Props {
@@ -9,39 +9,6 @@ interface Props {
 }
 
 type Status = 'checking' | 'ready' | 'failed';
-
-async function probe(config: { mode: ConnectionMode; remoteBase: string; token: string }): Promise<string> {
-  const base = isTauri()
-    ? config.mode === 'remote'
-      ? config.remoteBase.replace(/\/+$/, '')
-      : 'http://127.0.0.1:8780'
-    : '';
-  const url = `${base}/api/meta`;
-  const headers: HeadersInit = {};
-  if (config.mode === 'remote' && config.token.trim()) {
-    headers['X-SLP-Token'] = config.token.trim();
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
-  try {
-    const response = await fetch(url, { headers, signal: controller.signal });
-    if (response.status === 401 || response.status === 403) {
-      return '令牌无效或缺失（远程模式需配置访问令牌）';
-    }
-    if (!response.ok) {
-      return `后端返回 ${response.status}`;
-    }
-    const data = (await response.json()) as { version?: string };
-    return data.version ? '' : '后端响应异常';
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') {
-      return '连接超时：请确认后端已启动、Tailscale 已连接';
-    }
-    return '无法连接到后端：请检查地址、端口与网络';
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 export default function ConnectionGate({ children }: Props) {
   const [status, setStatus] = useState<Status>('checking');
@@ -52,7 +19,7 @@ export default function ConnectionGate({ children }: Props) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const error = await probe(loadConnection());
+      const error = await probeConnection(loadConnection());
       if (cancelled) return;
       if (error) {
         setMessage(error);
@@ -69,7 +36,7 @@ export default function ConnectionGate({ children }: Props) {
   async function handleRetry() {
     setTesting(true);
     setStatus('checking');
-    const error = await probe(config);
+    const error = await probeConnection(config);
     setTesting(false);
     if (error) {
       setMessage(error);

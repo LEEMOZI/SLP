@@ -1,0 +1,389 @@
+/* 模型 / MCP / SKILL 配置页：独立卡片与统一表单语言 */
+
+.agent-config-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 4px 0 32px;
+}
+
+.agent-config-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.agent-config-head h1 {
+  margin: 0;
+}
+
+.agent-config-head p {
+  margin: 6px 0 0;
+  color: #64748B;
+  font-size: 13px;
+}
+
+.agent-config-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.agent-config-count {
+  color: #94A3B8;
+  font-size: 12px;
+}
+
+.agent-config-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  gap: 14px;
+}
+
+.agent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  background: #FFFFFF;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.agent-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+}
+
+.agent-card.disabled {
+  background: #FAFBFC;
+}
+
+.agent-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.agent-card-icon {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #EEF5F3 0%, #EFF6FF 100%);
+  color: #12604F;
+}
+
+.agent-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.agent-card-title h2 {
+  margin: 0;
+  color: #0F172A;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.agent-card-title p {
+  margin: 4px 0 0;
+  color: #64748B;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.agent-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.agent-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #F1F5F9;
+  color: #64748B;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.agent-pill.green {
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.agent-pill.amber {
+  background: #FFF7ED;
+  color: #C2410C;
+}
+
+.agent-pill.blue {
+  background: #EFF6FF;
+  color: #1D4ED8;
+}
+
+.agent-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  color: #475569;
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.agent-switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.agent-switch-track {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: #CBD5E1;
+  transition: background-color 0.16s ease;
+}
+
+.agent-switch-track::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+  transition: transform 0.16s ease;
+}
+
+.agent-switch input:checked + .agent-switch-track {
+  background: #176B5D;
+}
+
+.agent-switch input:checked + .agent-switch-track::after {
+  transform: translateX(14px);
+}
+
+.agent-switch input:focus-visible + .agent-switch-track {
+  box-shadow: 0 0 0 3px rgba(23, 107, 93, 0.18);
+}
+
+.agent-code {
+  display: block;
+  padding: 9px 11px;
+  overflow: hidden;
+  border: 1px solid #EEF1F5;
+  border-radius: 8px;
+  background: #F8FAFC;
+  color: #475569;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.agent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 1px solid #E2E8F0;
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.agent-btn:hover:not(:disabled) {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+}
+
+.agent-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.agent-btn.primary {
+  border-color: #176B5D;
+  background: #176B5D;
+  color: #FFFFFF;
+}
+
+.agent-btn.primary:hover:not(:disabled) {
+  background: #12604F;
+}
+
+.agent-btn.danger {
+  color: #B91C1C;
+}
+
+.agent-btn.danger:hover:not(:disabled) {
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+
+.agent-result {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.agent-result.ok {
+  background: #ECFDF5;
+  color: #047857;
+}
+
+.agent-result.bad {
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+
+.agent-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #E2E8F0;
+}
+
+.agent-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.agent-field.full {
+  grid-column: 1 / -1;
+}
+
+.agent-field > span {
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.agent-field input,
+.agent-field select,
+.agent-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid #E2E8F0;
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.agent-field textarea {
+  min-height: 76px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.agent-field textarea.prompt {
+  min-height: 132px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.agent-field input:focus,
+.agent-field select:focus,
+.agent-field textarea:focus {
+  border-color: #176B5D;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(23, 107, 93, 0.08);
+}
+
+.agent-empty {
+  padding: 44px 20px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 14px;
+  background: #FAFBFC;
+  color: #64748B;
+  text-align: center;
+  font-size: 13px;
+}
+
+.agent-empty strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #334155;
+  font-size: 14px;
+}
+
+.agent-note {
+  padding: 10px 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.agent-note strong {
+  color: #334155;
+}
+
+.agent-config-error {
+  padding: 9px 12px;
+  border: 1px solid #FECACA;
+  border-radius: 9px;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-size: 12px;
+}
+
+.agent-config-success {
+  padding: 9px 12px;
+  border: 1px solid #BBF7D0;
+  border-radius: 9px;
+  background: #F0FDF4;
+  color: #15803D;
+  font-size: 12px;
+}
+
+.skill-card .agent-card-title h2 {
+  font-size: 14px;
+}
+
+@media (max-width: 720px) {
+  .agent-form {
+    grid-template-columns: 1fr;
+  }
+}

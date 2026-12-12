@@ -7,6 +7,8 @@ interface AppShellProps {
   children: ReactNode;
   /** 右侧上下文栏；不传则不渲染，中间区占满 */
   rightPane?: ReactNode;
+  /** 窗口底部状态栏；不传则不渲染 */
+  statusbar?: ReactNode;
   className?: string;
 }
 
@@ -15,18 +17,22 @@ export default function AppShell({
   topbar,
   children,
   rightPane,
+  statusbar,
   className = '',
 }: AppShellProps) {
   return (
     <div className={`app-shell ${className}`}>
-      {sidebar}
-      <div className="app-shell-main">
-        {topbar}
-        <div className="app-body">
-          <main className="app-shell-content">{children}</main>
-          {rightPane}
+      <div className="app-shell-body">
+        {sidebar}
+        <div className="app-shell-main">
+          {topbar}
+          <div className="app-body">
+            <main className="app-shell-content">{children}</main>
+            {rightPane}
+          </div>
         </div>
       </div>
+      {statusbar}
     </div>
   );
 }

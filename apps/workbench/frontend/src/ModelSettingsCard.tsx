@@ -113,7 +113,7 @@ export default function ModelSettingsCard({ onNotify }: Props) {
       <div className="settings-card-head">
         <span className="settings-card-icon" aria-hidden="true"><IconCpu size={18} /></span>
         <div className="settings-card-heading">
-          <h2>模型配置</h2>
+          <h2>当前模型档案</h2>
           <p>选择实际使用的模型服务；保存后对摘要、审查与助手生效</p>
         </div>
         {testResult && (

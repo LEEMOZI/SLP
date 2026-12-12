@@ -8,6 +8,14 @@ from apps.workbench.backend.app import create_app
 from apps.workbench.backend.health import HealthChecker, ServiceTarget
 
 
+def test_meta_reports_version_and_device(client):
+    body = client.get("/api/meta").json()
+    assert body["version"]
+    assert body["name"]
+    assert body["device"]
+    assert body["released_at"]
+
+
 def test_readiness_degradation_does_not_block_case_management(client, repository):
     with TestClient(create_app(repository=repository, health_checker=StubHealthChecker("degraded"))) as degraded_client:
         response = degraded_client.get("/api/readiness")

@@ -49,7 +49,7 @@ const SUMMARY_DETAIL = {
 };
 
 test.describe('引用来源', () => {
-  test('聚合本案研究摘要的来源并渲染', async ({ page }) => {
+  test('聚合本案材料分析的来源并渲染', async ({ page }) => {
     await page.route('**/api/cases/*/summaries', route =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SUMMARY_LIST) }),
     );
@@ -62,8 +62,8 @@ test.describe('引用来源', () => {
     await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
 
-    await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
+    await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '智能检索' }).click();
 
     const items = page.locator('.context-source-item');
     await expect(items).toHaveCount(2);
@@ -88,8 +88,8 @@ test.describe('引用来源', () => {
     await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
     await page.locator('.case-list-item', { hasText: name }).first().click();
 
-    await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click();
-    await page.locator('.sidebar-v2-secondary-item', { hasText: '材料管理' }).click();
+    await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
+    await page.locator('.sidebar-v2-secondary-item', { hasText: '智能检索' }).click();
 
     await expect(page.locator('.context-source-item')).toHaveCount(0);
     await expect(page.locator('.context-empty', { hasText: '暂无来源' })).toBeVisible();
@@ -109,14 +109,14 @@ test('点击材料来源跳转到材料管理', async ({ page }) => {
   await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
   await page.locator('.case-list-item', { hasText: name }).first().click();
 
-  await page.locator('.sidebar-v2-nav-item[data-label="案件工具"]').click();
-  await page.locator('.sidebar-v2-secondary-item', { hasText: '合同审查' }).click();
+  await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
+  await page.locator('.sidebar-v2-secondary-item', { hasText: '文件修改' }).click();
 
   const materialSource = page.locator('.context-source-item', { hasText: '劳动合同（扫描件）' });
   await expect(materialSource).toBeVisible();
   await materialSource.click();
 
-  // 跳到材料管理视图（有案件上下文条即说明已在该视图）
-  await expect(page.locator('.case-context-bar')).toBeVisible();
-  await expect(page.locator('.case-context-bar')).toContainText(name);
+  // 跳到案件详情内的材料管理（材料面板位于时间线下方）
+  await expect(page.locator('.materials-panel')).toBeVisible();
+  await expect(page.locator('.case-workspace h2')).toContainText(name);
 });

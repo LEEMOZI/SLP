@@ -251,6 +251,19 @@ class LitigationDocumentRepository:
             issues=issues,
         )
 
+    def find_generated_version(self, task_id: str, attempt_id: str) -> LitigationDocumentVersion | None:
+        """按任务 Attempt 查找已生成版本，用于 Agent 写入的幂等恢复。"""
+        with self.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT * FROM litigation_document_versions
+                WHERE task_id = ? AND attempt_id = ?
+                ORDER BY version_number DESC LIMIT 1
+                """,
+                (task_id, attempt_id),
+            ).fetchone()
+        return self._version_from_row(row) if row is not None else None
+
     def append_generated_version(
         self,
         doc_id: str,

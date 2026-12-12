@@ -21,7 +21,7 @@ from .tasks import new_id, TaskCaseNotFoundError
 # ----------------------------------------------------------------------------
 
 _CITE_LAW_RE = re.compile(r"《([^《》]{2,40})》")
-_CITE_ART_RE = re.compile(r"第([0-9一二三四五六七八九十百千]+)条")
+_CITE_ART_RE = re.compile(r"第([0-9一二三四五六七八九十百千两零〇]+)条")
 _CN_DIGITS = {
     "零": 0,
     "一": 1,
@@ -43,22 +43,17 @@ def _cn_to_int(num_str: str) -> int | None:
     if s.isdigit():
         return int(s)
 
-    def segment(seg: str) -> int:
-        if "十" in seg:
-            left, _, right = seg.partition("十")
-            tens = _CN_DIGITS.get(left, 1) if left else 1
-            ones = _CN_DIGITS.get(right, 0) if right else 0
-            return tens * 10 + ones
-        return _CN_DIGITS.get(seg, -1)
-
     try:
-        if "百" in s:
-            left, _, rest = s.partition("百")
-            hundreds = _CN_DIGITS.get(left, 1) if left else 1
-            if hundreds < 0:
-                return None
-            return hundreds * 100 + (segment(rest) if rest else 0)
-        return segment(s)
+        units = {"十": 10, "百": 100, "千": 1000}
+        total = 0
+        current = 0
+        for character in s:
+            if character in _CN_DIGITS:
+                current = _CN_DIGITS[character]
+            elif character in units:
+                total += (current or 1) * units[character]
+                current = 0
+        return total + current if total or current else None
     except Exception:
         return None
 
@@ -204,6 +199,7 @@ class RiskItem(BaseModel):
     suggestion: str = ""
     revision: str = ""
     legal_basis: str = ""
+    clause_id: str | None = None
 
 
 class LawSource(SummarySource):
@@ -439,6 +435,19 @@ class ContractReviewRepository:
             coverage={},
             issues=issues,
         )
+
+    def find_generated_version(self, task_id: str, attempt_id: str) -> ContractReviewVersion | None:
+        """按任务 Attempt 查找已生成的版本，用于 Agent 写入的幂等恢复。"""
+        with self.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT * FROM contract_review_versions
+                WHERE task_id = ? AND attempt_id = ?
+                ORDER BY version_number DESC LIMIT 1
+                """,
+                (task_id, attempt_id),
+            ).fetchone()
+        return self._version_from_row(row) if row is not None else None
 
     def append_generated_version(
         self,

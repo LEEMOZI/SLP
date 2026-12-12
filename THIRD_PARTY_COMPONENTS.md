@@ -1,6 +1,6 @@
 # 第三方组件清单（THIRD_PARTY_COMPONENTS）
 
-> 2026-11-19 更新。用途：外部组件引入前的合规前置（R0）、SBOM 生成与发布审计输入。
+> 2026-12-12 更新（新增 LangGraph / checkpoint / aiosqlite）。用途：外部组件引入前的合规前置（R0）、SBOM 生成与发布审计输入。
 > 状态：`在用`=已进入代码/构建；`候选`=PoC 评估，未接入产品；`仅参考`=只读文档。
 > 版本以本仓库锁定文件与已装环境为准；标 `待核实` 的许可证必须在引入前复核上游 `LICENSE`。
 
@@ -24,6 +24,9 @@
 | docx-editor | 0.9.0（PyPI，依赖 defusedxml 0.7.1/PSFL） | MIT（已核实 2026-11-27，GitHub License API） | R4 修订适配层：结构化建议 → DOCX 原生修订 + 批注 | 2026-12-04 进入生产依赖（requirements + PyInstaller `--collect-data docx_editor`）；正式采纳待第二端人工验证 |
 | zstandard | 0.25.0 | BSD-3-Clause | 全文压缩 | — |
 | ChromaDB | 1.5.9 | Apache-2.0 | 向量检索 | 依赖树另做 SBOM |
+| LangGraph | 0.6.11 | MIT | Agent 工作流编排 / checkpoint / 中断恢复 | 2026-12-12 新增；随包携带 `langgraph-checkpoint`、`langgraph-sdk`（MIT） |
+| langgraph-checkpoint-sqlite | 2.0.11 | MIT | LangGraph SQLite checkpoint | 依赖 `aiosqlite` |
+| aiosqlite | 0.21.0 | MIT | 异步 SQLite | **必须锁 `<0.22`**：0.22 移除 `Connection.is_alive()`，会破坏 `AsyncSqliteSaver.setup()` |
 | pytest | 8.4 | MIT | 测试 | 仅开发期 |
 
 ## 2. 外部服务与数据集（合同/条款约束，非代码许可）

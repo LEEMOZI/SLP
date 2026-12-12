@@ -70,6 +70,8 @@ interface ResearchPanelProps {
   refreshToken: number;
   retryTask: TaskItem | null;
   onRetryHandled: () => void;
+  initialQuestion?: string;
+  onInitialConsumed?: () => void;
 }
 
 export default function ResearchPanel({
@@ -80,6 +82,8 @@ export default function ResearchPanel({
   refreshToken,
   retryTask,
   onRetryHandled,
+  initialQuestion,
+  onInitialConsumed,
 }: ResearchPanelProps) {
   const [summaries, setSummaries] = useState<ResearchSummary[]>([]);
   const [deliveries, setDeliveries] = useState<DeliveryVersion[]>([]);
@@ -102,7 +106,7 @@ export default function ResearchPanel({
     'create' | 'save' | 'generate' | 'confirm' | 'export' | 'remove' | 'retry' | null
   >(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState('研究摘要');
+  const [newTitle, setNewTitle] = useState('材料分析');
   const [newQuestion, setNewQuestion] = useState('');
   const [pendingRemoval, setPendingRemoval] = useState<{
     handle: string;
@@ -120,6 +124,16 @@ export default function ResearchPanel({
   const detailRequestRef = useRef(0);
   const previewRequestRef = useRef(0);
   const generateKeyRef = useRef<string | null>(null);
+  const questionSeedConsumed = useRef(false);
+
+  useEffect(() => {
+    if (!initialQuestion || questionSeedConsumed.current) return;
+    questionSeedConsumed.current = true;
+    setNewTitle('材料分析');
+    setNewQuestion(initialQuestion);
+    setCreateOpen(true);
+    onInitialConsumed?.();
+  }, [initialQuestion, onInitialConsumed]);
 
   const applyDetail = useCallback((next: SummaryDetail) => {
     setDetail(next);
@@ -163,7 +177,7 @@ export default function ResearchPanel({
       })
       .catch(cause => {
         if (current) {
-          setError(cause instanceof Error ? cause.message : '研究摘要加载失败');
+          setError(cause instanceof Error ? cause.message : '材料分析加载失败');
           setLoading(false);
         }
       });
@@ -352,11 +366,11 @@ export default function ResearchPanel({
       applyDetail(created);
       onActiveSummaryChange(created.summary.id);
       setCreateOpen(false);
-      setNewTitle('研究摘要');
+      setNewTitle('材料分析');
       setNewQuestion('');
-      setNotice('空白研究摘要已创建，可加入来源或手工编写');
+      setNotice('空白材料分析已创建，可加入来源或手工编写');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '研究摘要创建失败');
+      setError(cause instanceof Error ? cause.message : '材料分析创建失败');
     } finally {
       setAction(null);
     }
@@ -455,7 +469,7 @@ export default function ResearchPanel({
       });
       applyDetail(updated);
       setPendingRemoval(null);
-      setNotice('来源已从当前研究选择移除；历史版本仍保留原文快照');
+      setNotice('来源已从当前分析选择移除；历史版本仍保留原文快照');
     } catch (cause) {
       if (
         cause instanceof ApiRequestError &&
@@ -501,7 +515,7 @@ export default function ResearchPanel({
       <div className="panel-heading">
         <div>
           <span className="eyebrow">RESEARCH SUMMARIES</span>
-          <h3 id="research-title">证据查看与研究摘要</h3>
+          <h3 id="research-title">证据查看与材料分析</h3>
           <p>组合不同 Attempt 的证据和材料段落；引用始终可回到真实来源。</p>
         </div>
         {!archived && (
@@ -529,7 +543,7 @@ export default function ResearchPanel({
               setError('');
               setNotice('');
             }}
-            aria-label="关闭研究提示"
+            aria-label="关闭材料分析提示"
           >
             ×
           </button>
@@ -537,16 +551,16 @@ export default function ResearchPanel({
       )}
 
       <div className="research-layout">
-        <aside className="summary-list" aria-label="研究摘要列表">
+        <aside className="summary-list" aria-label="材料分析列表">
           <div className="result-section-heading">
-            <h4>研究摘要</h4>
+            <h4>材料分析</h4>
             <span>{summaries.length}</span>
           </div>
           {loading ? (
             <div className="empty-state compact">正在加载摘要…</div>
           ) : summaries.length === 0 ? (
             <div className="empty-state compact">
-              <strong>暂无研究摘要</strong>
+              <strong>暂无材料分析</strong>
               <span>从证据或材料加入时会自动创建，也可空白新建。</span>
             </div>
           ) : (
@@ -575,7 +589,7 @@ export default function ResearchPanel({
             <div className="empty-state compact">正在读取摘要与版本…</div>
           ) : !detail ? (
             <div className="empty-state compact">
-              <strong>选择或创建研究摘要</strong>
+              <strong>选择或创建材料分析</strong>
               <span>没有来源时也可手工编写，自动生成至少需要一条来源。</span>
             </div>
           ) : (
@@ -584,7 +598,7 @@ export default function ResearchPanel({
                 <div>
                   <h4>{detail.summary.title}</h4>
                   <p>
-                    {detail.summary.question || '未填写研究问题，可在生成前通过新建摘要明确问题。'}
+                    {detail.summary.question || '未填写分析问题，可在生成前通过新建摘要明确问题。'}
                   </p>
                 </div>
                 {detail.current_version && (
@@ -610,7 +624,7 @@ export default function ResearchPanel({
 
               <section className="research-sources" aria-labelledby="research-sources-title">
                 <div className="result-section-heading">
-                  <h4 id="research-sources-title">当前研究来源</h4>
+                  <h4 id="research-sources-title">当前分析来源</h4>
                   <span>{detail.sources.length} 个 · 稳定句柄不会因重试改变</span>
                 </div>
                 {detail.sources.length === 0 ? (
@@ -745,8 +759,8 @@ export default function ResearchPanel({
                     onChange={event => updateBody(event.target.value)}
                     readOnly={!viewingCurrent || archived}
                     maxLength={200000}
-                    placeholder="可手工编写研究摘要，并使用 [[S1]] 引用已选来源。空白正文可以保存为草稿，但不能确认。"
-                    aria-label="研究摘要正文"
+                    placeholder="可手工编写材料分析，并使用 [[S1]] 引用已选来源。空白正文可以保存为草稿，但不能确认。"
+                    aria-label="材料分析正文"
                   />
 
                   {handles.length > 0 && (
@@ -1027,7 +1041,7 @@ export default function ResearchPanel({
             <div className="dialog-heading">
               <div>
                 <span className="eyebrow">NEW RESEARCH SUMMARY</span>
-                <h2 id="create-summary-title">新建研究摘要</h2>
+                <h2 id="create-summary-title">新建材料分析</h2>
               </div>
               <button
                 className="icon-button"
@@ -1054,7 +1068,7 @@ export default function ResearchPanel({
                 className="field-label summary-question-label"
                 htmlFor="summary-question-input"
               >
-                研究问题（可选）
+                分析问题（可选）
               </label>
               <textarea
                 id="summary-question-input"

@@ -1,0 +1,93 @@
+/* Agent 参数设置窗口 */
+
+.dialog.agent-config-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.agent-config-dialog .dialog-heading {
+  margin-bottom: 16px;
+}
+
+.agent-config-dialog .dialog-heading p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.agent-config-dialog .agent-config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 14px;
+}
+
+.agent-config-dialog .agent-config-grid label,
+.agent-config-dialog .agent-system-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #64748b;
+  font-size: 10px;
+}
+
+.agent-config-dialog .agent-config-grid select,
+.agent-config-dialog .agent-system-prompt textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.agent-config-dialog .agent-system-prompt {
+  margin-top: 12px;
+}
+
+.agent-config-dialog .agent-system-prompt textarea {
+  resize: vertical;
+  line-height: 1.65;
+}
+
+.agent-config-dialog .agent-capability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.agent-config-dialog .agent-capability-grid > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: #64748b;
+  font-size: 10px;
+}
+
+.agent-config-dialog .agent-capability-grid > div > span {
+  width: 100%;
+  color: #334155;
+  font-weight: 600;
+}
+
+.agent-config-dialog .agent-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #475569;
+  font-size: 10px;
+}
+
+.agent-config-dialog .agent-check input {
+  accent-color: #176b5d;
+}
+
+.agent-config-dialog .dialog-actions {
+  margin-top: 18px;
+}

@@ -1,0 +1,195 @@
+/* 状态栏：底部一行，左连接 / 中服务 / 右更新 */
+.statusbar {
+  flex: 0 0 auto;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+  border-top: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 11px;
+  line-height: 1;
+  user-select: none;
+}
+
+.statusbar-left,
+.statusbar-right {
+  flex: 0 0 auto;
+  min-width: 150px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.statusbar-right {
+  justify-content: flex-end;
+}
+
+/* ---------- 左侧：连接状态 ---------- */
+.statusbar-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  margin-left: -7px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.statusbar-conn:hover {
+  background: #EEF2F7;
+  color: #0F172A;
+}
+
+.statusbar-conn-icon {
+  display: inline-flex;
+  color: #475569;
+}
+
+.statusbar-conn-text {
+  white-space: nowrap;
+}
+
+/* ---------- 状态灯 ---------- */
+.statusbar-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: #CBD5E1;
+}
+
+.statusbar-dot.ok,
+.statusbar-service.ok .statusbar-dot {
+  background: #3D927A;
+  box-shadow: 0 0 0 2px rgba(61, 146, 122, 0.14);
+}
+
+.statusbar-dot.bad,
+.statusbar-service.bad .statusbar-dot {
+  background: #BB5D53;
+  box-shadow: 0 0 0 2px rgba(187, 93, 83, 0.14);
+}
+
+.statusbar-dot.pending {
+  background: #D97706;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.14);
+  animation: statusbar-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes statusbar-pulse {
+  50% { opacity: 0.35; }
+}
+
+/* ---------- 中间：四个服务指示灯 ---------- */
+.statusbar-center {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.statusbar-center:hover:not(:disabled) {
+  color: #0F172A;
+}
+
+.statusbar-center:disabled {
+  cursor: progress;
+}
+
+.statusbar-center.checking {
+  opacity: 0.6;
+}
+
+.statusbar-service {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.statusbar-service-label {
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusbar-empty {
+  color: #94A3B8;
+  white-space: nowrap;
+}
+
+/* ---------- 右侧：检查更新 ---------- */
+.statusbar-update {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #64748B;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.statusbar-update:hover:not(:disabled) {
+  background: #EEF2F7;
+  color: #0F172A;
+}
+
+.statusbar-update:disabled {
+  cursor: progress;
+}
+
+.statusbar-update.has-update {
+  color: #16A34A;
+}
+
+.statusbar-spinner {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid #C7D2FE;
+  border-top-color: #176B5D;
+  border-radius: 50%;
+  animation: statusbar-spin 0.8s linear infinite;
+}
+
+@keyframes statusbar-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 900px) {
+  .statusbar-left,
+  .statusbar-right {
+    min-width: 0;
+  }
+
+  .statusbar-conn-text,
+  .statusbar-service-label {
+    display: none;
+  }
+
+  .statusbar-center {
+    gap: 12px;
+  }
+}

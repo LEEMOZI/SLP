@@ -24,6 +24,19 @@ TOKEN_HEADER = "X-SLP-Token"
 # 测试/特殊部署可用 SLP_WORKBENCH_ALLOWED_HOSTS（逗号分隔）覆盖。
 DEFAULT_ALLOWED_HOSTS = frozenset({"127.0.0.1:8780", "localhost:8780", "127.0.0.1", "localhost"})
 
+# Tauri WebView 与本地 Web 调试页的 Origin。远程模式仍是 Tauri 自定义协议 Origin。
+DEFAULT_ALLOWED_ORIGINS = frozenset(
+    {
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "https://tauri.localhost",
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:1420",
+        "http://localhost:1420",
+    }
+)
+
 # R1 安全项 4：交付文件下载鉴权白名单
 # 允许直接下载的路径（无需 token，但需验证案件权限）
 DELIVERY_DOWNLOAD_PATHS = frozenset({"/api/deliveries"})
@@ -39,6 +52,13 @@ def resolve_allowed_hosts() -> frozenset[str]:
     if not raw:
         return DEFAULT_ALLOWED_HOSTS
     return frozenset(host.strip() for host in raw.split(",") if host.strip())
+
+
+def resolve_allowed_origins() -> frozenset[str]:
+    raw = os.getenv("SLP_WORKBENCH_ALLOWED_ORIGINS", "").strip()
+    if not raw:
+        return DEFAULT_ALLOWED_ORIGINS
+    return frozenset(origin.strip() for origin in raw.split(",") if origin.strip())
 
 
 def install_security_middleware(app: FastAPI, *, token: str, allowed_hosts: frozenset[str]) -> None:

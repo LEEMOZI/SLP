@@ -8,6 +8,8 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel, Field, field_validator
 
+from .agents import skills_prompt
+
 SUMMARY_PROVIDERS = ("builtin-extractive", "openai-compatible")
 
 
@@ -200,7 +202,7 @@ class SummaryGenerator:
                     "你是法律研究摘要助手。只能依据用户提供的来源，不得补充外部事实。"
                     "所有事实性归纳必须使用来源句柄，格式为 [[S1]]。"
                     "仅返回 JSON 对象：body（摘要正文）、used_handles（实际引用句柄数组）、"
-                    "warnings（限制或警告字符串数组）。"
+                    "warnings（限制或警告字符串数组）。" + skills_prompt()
                 ),
             },
             {

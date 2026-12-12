@@ -129,12 +129,17 @@ export default function PlaybookView() {
             <IconScale size={20} />
             审查规则
           </h1>
-          <button
-            className="btn-primary"
-            onClick={() => setShowCreateModal(true)}
-          >
-            创建规则
-          </button>
+          <div className="playbook-header-actions">
+            <span className="playbook-header-count">
+              启用 {rules.filter(rule => rule.active).length} / {rules.length}
+            </span>
+            <button
+              className="btn-primary"
+              onClick={() => setShowCreateModal(true)}
+            >
+              创建规则
+            </button>
+          </div>
         </div>
 
         <div className="playbook-filters">

@@ -25,7 +25,12 @@
 }
 
 .sidebar-v2-brand {
-  padding: 0 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  align-self: center;
+  gap: 5px;
+  padding: 0 6px 16px;
   border: none;
   background: transparent;
   border-radius: 10px;
@@ -42,15 +47,13 @@
 }
 
 .sidebar-v2-logo {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   display: block;
   border-radius: 9px;
+  background: #FFFFFF;
   object-fit: cover;
-}
-
-.sidebar-v2-brand-text {
-  display: none;
+  filter: contrast(1.22) saturate(1.18);
 }
 
 .sidebar-v2-nav {
@@ -92,8 +95,8 @@
 }
 
 .sidebar-v2-nav-item.active {
-  background-color: #EEF5F3;
-  color: #176B5D;
+  background-color: #F1F5F9;
+  color: #0F172A;
 }
 
 /* 激活标记：左侧短竖条，替代整块变色 */
@@ -110,11 +113,52 @@
 }
 
 .sidebar-v2-nav-icon {
+  width: 30px;
+  height: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 9px;
   font-size: 17px;
   line-height: 1;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+/* 一级菜单统一黑色；选中后图标黑底白字、标题加粗 */
+.sidebar-v2-nav-item .sidebar-v2-nav-icon,
+.sidebar-v2-nav-item .sidebar-v2-nav-label {
+  color: #0F172A;
+}
+
+.sidebar-v2-nav-item .sidebar-v2-nav-icon svg {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  stroke-width: 1.5;
+}
+
+.sidebar-v2-nav-item:not(.active):hover .sidebar-v2-nav-icon {
+  background-color: #E2E8F0;
+}
+
+/* 选中态只轻微加重，保持和其他图标相同的视觉尺寸 */
+.sidebar-v2-nav-item.active .sidebar-v2-nav-icon {
+  background-color: transparent;
+  color: #0F172A;
+}
+
+.sidebar-v2-nav-item.active .sidebar-v2-nav-icon svg {
+  stroke-width: 1.8;
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.18));
+}
+
+.sidebar-v2-nav-item.active .sidebar-v2-nav-label {
+  color: #0F172A;
+  font-weight: 700;
+}
+
+.sidebar-v2-nav-item.active::before {
+  background-color: #0F172A;
 }
 
 .sidebar-v2-badge {
@@ -146,7 +190,7 @@
 
 /* ---------- 二级栏 ---------- */
 .sidebar-v2-secondary {
-  width: 230px;
+  width: 168px;
   flex: 0 0 auto;
   background-color: #FFFFFF;
   border-right: 1px solid #E2E8F0;
@@ -164,6 +208,14 @@
   flex-direction: column;
   gap: 2px;
   padding: 16px 10px;
+}
+
+.sidebar-v2-secondary-heading {
+  padding: 12px 12px 2px;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 /* 条目：胶囊行 + 左侧强调条，不用边框块 */
@@ -297,9 +349,45 @@
 }
 
 
+/* 第一列底部的展开 / 收起按钮 */
+.sidebar-v2-expand {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: grid;
+  place-items: center;
+  margin: 8px auto 0;
+  padding: 0;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #64748B;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.sidebar-v2-expand:hover {
+  background: #F1F5F9;
+  color: #0F172A;
+}
+
 /* 固定在图标栏底部（设置） */
 .sidebar-v2-nav-item.pinned {
   margin-top: auto;
+}
+
+.sidebar-v2-footer .sidebar-v2-nav-item.pinned {
+  margin-top: 0;
+}
+
+/* 齿轮图形本身较满，缩小到与帮助图标视觉大小一致 */
+.sidebar-v2-footer .sidebar-v2-nav-item[data-label="设置"] .sidebar-v2-nav-icon svg {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
 }
 
 /* 底部固定组 */
@@ -337,4 +425,88 @@
 .sidebar-v2-nav-item:focus-visible::after {
   opacity: 1;
   transform: translateY(-50%) translateX(0);
+}
+
+/* 可调宽一级栏 */
+.sidebar-v2-primary {
+  transition: width 0.16s ease, flex-basis 0.16s ease;
+}
+
+.sidebar-v2-primary.expanded {
+  align-items: stretch;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.sidebar-v2-primary.expanded .sidebar-v2-nav,
+.sidebar-v2-primary.expanded .sidebar-v2-footer {
+  align-items: stretch;
+}
+
+.sidebar-v2-primary.expanded .sidebar-v2-nav-item {
+  width: 100%;
+  height: 40px;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 0 10px;
+}
+
+.sidebar-v2-primary.expanded .sidebar-v2-nav-item.active::before {
+  left: 0;
+}
+
+.sidebar-v2-nav-label {
+  display: none;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-v2-primary.expanded .sidebar-v2-nav-label {
+  display: block;
+}
+
+.sidebar-v2-primary.expanded .sidebar-v2-badge {
+  position: static;
+  margin-left: auto;
+}
+
+.sidebar-v2-primary.expanded .sidebar-v2-brand {
+  align-self: flex-start;
+  padding: 0 6px 16px;
+}
+
+.sidebar-v2-brand-name {
+  display: none;
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sidebar-v2-primary.expanded .sidebar-v2-brand-name {
+  display: block;
+}
+
+.sidebar-v2-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 19;
+  width: 6px;
+  margin-left: -3px;
+  cursor: col-resize;
+}
+
+.sidebar-v2-resizer:hover {
+  background: rgba(23, 107, 93, 0.12);
+}
+
+@media (max-width: 860px) {
+  .sidebar-v2-resizer.secondary {
+    display: none;
+  }
 }

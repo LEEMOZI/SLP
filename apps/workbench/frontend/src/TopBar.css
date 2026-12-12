@@ -1,14 +1,26 @@
 /* TopBar styles */
 .topbar {
+  position: relative;
   height: 48px;
   background-color: #FFFFFF;
   color: #0F172A;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
+  padding: 0 12px 0 16px;
   border-bottom: 1px solid #E2E8F0;
   flex-shrink: 0;
+}
+
+.topbar-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  max-width: min(620px, 52vw);
+  min-width: 0;
+  pointer-events: none;
 }
 
 .topbar-content {
@@ -17,8 +29,8 @@
   justify-content: space-between;
   gap: 14px;
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
 }
 
 .topbar-lead {
@@ -56,10 +68,49 @@
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
-/* 法律格言：顶栏最左侧、紧邻 APP 图标 */
+.topbar-icon-action {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #0F172A;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.topbar-icon-action:hover,
+.topbar-icon-action.active {
+  background: #F1F5F9;
+  color: #0F172A;
+}
+
+.topbar-icon-badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 9px;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px #FFFFFF;
+}
+
+/* 法律格言：未选中案件时居中展示 */
 .topbar-quote {
   display: inline-block;
   max-width: 100%;
@@ -86,6 +137,10 @@
 @keyframes topbar-quote-in {
   from { opacity: 0; transform: translateY(2px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 1120px) {
+  .topbar-center { display: none; }
 }
 
 @media (max-width: 900px) {

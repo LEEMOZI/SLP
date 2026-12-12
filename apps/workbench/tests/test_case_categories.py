@@ -12,11 +12,16 @@ def _create(client, name: str, category: str, subcategory: str | None = None):
 
 class TestCaseCategories:
     def test_create_with_valid_pair(self, client):
-        response = _create(client, "诉讼分类案件", "LITIGATION_CASE", "CIVIL")
+        response = _create(client, "诉讼分类案件", "LITIGATION_CASE", "CIVIL_COMMERCIAL")
         assert response.status_code == 201, response.text
         body = response.json()
         assert body["case_category"] == "LITIGATION_CASE"
-        assert body["case_subcategory"] == "CIVIL"
+        assert body["case_subcategory"] == "CIVIL_COMMERCIAL"
+
+    def test_legacy_civil_subcategory_normalized(self, client):
+        response = _create(client, "旧民商案件", "LITIGATION_CASE", "CIVIL")
+        assert response.status_code == 201, response.text
+        assert response.json()["case_subcategory"] == "CIVIL_COMMERCIAL"
 
     def test_category_without_children_needs_no_sub(self, client):
         response = _create(client, "常年顾问案件", "ANNUAL_COUNSEL")
@@ -40,17 +45,19 @@ class TestCaseCategories:
         assert response.status_code == 422
 
     def test_list_filter_by_category_and_sub(self, client):
-        _create(client, "民事一号", "LITIGATION_CASE", "CIVIL")
-        _create(client, "商事一号", "LITIGATION_CASE", "COMMERCIAL")
+        _create(client, "民商一号", "LITIGATION_CASE", "CIVIL_COMMERCIAL")
+        _create(client, "行政一号", "LITIGATION_CASE", "ADMINISTRATIVE")
         _create(client, "劳动仲裁一号", "ARBITRATION", "LABOR")
 
         by_category = client.get("/api/cases?category=LITIGATION_CASE").json()
         names = {item["name"] for item in by_category["items"]}
-        assert {"民事一号", "商事一号"} <= names
+        assert {"民商一号", "行政一号"} <= names
         assert "劳动仲裁一号" not in names
 
-        by_sub = client.get("/api/cases?category=LITIGATION_CASE&subcategory=COMMERCIAL").json()
-        assert [item["name"] for item in by_sub["items"]] == ["商事一号"]
+        by_sub = client.get("/api/cases?category=LITIGATION_CASE&subcategory=CIVIL_COMMERCIAL").json()
+        sub_names = {item["name"] for item in by_sub["items"]}
+        assert "民商一号" in sub_names
+        assert "行政一号" not in sub_names
 
     def test_patch_updates_category(self, client):
         created = client.post("/api/cases", json={"name": "待改分类案件"}).json()

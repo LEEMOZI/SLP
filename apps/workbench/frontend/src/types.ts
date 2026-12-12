@@ -738,6 +738,7 @@ export interface RiskItem {
   suggestion: string;
   revision: string;
   legal_basis: string;
+  clause_id?: string | null;
 }
 
 export type RiskDecisionKind = "accept" | "edit" | "reject";
@@ -823,6 +824,89 @@ export interface ContractReviewCreate {
   title: string;
   contract_type: string;
   focus_points: string;
+}
+
+export type AgentRunStatus =
+  | "queued"
+  | "running"
+  | "waiting_approval"
+  | "approved"
+  | "rejected"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "recovery_pending";
+
+export interface AgentRun {
+  id: string;
+  task_id: string;
+  attempt_id: string;
+  case_id: string;
+  review_id: string | null;
+  document_id: string | null;
+  resource_title: string | null;
+  workflow: string;
+  status: AgentRunStatus;
+  thread_id: string;
+  input_snapshot: Record<string, unknown>;
+  state: Record<string, unknown>;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface AgentEvent {
+  id: number;
+  run_id: string;
+  sequence: number;
+  type: string;
+  node: string | null;
+  message: string;
+  payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AgentRunDetail {
+  run: AgentRun;
+  events: AgentEvent[];
+}
+
+export interface AgentEventList {
+  items: AgentEvent[];
+  total: number;
+}
+
+export interface AgentRunList {
+  items: AgentRun[];
+  total: number;
+  counts: Record<string, number>;
+}
+
+export type AgentStructuredMode = "prompt" | "json_object" | "json_schema" | "auto";
+
+export interface AgentRuntimeSettings {
+  structured_mode: AgentStructuredMode;
+  schema_repair_attempts: number;
+  validation_repair_attempts: number;
+  require_approval: boolean;
+  max_clause_chars: number;
+  max_facts_chars: number;
+  law_search_limit: number;
+  contract_review_max_tokens: number;
+  litigation_draft_max_tokens: number;
+}
+
+export interface AgentRuntimeSettingsState {
+  settings: AgentRuntimeSettings;
+  defaults: AgentRuntimeSettings;
+  workflows: string[];
+  storage: {
+    runtime_db: string;
+    checkpoint_db: string;
+  };
 }
 
 export interface SummaryCreate {
@@ -1012,4 +1096,57 @@ export interface FileEntryList {
   uploads: number;
   generated: number;
   exts: Record<string, number>;
+}
+
+export interface HomeItem {
+  id: string;
+  name: string;
+  item_type: string;
+  case_name: string;
+  start_at: string;
+  end_at: string;
+  status: string;
+}
+
+export interface HomeItemList {
+  items: HomeItem[];
+}
+
+export type HomeItemKind = "todo" | "active" | "review";
+
+export type McpTransport = "stdio" | "streamable-http" | "sse";
+
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  description: string;
+  transport: McpTransport;
+  command: string;
+  args: string[];
+  url: string;
+  env: Record<string, string>;
+  headers: Record<string, string>;
+  enabled: boolean;
+}
+
+export interface McpServerList {
+  servers: McpServerConfig[];
+}
+
+export interface AgentSkillConfig {
+  id: string;
+  name: string;
+  description: string;
+  prompt: string;
+  enabled: boolean;
+  builtin: boolean;
+}
+
+export interface AgentSkillList {
+  skills: AgentSkillConfig[];
+}
+
+export interface AgentTestResult {
+  ok: boolean;
+  message: string;
 }

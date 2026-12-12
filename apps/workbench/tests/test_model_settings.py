@@ -16,6 +16,26 @@ def _isolate_config_file(tmp_path, monkeypatch):
     monkeypatch.setenv("SLP_MODEL_CONFIG_FILE", str(tmp_path / "model_config.json"))
 
 
+def test_models_endpoint_returns_provider_and_configured(client, monkeypatch):
+    class _Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"data": [{"id": "model-a"}, {"id": "model-b"}]}
+
+    monkeypatch.setattr(model_settings.httpx, "get", lambda *args, **kwargs: _Response())
+    body = client.get("/api/settings/model/models?mode=local").json()
+    assert body["mode"] == "local"
+    assert "model-a" in body["models"]
+    assert "model-b" in body["models"]
+    assert "qwen4-35b-a3b" in body["configured"]
+    assert body["ok"] is False  # 配置的默认模型不在 provider 列表中
+
+    remote = client.get("/api/settings/model/models?mode=remote").json()
+    assert remote["mode"] == "cloud"
+
+
 def test_defaults_have_both_profiles(client):
     body = client.get("/api/settings/model").json()
     assert body["mode"] == "local"

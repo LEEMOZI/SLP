@@ -8,6 +8,10 @@ interface Props {
   onClose?: () => void;
   /** 页面模式：去掉遮罩与关闭按钮，按独立页面渲染 */
   asPage?: boolean;
+  /** 页面标题，默认「模板库」 */
+  title?: string;
+  /** 标题右侧说明 */
+  subtitle?: string;
 }
 
 function parseVariables(text: string): TemplateVariable[] {
@@ -23,7 +27,12 @@ function parseVariables(text: string): TemplateVariable[] {
 
 const EMPTY_VARIABLES = '客户名称|客户名称|true\n合同名称|合同名称|true';
 
-export default function TemplatesDialog({ onClose, asPage = false }: Props) {
+export default function TemplatesDialog({
+  onClose,
+  asPage = false,
+  title = '模板库',
+  subtitle,
+}: Props) {
   const [templates, setTemplates] = useState<TemplateItem[]>([]);
   const [detail, setDetail] = useState<TemplateDetail | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -159,7 +168,8 @@ export default function TemplatesDialog({ onClose, asPage = false }: Props) {
             <span className="eyebrow">DOCUMENT TEMPLATES</span>
             <h2 id="templates-title" className="page-heading">
               <IconLayers size={20} />
-              模板库
+              {title}
+              {subtitle && <small>{subtitle}</small>}
             </h2>
           </div>
           {!asPage && (

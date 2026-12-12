@@ -22,6 +22,81 @@
   margin: 0;
 }
 
+.deadline-sync-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 13px 16px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  background: #FFFFFF;
+}
+
+.deadline-sync-info {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.deadline-sync-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #EEF5F3;
+  color: #12604F;
+}
+
+.deadline-sync-info h2 {
+  margin: 0;
+  color: #0F172A;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.deadline-sync-info p {
+  margin: 3px 0 0;
+  color: #64748B;
+  font-size: 11px;
+}
+
+.deadline-sync-modal {
+  width: 760px;
+  max-width: 94vw;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.deadline-sync-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.deadline-sync-modal-head h2 { margin: 0; }
+
+.deadline-sync-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748B;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.deadline-sync-close:hover { background: #F1F5F9; color: #0F172A; }
+
 .deadlines-filter {
   margin-bottom: 16px;
 }

@@ -10,6 +10,8 @@ export type ContextPaneView =
   | 'my-cases'
   | 'materials'
   | 'search'
+  | 'law-search'
+  | 'case-search'
   | 'research'
   | 'contract'
   | 'litigation'
@@ -17,17 +19,25 @@ export type ContextPaneView =
   | 'template-tasks'
   | 'extraction-tables'
   | 'tasks'
+  | 'consultations'
   | 'clients'
   | 'templates'
+  | 'file-templates'
   | 'deadlines'
   | 'audit-logs'
   | 'playbook'
   | 'knowledge'
   | 'workflow'
   | 'case-package'
+  | 'files'
   | 'inbox'
   | 'help'
-  | 'settings';
+  | 'settings'
+  | 'model-config'
+  | 'agent-runs'
+  | 'mcp'
+  | 'skill'
+  | 'stat-detail';
 
 interface Props {
   view: ContextPaneView;
@@ -172,7 +182,7 @@ export default function ContextPane({
         citations: result.citations,
       });
     } catch (error) {
-      setAskError(error instanceof Error ? error.message : '助手请求失败');
+      setAskError(error instanceof Error ? error.message : '案内问答请求失败');
     } finally {
       setAsking(false);
     }
@@ -181,7 +191,7 @@ export default function ContextPane({
   const showMatter = Boolean(caseId);
 
   return (
-    <aside className="context-pane" aria-label="上下文栏">
+    <aside className="context-pane" aria-label="案件上下文与案内问答">
       <div className="context-pane-header">
         <div className="context-pane-tabs" role="tablist">
           <button
@@ -193,15 +203,17 @@ export default function ContextPane({
           >
             上下文
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'assistant'}
-            className={`context-pane-tab ${tab === 'assistant' ? 'active' : ''}`}
-            onClick={() => setTab('assistant')}
-          >
-            助手
-          </button>
+          {caseId && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'assistant'}
+              className={`context-pane-tab ${tab === 'assistant' ? 'active' : ''}`}
+              onClick={() => setTab('assistant')}
+            >
+              案内问答
+            </button>
+          )}
         </div>
         <button
           type="button"
@@ -345,7 +357,7 @@ export default function ContextPane({
       ) : (
         <div className="context-pane-body">
           {!caseId ? (
-            <div className="context-empty">请先选择案件，助手才能基于本案来源作答。</div>
+            <div className="context-empty">请先选择案件，案内问答才能基于本案来源作答。</div>
           ) : (
             <div className="context-assistant">
               <textarea
@@ -383,7 +395,7 @@ export default function ContextPane({
                   {reply.answer ? (
                     <p className="context-assistant-answer">{reply.answer}</p>
                   ) : (
-                    <p className="context-assistant-empty">助手未给出回答。</p>
+                    <p className="context-assistant-empty">案内问答未给出回答。</p>
                   )}
                   {reply.warning && (
                     <div className="context-assistant-warning">{reply.warning}</div>

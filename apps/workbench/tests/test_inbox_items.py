@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from apps.workbench.backend.inbox_items import InboxItemRepository
+
 
 def _case(client, name="消息案") -> str:
     return client.post("/api/cases", json={"name": name}).json()["id"]
@@ -26,6 +28,51 @@ def test_refresh_creates_deadline_item(client):
     assert item["status"] == "todo"
 
 
+def test_agent_approval_item_can_be_created_and_completed(client, repository):
+    case_id = _case(client, "Agent 审批通知案")
+    repo = InboxItemRepository(repository.db_path)
+
+    item = repo.create(
+        kind="agent",
+        title="Agent 待确认：软件服务合同",
+        body="合同审查草稿 v1，2 条风险。",
+        ref_type="agent_run",
+        ref_id="run-1",
+        priority="important",
+        case_id=case_id,
+    )
+    assert item["kind"] == "agent"
+    assert item["case_id"] == case_id
+    assert item["priority"] == "important"
+
+    listed = client.get("/api/inbox/items?kind=agent").json()
+    assert len(listed["items"]) == 1
+    assert listed["items"][0]["ref_id"] == "run-1"
+
+    assert repo.mark_ref_done("agent_run", "run-1") == 1
+    done = client.get("/api/inbox/items?kind=agent").json()["items"][0]
+    assert done["status"] == "done"
+    assert done["read"] is True
+
+
+def test_reminders_check_and_notify_syncs_inbox(client):
+    case_id = _case(client, "提醒同步案")
+    client.post(
+        f"/api/cases/{case_id}/deadlines",
+        json={"title": "提醒同步期限", "due_date": "2000-01-01"},
+    )
+
+    result = client.post("/api/reminders/check-and-notify")
+    assert result.status_code == 200
+    body = result.json()
+    assert body["status"] == "ok"
+    assert body["created"] == 1
+
+    items = client.get("/api/inbox/items").json()
+    assert items["unread"] == 1
+    assert items["items"][0]["kind"] == "deadline"
+
+
 def test_refresh_is_idempotent_and_preserves_read(client):
     case_id = _case(client, "幂等案")
     client.post(
@@ -42,6 +89,24 @@ def test_refresh_is_idempotent_and_preserves_read(client):
     assert again["id"] == item["id"]
     assert again["read"] is True
     assert again["priority"] == "important"
+
+
+def test_update_notification_deduplicates(client):
+    payload = {
+        "kind": "update",
+        "title": "发现新版本 v9.9.9",
+        "body": "当前版本 v9.9.8",
+        "ref_type": "update",
+        "ref_id": "9.9.9",
+    }
+    assert client.post("/api/inbox/items", json=payload).status_code == 201
+    updated = payload | {"title": "发现新版本 v9.9.9（更新）"}
+    assert client.post("/api/inbox/items", json=updated).status_code == 201
+
+    items = client.get("/api/inbox/items?kind=update").json()["items"]
+    assert len(items) == 1
+    assert items[0]["title"] == "发现新版本 v9.9.9（更新）"
+    assert items[0]["ref_id"] == "9.9.9"
 
 
 def test_status_and_priority_update(client):

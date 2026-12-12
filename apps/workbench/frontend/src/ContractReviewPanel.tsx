@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import AgentRunCard from './AgentRunCard';
 import PlaybookCheck from './PlaybookCheck';
 import type {
   ContractReview,
@@ -24,6 +25,7 @@ interface Props {
   archived: boolean;
   refreshToken: number;
   initialFocus?: string;
+  initialReviewId?: string;
   onInitialConsumed?: () => void;
   onOpenPlaybook?: () => void;
 }
@@ -33,6 +35,7 @@ export default function ContractReviewPanel({
   archived,
   refreshToken,
   initialFocus,
+  initialReviewId,
   onInitialConsumed,
   onOpenPlaybook,
 }: Props) {
@@ -68,6 +71,16 @@ export default function ContractReviewPanel({
     setDraftFocus(initialFocus);
     onInitialConsumed?.();
   }, [initialFocus, onInitialConsumed]);
+
+  useEffect(() => {
+    if (!initialReviewId) return;
+    if (detail?.review.id === initialReviewId) {
+      onInitialConsumed?.();
+      return;
+    }
+    void handleSelectReview(initialReviewId).then(() => onInitialConsumed?.());
+    // handleSelectReview 是组件内函数；仅跟随外部 seed 与当前选中审查变化。
+  }, [initialReviewId, detail?.review.id]);
 
   useEffect(() => {
     if (!caseId) return;
@@ -108,7 +121,7 @@ export default function ContractReviewPanel({
     if (!detail) return;
     setDraftBody(detail.current_version?.body || '');
     setDirty(false);
-  }, [detail?.review.id]);
+  }, [detail?.review.id, detail?.current_version?.id]);
 
   async function handleSelectReview(reviewId: string) {
     setNotice('');
@@ -117,6 +130,15 @@ export default function ContractReviewPanel({
       setDetail(await api.getReview(reviewId));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '加载合同审查失败');
+    }
+  }
+
+  async function refreshReview() {
+    if (!detail) return;
+    try {
+      setDetail(await api.getReview(detail.review.id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '刷新合同审查失败');
     }
   }
 
@@ -129,7 +151,7 @@ export default function ContractReviewPanel({
       const created = await api.createReview(
         caseId,
         draftMaterialId,
-        draftTitle.trim() || '合同审查',
+        draftTitle.trim() || '文件修改',
         draftType.trim(),
         draftFocus.trim()
       );
@@ -199,6 +221,7 @@ export default function ContractReviewPanel({
       const updated = await api.confirmReview(detail.review.id);
       setDetail(updated);
       setNotice('合同审查已确认 — 法条引用完整，可导出交付版本');
+      window.dispatchEvent(new Event('slp-inbox-changed'));
     } catch (cause) {
       if (cause instanceof ApiRequestError && cause.issues && cause.issues.length > 0) {
         const codes = [...new Set(cause.issues.map(i => i.code))].join('、');
@@ -321,10 +344,10 @@ export default function ContractReviewPanel({
   }
 
   return (
-    <section className="panel contract-review-panel" aria-label="合同审查">
+    <section className="panel contract-review-panel" aria-label="文件修改">
       <div className="panel-side">
         <div className="panel-side-heading">
-          <h3>合同审查</h3>
+          <h3>文件修改</h3>
           <span>{reviews.length} 个审查 · 法条检索 + LLM 风险清单</span>
         </div>
         {adding ? (
@@ -334,7 +357,7 @@ export default function ContractReviewPanel({
             <div className="contract-create-form">
               <input
                 type="text"
-                placeholder="标题（默认：合同审查）"
+                placeholder="标题（默认：文件修改）"
                 value={draftTitle}
                 disabled={archived}
                 onChange={e => setDraftTitle(e.target.value)}
@@ -371,7 +394,7 @@ export default function ContractReviewPanel({
                 disabled={archived || !draftMaterialId.trim() || action !== null}
                 onClick={() => void handleCreate()}
               >
-                {action === 'create' ? '创建中…' : '创建合同审查'}
+                {action === 'create' ? '创建中…' : '创建文件修改'}
               </button>
             </div>
             <div className="panel-list">
@@ -393,7 +416,7 @@ export default function ContractReviewPanel({
                 );
               })}
               {reviews.length === 0 && (
-                <div className="empty-state compact">暂无合同审查；创建一个开始审查吧。</div>
+                <div className="empty-state compact">暂无文件修改；创建一个开始审查吧。</div>
               )}
             </div>
           </>
@@ -401,9 +424,17 @@ export default function ContractReviewPanel({
       </div>
       <div className="panel-body">
         {!detail ? (
-          <div className="empty-state">选择左侧合同审查，或先创建一个。</div>
+          <div className="empty-state">选择左侧文件修改，或先创建一个。</div>
         ) : !current ? (
           <div className="panel-group">
+            <AgentRunCard
+              resourceType="review"
+              resourceId={detail.review.id}
+              archived={archived}
+              resourceConfirmed={false}
+              onDraftReady={() => void refreshReview()}
+              onApproved={() => void refreshReview()}
+            />
             <h4>尚无版本 — 点击「生成合同审查」开始</h4>
             <button
               className="button primary"
@@ -411,7 +442,7 @@ export default function ContractReviewPanel({
               disabled={archived || action !== null}
               onClick={() => void handleGenerate()}
             >
-              {action === 'generate' ? '生成中…' : '生成合同审查（法条检索 + LLM）'}
+              {action === 'generate' ? '生成中…' : '生成文件修改（法条检索 + LLM）'}
             </button>
           </div>
         ) : (
@@ -435,6 +466,14 @@ export default function ContractReviewPanel({
                 {error}
               </div>
             )}
+            <AgentRunCard
+              resourceType="review"
+              resourceId={detail.review.id}
+              archived={archived}
+              resourceConfirmed={current?.status === 'confirmed'}
+              onDraftReady={() => void refreshReview()}
+              onApproved={() => void refreshReview()}
+            />
             {exportIssues && (
               <div className="summary-issues delivery-issues" role="alert">
                 <strong>
@@ -589,7 +628,7 @@ export default function ContractReviewPanel({
             )}
             <section className="delivery-list" aria-labelledby="review-delivery-list-title">
               <div className="result-section-heading">
-                <h4 id="review-delivery-list-title">合同审查交付版本</h4>
+                <h4 id="review-delivery-list-title">文件修改交付版本</h4>
                 <span>{deliveries.length} 个交付文件 · 正式交付不可变</span>
               </div>
               {deliveries.length === 0 ? (

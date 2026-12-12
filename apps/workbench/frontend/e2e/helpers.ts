@@ -21,6 +21,17 @@ export async function createCase(
   return { id: body.id, name };
 }
 
+/** 打开指定案件的详情页（材料管理现在位于案件时间线下方） */
+export async function openCaseDetail(page: Page, name: string): Promise<void> {
+  await page.goto('/');
+  await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
+  const item = page.locator('.case-list-item', { hasText: name }).first();
+  await expect(item).toBeVisible();
+  await item.click();
+  await expect(page.locator('.case-workspace h2')).toContainText(name);
+  await expect(page.locator('.materials-panel')).toBeVisible();
+}
+
 /** 测试收尾：归档本文件创建的案件（可逆，不删除） */
 export async function archiveCreatedCases(page: Page, testInfo: TestInfo): Promise<void> {
   while (createdCaseIds.length > 0) {

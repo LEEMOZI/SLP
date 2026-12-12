@@ -1,5 +1,13 @@
 import type {
   AffectedCitation,
+  AgentEventList,
+  AgentRunDetail,
+  AgentRunList,
+  AgentRuntimeSettings,
+  AgentRuntimeSettingsState,
+  AgentSkillConfig,
+  AgentSkillList,
+  AgentTestResult,
   Capabilities,
   CaseDashboardData,
   CaseItem,
@@ -27,6 +35,7 @@ import type {
   CaseFacts,
   FileEntryList,
   HomeData,
+  HomeItemList,
   LitigationDocumentCreate,
   LitigationDocumentDetail,
   LitigationDocumentList,
@@ -34,6 +43,8 @@ import type {
   MaterialDetail,
   MaterialList,
   MaterialUploadResult,
+  McpServerConfig,
+  McpServerList,
   ReadinessReport,
   RedlineExportResult,
   RiskDecision,
@@ -65,6 +76,7 @@ import type {
   ExtractionCell,
   PlaybookRule,
 } from "./types";
+import type { AgentConfig, AgentTaskRecord } from "./agents";
 
 export class ApiRequestError extends Error {
   status: number;
@@ -118,9 +130,13 @@ function baseToken(): string {
 const REQUEST_TIMEOUT_MS = 20_000;
 const GET_RETRIES = 1;
 
-async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } finally {
@@ -128,7 +144,11 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
   }
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+async function request<T>(
+  url: string,
+  init?: RequestInit,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<T> {
   const headers = new Headers(init?.headers);
   if (typeof init?.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -146,7 +166,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      response = await fetchWithTimeout(apiUrl(url), { ...init, headers });
+      response = await fetchWithTimeout(apiUrl(url), { ...init, headers }, timeoutMs);
       if (response.status >= 500 && attempt < attempts - 1) {
         continue;
       }
@@ -186,6 +206,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiRequestError(message, response.status, code, duplicates, affected, issues);
   }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return response.json() as Promise<T>;
 }
 
@@ -194,9 +217,11 @@ export function createRequestKey() {
 }
 
 export const api = {
-  getMeta: () => request<{ name: string; version: string }>("/api/meta"),
+  getMeta: () => request<{ name: string; version: string; device?: string; released_at?: string }>("/api/meta"),
   readiness: () => request<ReadinessReport>("/api/readiness"),
   home: () => request<HomeData>("/api/home"),
+  homeItems: (kind: "todo" | "active" | "review", limit = 50) =>
+    request<HomeItemList>(`/api/home/items?kind=${kind}&limit=${limit}`),
   capabilities: () => request<Capabilities>("/api/capabilities"),
   listTaskTemplates: () => request<TaskTemplateList>("/api/task-templates"),
   createTaskFromTemplate: (caseId: string, templateId: string, payload: TemplateTaskCreate) =>
@@ -246,6 +271,15 @@ export const api = {
     request<ContactItem>(`/api/clients/${clientId}/contacts`, {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+  updateContact: (clientId: string, contactId: string, payload: Partial<ContactCreate>) =>
+    request<ContactItem>(`/api/clients/${clientId}/contacts/${contactId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteContact: (clientId: string, contactId: string) =>
+    request<void>(`/api/clients/${clientId}/contacts/${contactId}`, {
+      method: "DELETE",
     }),
   listConsultations: (status?: string) =>
     request<ConsultationList>(
@@ -390,6 +424,44 @@ export const api = {
       method: "POST",
       headers: clientRequestId ? { "Idempotency-Key": clientRequestId } : undefined,
     }),
+  generateAgentReview: (reviewId: string, clientRequestId?: string) =>
+    request<TaskDetail>(`/api/reviews/${reviewId}/agent-generate`, {
+      method: "POST",
+      headers: clientRequestId ? { "Idempotency-Key": clientRequestId } : undefined,
+    }),
+  getReviewAgentRun: (reviewId: string) =>
+    request<AgentRunDetail>(`/api/reviews/${reviewId}/agent-run`),
+  generateAgentLitigation: (documentId: string, clientRequestId?: string) =>
+    request<TaskDetail>(`/api/litigation-docs/${documentId}/agent-generate`, {
+      method: "POST",
+      headers: clientRequestId ? { "Idempotency-Key": clientRequestId } : undefined,
+    }),
+  getLitigationAgentRun: (documentId: string) =>
+    request<AgentRunDetail>(`/api/litigation-docs/${documentId}/agent-run`),
+  listAgentRuns: (params: {
+    status?: string;
+    workflow?: string;
+    caseId?: string;
+    limit?: number;
+    offset?: number;
+  } = {}) => {
+    const search = new URLSearchParams();
+    if (params.status) search.set("status", params.status);
+    if (params.workflow) search.set("workflow", params.workflow);
+    if (params.caseId) search.set("case_id", params.caseId);
+    if (params.limit) search.set("limit", String(params.limit));
+    if (params.offset) search.set("offset", String(params.offset));
+    const query = search.toString();
+    return request<AgentRunList>(`/api/agent-runs${query ? `?${query}` : ""}`);
+  },
+  getAgentRun: (runId: string) => request<AgentRunDetail>(`/api/agent-runs/${runId}`),
+  getAgentRunEvents: (runId: string, limit = 200) =>
+    request<AgentEventList>(`/api/agent-runs/${runId}/events?limit=${limit}`),
+  resumeAgentRun: (runId: string, decision: "approve" | "reject", comment = "") =>
+    request<AgentRunDetail>(`/api/agent-runs/${runId}/resume`, {
+      method: "POST",
+      body: JSON.stringify({ decision, comment }),
+    }),
   // ---- 诉讼文书起草 ----
   listLitigationDocs: (caseId: string) =>
     request<LitigationDocumentList>(`/api/cases/${caseId}/litigation-docs`),
@@ -517,6 +589,100 @@ export const api = {
       "/api/settings/model/test",
       { method: "POST", body: JSON.stringify(payload) },
     ),
+  // ---- Agent Runtime 设置 ----
+  getAgentRuntimeSettings: () =>
+    request<AgentRuntimeSettingsState>("/api/settings/agent-runtime"),
+  saveAgentRuntimeSettings: (payload: Partial<AgentRuntimeSettings>) =>
+    request<AgentRuntimeSettingsState>("/api/settings/agent-runtime", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  resetAgentRuntimeSettings: () =>
+    request<AgentRuntimeSettingsState>("/api/settings/agent-runtime/reset", {
+      method: "POST",
+    }),
+  // ---- 存储设置（数据目录 / 备份） ----
+  getStorageSettings: () =>
+    request<{
+      data_dir: string;
+      data_dir_next: string;
+      env_override: boolean;
+      backup: {
+        local_dir: string;
+        auto_enabled: boolean;
+        remote_enabled: boolean;
+        remote_kind: 'nas' | 'cloud' | 'other';
+        remote_dir: string;
+      };
+    }>("/api/settings/storage"),
+  saveStorageBackup: (payload: {
+    local_dir: string;
+    auto_enabled: boolean;
+    remote_enabled: boolean;
+    remote_kind: 'nas' | 'cloud' | 'other';
+    remote_dir: string;
+  }) =>
+    request<{
+      backup: {
+        local_dir: string;
+        auto_enabled: boolean;
+        remote_enabled: boolean;
+        remote_kind: 'nas' | 'cloud' | 'other';
+        remote_dir: string;
+      };
+    }>("/api/settings/storage/backup", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  createStorageBackup: () =>
+    request<{
+      name: string;
+      file: string;
+      size_bytes: number;
+      remote: string;
+      remote_error: string;
+    }>("/api/settings/storage/backup-now", { method: "POST" }, 60_000),
+  changeStorageDataDir: (path: string) =>
+    request<{ data_dir: string; restart_required: boolean; copied: boolean }>(
+      "/api/settings/storage/data-dir",
+      { method: "PUT", body: JSON.stringify({ path }) },
+      120_000,
+    ),
+  // ---- MCP / SKILL 配置 ----
+  getMcpServers: () => request<McpServerList>("/api/settings/agents/mcp"),
+  saveMcpServers: (servers: McpServerConfig[]) =>
+    request<McpServerList>("/api/settings/agents/mcp", {
+      method: "PUT",
+      body: JSON.stringify({ servers }),
+    }),
+  testMcpServer: (server: McpServerConfig) =>
+    request<AgentTestResult>("/api/settings/agents/mcp/test", {
+      method: "POST",
+      body: JSON.stringify({ server }),
+    }),
+  getAgentSkills: () => request<AgentSkillList>("/api/settings/agents/skills"),
+  saveAgentSkills: (skills: AgentSkillConfig[]) =>
+    request<AgentSkillList>("/api/settings/agents/skills", {
+      method: "PUT",
+      body: JSON.stringify({ skills }),
+    }),
+  // ---- 助手页 Agent Workspace 配置 / 任务历史 ----
+  getAgentWorkspace: () =>
+    request<{ configs: Record<string, AgentConfig>; tasks: AgentTaskRecord[] }>(
+      "/api/agent-workspace",
+    ),
+  saveAgentWorkspaceConfig: (agentId: string, config: AgentConfig) =>
+    request<{ agent_id: string; config: AgentConfig }>(
+      `/api/agent-workspace/configs/${agentId}`,
+      { method: "PUT", body: JSON.stringify(config) },
+    ),
+  saveAgentWorkspaceTask: (task: AgentTaskRecord) =>
+    request<AgentTaskRecord>("/api/agent-workspace/tasks", {
+      method: "POST",
+      body: JSON.stringify(task),
+    }),
+  deleteAgentWorkspaceTask: (taskId: string) =>
+    request<void>(`/api/agent-workspace/tasks/${taskId}`, { method: "DELETE" }),
   // ---- 案件包 ----
   exportCasePackage: (caseId: string) =>
     request<Record<string, unknown>>(`/api/cases/${caseId}/package`),
@@ -553,11 +719,37 @@ export const api = {
       { method: "POST" },
     ),
   // ---- 帮助咨询 ----
-  helpChat: (question: string, mode: 'local' | 'remote') =>
-    request<{ answer: string; mode: string; model: string }>("/api/help/chat", {
-      method: "POST",
-      body: JSON.stringify({ question, mode }),
-    }),
+  getHelpModels: (mode: 'local' | 'remote') =>
+    request<{
+      mode: string;
+      models: string[];
+      configured: string[];
+      ok: boolean;
+      message: string;
+    }>(`/api/settings/model/models?mode=${mode}`),
+  helpChat: (payload: {
+    question: string;
+    mode: 'local' | 'remote';
+    model?: string;
+    history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+    attachments?: Array<{ name: string; text: string }>;
+    system_prompt?: string;
+    context?: string;
+  }) =>
+    request<{ answer: string; mode: string; model: string }>(
+      "/api/help/chat",
+      { method: "POST", body: JSON.stringify(payload) },
+      180_000,
+    ),
+  uploadHelpAttachment: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ name: string; size: number; text: string }>(
+      "/api/help/attachments",
+      { method: "POST", body: form },
+      60_000,
+    );
+  },
   // ---- 消息事项 ----
   refreshInboxItems: () =>
     request<{ created: number }>("/api/inbox/refresh", { method: "POST" }),
@@ -578,7 +770,19 @@ export const api = {
     }),
   readAllInbox: () => request<{ updated: number }>("/api/inbox/read-all", { method: "POST" }),
   getInboxUnreadCount: () => request<{ count: number }>("/api/inbox/unread-count"),
-  // ---- 消息中心 ----
+  createInboxItem: (payload: {
+    kind: string;
+    title: string;
+    body?: string;
+    ref_type?: string;
+    ref_id?: string;
+    priority?: string;
+  }) =>
+    request<InboxItem>("/api/inbox/items", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  // ---- 通知 ----
   getInbox: () =>
     request<{
       overdue: Array<{ id: string; title: string; due_date: string; case_id: string; case_name: string }>;
@@ -749,6 +953,23 @@ export const api = {
       `/api/files/${encodeURIComponent(fileId)}/open`,
       { method: "POST" },
     ),
+  revealFile: (fileId: string) =>
+    request<{ revealed: boolean; name: string; folder: string }>(
+      `/api/files/${encodeURIComponent(fileId)}/reveal`,
+      { method: "POST" },
+    ),
+  readFileBlob: async (fileId: string): Promise<Blob> => {
+    const headers = new Headers();
+    const token = baseToken();
+    if (token) headers.set("X-SLP-Token", token);
+    const response = await fetch(apiUrl(`/api/files/${encodeURIComponent(fileId)}/download`), {
+      headers,
+    });
+    if (!response.ok) {
+      throw new ApiRequestError("文件读取失败", response.status);
+    }
+    return response.blob();
+  },
   downloadFile: async (fileId: string, filename: string): Promise<void> => {
     const headers = new Headers();
     const token = baseToken();
@@ -769,7 +990,11 @@ export const api = {
     anchor.remove();
     URL.revokeObjectURL(url);
   },
-  checkAndNotify: () => request<{ status: string; message: string }>(`/api/reminders/check-and-notify`, { method: 'POST' }),
+  checkAndNotify: () =>
+    request<{ status: string; message: string; created: number }>(
+      `/api/reminders/check-and-notify`,
+      { method: 'POST' },
+    ),
   streamTask: (taskId: string, onEvent: (task: TaskDetail) => void, onDone: () => void) => {
     // EventSource 无法自定义请求头，SSE 端点接受 ?token= 查询参数（后端仅对 /stream 放行）
     const query = INTERNAL_TOKEN ? `?token=${encodeURIComponent(INTERNAL_TOKEN)}` : "";

@@ -158,6 +158,19 @@ class ContactCreate(BaseModel):
         return _normalize(value)
 
 
+class ContactUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    role: str | None = Field(default=None, max_length=80)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=160)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("name", "role", "phone", "email", "notes", mode="before")
+    @classmethod
+    def normalize_text(cls, value):
+        return _normalize(value) if value is not None else value
+
+
 class Contact(BaseModel):
     id: str
     client_id: str | None = None
@@ -180,6 +193,10 @@ class ClientConflictError(Exception):
 
 
 class ClientNotFoundError(Exception):
+    pass
+
+
+class ContactNotFoundError(Exception):
     pass
 
 
@@ -331,3 +348,49 @@ class ClientRepository:
                 (client_id,),
             ).fetchall()
         return [self.to_contact(row) for row in rows]
+
+    def update_contact(self, client_id: str, contact_id: str, payload: ContactUpdate) -> Contact:
+        if self.get_client(client_id) is None:
+            raise ClientNotFoundError(client_id)
+        with self.connect() as connection:
+            current = connection.execute(
+                "SELECT * FROM contacts WHERE id = ? AND client_id = ?",
+                (contact_id, client_id),
+            ).fetchone()
+            if current is None:
+                raise ContactNotFoundError(contact_id)
+
+            def value(field: str) -> str:
+                incoming = getattr(payload, field)
+                return incoming if incoming is not None else current[field]
+
+            connection.execute(
+                """
+                UPDATE contacts
+                SET name = ?, role = ?, phone = ?, email = ?, notes = ?, updated_at = ?
+                WHERE id = ? AND client_id = ?
+                """,
+                (
+                    value("name"),
+                    value("role"),
+                    value("phone"),
+                    value("email"),
+                    value("notes"),
+                    utc_now(),
+                    contact_id,
+                    client_id,
+                ),
+            )
+            row = connection.execute("SELECT * FROM contacts WHERE id = ?", (contact_id,)).fetchone()
+        return self.to_contact(row)
+
+    def delete_contact(self, client_id: str, contact_id: str) -> None:
+        if self.get_client(client_id) is None:
+            raise ClientNotFoundError(client_id)
+        with self.connect() as connection:
+            result = connection.execute(
+                "DELETE FROM contacts WHERE id = ? AND client_id = ?",
+                (contact_id, client_id),
+            )
+            if result.rowcount == 0:
+                raise ContactNotFoundError(contact_id)

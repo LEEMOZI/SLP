@@ -2,18 +2,25 @@
 
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
+import { notifySystem } from '../notifications';
 import type { Deadline, CaseItem } from '../types';
 import DeadlineCalendar from '../DeadlineCalendar';
-import { IconClock } from '../icons';
+import ICloudCard from '../ICloudCard';
+import { IconCalendar, IconClock } from '../icons';
 import './DeadlinesView.css';
 
-export default function DeadlinesView() {
+interface Props {
+  onNotify: (message: string, isError?: boolean) => void;
+}
+
+export default function DeadlinesView({ onNotify }: Props) {
   const [deadlines, setDeadlines] = useState<Deadline[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [filterCase, setFilterCase] = useState<string | null>(null);
   const [filterDate, setFilterDate] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showCalendarSync, setShowCalendarSync] = useState(false);
   const [cases, setCases] = useState<CaseItem[]>([]);
   const [newDeadline, setNewDeadline] = useState({
     case_id: '',
@@ -143,6 +150,24 @@ export default function DeadlinesView() {
               type="button"
               onClick={async () => {
                 try {
+                  const result = await api.checkAndNotify();
+                  onNotify(result.message);
+                  window.dispatchEvent(new Event('slp-inbox-changed'));
+                  if (result.created > 0) {
+                    void notifySystem('SLP 期限提醒', result.message);
+                  }
+                } catch (cause) {
+                  onNotify(cause instanceof Error ? cause.message : '同步提醒失败', true);
+                }
+              }}
+            >
+              同步提醒
+            </button>
+            <button
+              className="btn-secondary"
+              type="button"
+              onClick={async () => {
+                try {
                   const ics = await api.exportDeadlinesIcs(filterCase || undefined);
                   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
                   const url = URL.createObjectURL(blob);
@@ -166,6 +191,19 @@ export default function DeadlinesView() {
             </button>
           </div>
         </div>
+
+        <section className="deadline-sync-card">
+          <div className="deadline-sync-info">
+            <span className="deadline-sync-icon" aria-hidden="true"><IconCalendar size={18} /></span>
+            <div>
+              <h2>iCloud 日历同步</h2>
+              <p>把未完成期限推送为全天事件，重复同步不会产生重复事件。</p>
+            </div>
+          </div>
+          <button className="btn-secondary" type="button" onClick={() => setShowCalendarSync(true)}>
+            配置
+          </button>
+        </section>
 
         <div className="deadlines-filter">
           <select
@@ -253,6 +291,25 @@ export default function DeadlinesView() {
             ))
           )}
         </div>
+
+        {showCalendarSync && (
+          <div className="modal-overlay" onClick={() => setShowCalendarSync(false)}>
+            <div className="modal deadline-sync-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="deadline-sync-modal-head">
+                <h2>iCloud 日历同步</h2>
+                <button
+                  type="button"
+                  className="deadline-sync-close"
+                  onClick={() => setShowCalendarSync(false)}
+                  aria-label="关闭日历同步配置"
+                >
+                  ×
+                </button>
+              </div>
+              <ICloudCard onNotify={onNotify} />
+            </div>
+          </div>
+        )}
 
         {showCreateModal && (
           <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>

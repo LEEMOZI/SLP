@@ -122,6 +122,27 @@ def test_generated_listing_download_and_missing_file(client, repository, tmp_pat
     assert client.get(f"/api/files/generated:{delivery_id}/download").status_code == 404
 
 
+def test_reveal_file_in_folder(client, monkeypatch):
+    import apps.workbench.backend.app as app_module
+
+    case = _create_case(client, "文件索引-定位")
+    material = _upload(client, case["id"], "定位测试.txt", b"reveal")
+    calls: list[list[str]] = []
+    monkeypatch.setattr(app_module.subprocess, "Popen", lambda command: calls.append(command))
+
+    response = client.post(f"/api/files/upload:{material['id']}/reveal")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["revealed"] is True
+    assert body["name"] == "定位测试.txt"
+    assert "/files/" in body["folder"]
+    assert calls
+    assert body["folder"] in " ".join(calls[0])
+
+    assert client.post("/api/files/open:bogus/reveal").status_code == 404
+
+
 def test_unknown_file_id(client):
     assert client.get("/api/files/open:bogus/download").status_code == 404
     assert client.post("/api/files/open:bogus/open").status_code == 404
+    assert client.post("/api/files/open:bogus/reveal").status_code == 404

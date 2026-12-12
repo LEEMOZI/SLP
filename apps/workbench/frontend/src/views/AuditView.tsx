@@ -83,6 +83,11 @@ export default function AuditView() {
     'PLAYBOOK_RULE_CREATED': '创建审查规则',
     'PLAYBOOK_RULE_UPDATED': '更新审查规则',
     'PLAYBOOK_RULE_DELETED': '删除审查规则',
+    'agent.contract_review.persist': 'Agent 合同审查写入',
+    'agent.litigation_draft.persist': 'Agent 法律文书写入',
+    'settings.model.update': '更新模型配置',
+    'settings.agent_runtime.update': '更新 Agent 参数',
+    'settings.agent_runtime.reset': '恢复 Agent 参数',
   };
 
   const filteredLogs = logs.filter((log) => {
@@ -102,6 +107,7 @@ export default function AuditView() {
             <IconScroll size={20} />
             审计日志
           </h1>
+          <span className="audit-header-count">{filteredLogs.length} 条</span>
         </div>
 
         <div className="audit-filters">

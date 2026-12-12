@@ -84,13 +84,19 @@ test.describe('案件分类', () => {
     await page.locator('.sidebar-v2-secondary-item', { hasText: '仲裁案件' }).click();
     await expect(page.locator('.case-list-item', { hasText: unique })).toHaveCount(0);
 
-    // 切回「诉讼案件」，二级选「行政诉讼」应可见
+    // 切回「诉讼案件」，二级标签为 民商诉讼 / 行政诉讼 / 刑事诉讼
     await page.locator('.sidebar-v2-secondary-item', { hasText: '诉讼案件' }).click();
+    const chips = page.locator('.category-filter.sub .category-chip');
+    await expect(chips).toHaveText(['民商诉讼', '行政诉讼', '刑事诉讼']);
+    await expect(page.locator('.category-filter.sub')).toHaveCSS('justify-content', 'center');
+    await expect(page.locator('.category-filter.sub .category-chip', { hasText: '民事诉讼' })).toHaveCount(0);
+    await expect(page.locator('.category-filter.sub .category-chip', { hasText: '商事诉讼' })).toHaveCount(0);
+
     await page.locator('.category-filter.sub .category-chip', { hasText: '行政诉讼' }).click();
     await expect(page.locator('.case-list-item', { hasText: unique })).toHaveCount(1);
 
-    // 二级切到「民事诉讼」应不可见
-    await page.locator('.category-filter.sub .category-chip', { hasText: '民事诉讼' }).click();
+    // 二级切到「民商诉讼」应不可见
+    await page.locator('.category-filter.sub .category-chip', { hasText: '民商诉讼' }).click();
     await expect(page.locator('.case-list-item', { hasText: unique })).toHaveCount(0);
   });
 

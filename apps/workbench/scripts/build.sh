@@ -127,6 +127,8 @@ build_python() {
     --paths "$PROJECT_ROOT" \
     --hidden-import apps.workbench.backend \
     --hidden-import apps.workbench.backend.app \
+    --hidden-import pypdfium2 \
+    --hidden-import docx \
     --collect-all apps.workbench.backend \
     "$WORKBENCH_DIR/scripts/slp_workbench_entry.py" 2>&1 | tail -5
 
