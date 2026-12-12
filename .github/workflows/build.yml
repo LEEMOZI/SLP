@@ -25,7 +25,6 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-  INPUT_TAG: ${{ inputs.tag }}
 
 jobs:
   test:
@@ -64,10 +63,10 @@ jobs:
       - name: Verify tauri.conf.json version matches tag
         # 打包进 .app 的 CFBundleShortVersionString 取自 tauri.conf.json；
         # 若与 tag 不一致，updater 会把"自称 0.2.6 的包"当成 0.3.0 发出去。
-        if: startsWith(env.INPUT_TAG, 'v')
+        if: startsWith(env.RELEASE_TAG, 'v')
         run: |
           CONF_VERSION=$(python3 -c "import json;print(json.load(open('apps/workbench/frontend/src-tauri/tauri.conf.json'))['version'])")
-          TAG_VERSION="${INPUT_TAG#v}"
+          TAG_VERSION="${RELEASE_TAG#v}"
           echo "tauri.conf.json: $CONF_VERSION / tag: $TAG_VERSION"
           if [ "$CONF_VERSION" != "$TAG_VERSION" ]; then
             echo "::error::tauri.conf.json 版本 ($CONF_VERSION) 与发布 tag ($TAG_VERSION) 不一致，拒绝发布"
@@ -283,7 +282,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Create GitHub Release
-        if: startsWith(env.INPUT_TAG, 'v')
+        if: startsWith(env.RELEASE_TAG, 'v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -291,14 +290,14 @@ jobs:
           TARBALL=$(ls apps/workbench/frontend/src-tauri/target/release/bundle/macos/*.tar.gz)
           SIG=$(ls apps/workbench/frontend/src-tauri/target/release/bundle/macos/*.sig)
           LATEST_JSON=$(ls apps/workbench/frontend/src-tauri/target/release/bundle/macos/latest.json)
-          if gh release view "${INPUT_TAG}" >/dev/null 2>&1; then
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
             echo "Release exists, uploading assets"
-            gh release upload "${INPUT_TAG}" "$DMG" "$TARBALL" "$SIG" "$LATEST_JSON" --clobber
+            gh release upload "${RELEASE_TAG}" "$DMG" "$TARBALL" "$SIG" "$LATEST_JSON" --clobber
+            gh release edit "${RELEASE_TAG}" --draft=false
           else
-            gh release create "${INPUT_TAG}" \
-              --title "SLP 法律工作台 ${INPUT_TAG}" \
+            gh release create "${RELEASE_TAG}" \
+              --title "SLP 法律工作台 ${RELEASE_TAG}" \
               --notes "一键安装、自动更新的法律工作台桌面应用。下载 .dmg 安装，应用支持自动更新。" \
-              --draft \
               "$DMG" "$TARBALL" "$SIG" "$LATEST_JSON"
           fi
 
