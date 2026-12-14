@@ -735,6 +735,7 @@ export const api = {
     attachments?: Array<{ name: string; text: string }>;
     system_prompt?: string;
     context?: string;
+    max_tokens?: number;
   }) =>
     request<{ answer: string; mode: string; model: string }>(
       "/api/help/chat",

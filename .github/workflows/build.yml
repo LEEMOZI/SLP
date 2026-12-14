@@ -42,12 +42,38 @@ jobs:
           python -m venv .venv
           source .venv/bin/activate
           pip install -r apps/workbench/requirements.txt
-          pip install pytest pytest-cov
+          pip install -r apps/capability_adapter/requirements.txt
+          pip install pytest pytest-cov ruff
+
+      - name: Run adapter tests
+        run: |
+          source .venv/bin/activate
+          pytest -q apps/capability_adapter/tests
 
       - name: Run tests
         run: |
           source .venv/bin/activate
           pytest -v apps/workbench/tests --ignore=apps/workbench/tests/e2e --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
+
+      - name: Lint and format check
+        run: |
+          source .venv/bin/activate
+          ruff check apps scripts
+          ruff format --check apps scripts
+
+      - name: Check OpenAPI contract
+        run: |
+          source .venv/bin/activate
+          python - <<'PY'
+          import json
+          from apps.workbench.backend.app import create_app
+
+          spec = create_app().openapi()
+          spec["openapi"] = "3.0.0"
+          with open("/tmp/workbench.openapi.json", "w", encoding="utf-8") as handle:
+              json.dump(spec, handle, indent=2, ensure_ascii=False)
+          PY
+          diff -u openapi/workbench.json /tmp/workbench.openapi.json
 
       # 跳过健康检查（CI 环境中服务未启动）
 
@@ -102,7 +128,14 @@ jobs:
           source .venv/bin/activate
           pip install -r apps/capability_adapter/requirements.txt
           pip install -r apps/workbench/requirements.txt
-          pip install pyinstaller pytest pytest-cov playwright
+          pip install pyinstaller pytest pytest-cov playwright ruff
+
+      - name: Run adapter tests and lint
+        run: |
+          source .venv/bin/activate
+          pytest -q apps/capability_adapter/tests
+          ruff check apps scripts
+          ruff format --check apps scripts
 
       - name: Run backend tests
         run: |
@@ -182,6 +215,13 @@ jobs:
             --collect-data docx_editor \
             apps/workbench/scripts/slp_workbench_entry.py
 
+      - name: Run distribution smoke test
+        run: |
+          source .venv/bin/activate
+          python scripts/dist_smoke.py \
+            --sidecar dist/slp-sidecar \
+            --workbench dist/slp-workbench
+
       - name: Collect Tauri resources
         run: |
           RESOURCES_DIR="apps/workbench/frontend/src-tauri/resources"
@@ -220,6 +260,17 @@ jobs:
           codesign --force --deep --sign - "$APP_DIR"
           codesign --verify --deep --strict --verbose=2 "$APP_DIR"
           codesign -dv "$APP_DIR" 2>&1 | grep -E "^(Identifier|flags)="
+
+      - name: Verify bundled app version
+        run: |
+          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP 法律工作台.app"
+          CONF_VERSION=$(python3 -c "import json;print(json.load(open('apps/workbench/frontend/src-tauri/tauri.conf.json'))['version'])")
+          PLIST_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_DIR/Contents/Info.plist")
+          echo "Info.plist: $PLIST_VERSION / tauri.conf.json: $CONF_VERSION"
+          if [ "$PLIST_VERSION" != "$CONF_VERSION" ]; then
+            echo "::error::打包后的 Info.plist 版本 ($PLIST_VERSION) 与 tauri.conf.json ($CONF_VERSION) 不一致"
+            exit 1
+          fi
 
       - name: Create DMG
         run: |

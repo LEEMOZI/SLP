@@ -39,7 +39,7 @@ class AppConfig:
 
     # 模型服务
     lm_studio_url: str = "http://127.0.0.1:1234/api/v0/models"
-    summary_provider: str = "builtin-extractive"
+    summary_provider: str = "openai-compatible"
     default_llm: str = "qwen/qwen3.6-35b-a3b"
     quality_llm: str = "qwen/qwen3.8-27b"
 

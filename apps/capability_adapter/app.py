@@ -17,6 +17,7 @@ from .assistant import (
     AssistantRequest,
 )
 from .judgments import (
+    BlobReader,
     InvalidSourceReference,
     JudgmentEngine,
     SourceNotFound,
@@ -61,11 +62,42 @@ def _default_material_root() -> str:
     return "~/.slp-workbench/dev/files/cases"
 
 
+def _default_judgment_db_dir(module_root: Path) -> Path:
+    """裁判文书库约 267GB，不进分发包：开发环境直接读仓库目录，
+    打包后的适配器再按常用位置查找（可用 SLP_JUDGMENT_DB_DIR 显式覆盖）。"""
+    candidates = [
+        module_root / "MCP" / "judgment-search" / "data" / "judgments",
+        Path.home() / ".slp-workbench" / "judgments",
+    ]
+    for candidate in candidates:
+        if candidate.is_dir():
+            return candidate
+    return candidates[0]
+
+
+def _configured_judgment_blob_dir() -> Path | None:
+    env_value = os.environ.get("SLP_JUDGMENT_BLOB_DIR", "").strip() or os.environ.get("JUDGMENT_BLOB_DIR", "").strip()
+    if env_value:
+        return Path(env_value).expanduser()
+    config_path = Path(
+        os.environ.get("SLP_JUDGMENT_STORAGE_CONFIG", "~/.slp-workbench/judgment_storage.json")
+    ).expanduser()
+    try:
+        payload = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    raw = str(payload.get("blob_dir") or payload.get("judgment_blob_dir") or "").strip()
+    return Path(raw).expanduser() if raw else None
+
+
 @dataclass(frozen=True)
 class AdapterSettings:
     material_root: Path
     judgment_db_dir: Path
     parser_limits: ParserLimits
+    judgment_blob_dir: Path | None = None
     token: str = ""
     judgment_deadline_s: float = 45.0
     summary: SummarySettings = field(default_factory=SummarySettings.from_env)
@@ -78,11 +110,9 @@ class AdapterSettings:
         return cls(
             material_root=Path(material_env or _default_material_root()).expanduser(),
             judgment_db_dir=Path(
-                os.environ.get(
-                    "SLP_JUDGMENT_DB_DIR",
-                    str(module_root / "MCP" / "judgment-search" / "data" / "judgments"),
-                )
+                os.environ.get("SLP_JUDGMENT_DB_DIR", "").strip() or _default_judgment_db_dir(module_root)
             ).expanduser(),
+            judgment_blob_dir=_configured_judgment_blob_dir(),
             parser_limits=ParserLimits.from_env(),
             token=os.environ.get("SLP_CAPABILITY_ADAPTER_TOKEN", ""),
             judgment_deadline_s=deadline,
@@ -137,7 +167,9 @@ def create_app(
     settings = settings or AdapterSettings.from_env()
     material_parser = material_parser or MaterialParser(settings.material_root, settings.parser_limits)
     judgment_engine = judgment_engine or JudgmentEngine(
-        settings.judgment_db_dir, deadline_s=settings.judgment_deadline_s
+        settings.judgment_db_dir,
+        deadline_s=settings.judgment_deadline_s,
+        blobs=BlobReader(settings.judgment_blob_dir),
     )
     summary_generator = summary_generator or SummaryGenerator(settings.summary)
     review_generator = review_generator or ReviewGenerator(settings=settings.summary, retriever=retriever)
@@ -154,6 +186,8 @@ def create_app(
     app.state.litigation_generator = litigation_generator
     app.state.assistant_generator = assistant_generator
     app.state.structured_generator = structured_generator
+    if hasattr(judgment_engine, "blobs"):
+        app.router.on_shutdown.append(judgment_engine.blobs.close)
 
     @app.middleware("http")
     async def internal_token_auth(request: Request, call_next):
@@ -182,6 +216,17 @@ def create_app(
                 "status": "available" if judgment_engine._available_dbs() else "unavailable",
             },
         ]
+        judgment_status = (
+            judgment_engine.status()
+            if hasattr(judgment_engine, "status")
+            else {
+                "index": {
+                    "status": "available" if judgment_engine._available_dbs() else "unavailable",
+                    "databases": len(judgment_engine._available_dbs()),
+                },
+                "fulltext": {"configured": False, "root": None, "available": False, "reason": "unknown"},
+            }
+        )
         return {
             "version": APP_VERSION,
             "parser": {
@@ -191,6 +236,7 @@ def create_app(
                 "limits": settings.parser_limits.as_dict(),
             },
             "sources": sources,
+            "judgments": judgment_status,
             "summary": summary_generator.capability(),
             "review": review_generator.capability(),
             "structured": structured_generator.capability(),
@@ -284,7 +330,7 @@ def create_app(
         except SourceUnavailable as error:
             raise HTTPException(
                 status_code=503,
-                detail={"code": "source_unavailable", "message": "来源暂不可用"},
+                detail={"code": "source_unavailable", "message": str(error) or "来源暂不可用"},
             ) from error
 
     @app.post("/v1/summaries")
@@ -306,7 +352,7 @@ def create_app(
     @app.post("/v1/reviews")
     async def generate_review(payload: ReviewRequest):
         try:
-            return review_generator.generate(payload)
+            return await review_generator.generate(payload)
         except ReviewGenerationError as error:
             return JSONResponse(
                 status_code=error.status_code,
@@ -346,7 +392,7 @@ def create_app(
     @app.post("/v1/litigation")
     async def generate_litigation(payload: LitigationRequest):
         try:
-            return litigation_generator.generate(payload)
+            return await litigation_generator.generate(payload)
         except LitigationGenerationError as error:
             return JSONResponse(
                 status_code=error.status_code,

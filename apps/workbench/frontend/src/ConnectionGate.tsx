@@ -78,6 +78,12 @@ export default function ConnectionGate({ children }: Props) {
           </p>
         )}
 
+        {isTauri() && config.mode === 'local' && message.includes('令牌') && (
+          <p className="gate-hint">
+            若终端里还开着开发预览（start.sh），它会占用 8780 并启用内部令牌。请先退出开发服务，再点「测试并进入」；仍失败则 Cmd+Q 完全退出本应用后重新打开。
+          </p>
+        )}
+
         <div className="gate-modes">
           <label className={`gate-mode ${config.mode === 'local' ? 'active' : ''}`}>
             <input

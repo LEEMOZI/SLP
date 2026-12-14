@@ -2862,6 +2862,7 @@ def create_app(
                 attachments=payload.get("attachments"),
                 system_prompt=payload.get("system_prompt"),
                 context=payload.get("context"),
+                max_tokens=payload.get("max_tokens"),
             )
         except HelpAssistantError as error:
             raise HTTPException(status_code=error.status_code, detail=error.message) from error

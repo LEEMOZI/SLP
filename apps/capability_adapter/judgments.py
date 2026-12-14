@@ -1,6 +1,8 @@
+import contextlib
 import os
 import re
 import sqlite3
+import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -8,6 +10,11 @@ from pathlib import Path
 from typing import Any
 
 RANK_WINDOW = 20000
+_BLOB_TTL_S = 5.0
+_MAX_BLOB_LENGTH = 64 * 1024 * 1024
+_FULLTEXT_OFFLINE_EXCERPT = "（全文暂不可用：NAS 未挂载或离线）"
+_FULLTEXT_CORRUPT_EXCERPT = "（全文暂不可用：全文数据损坏或截断）"
+_FULLTEXT_MISSING_EXCERPT = "（该文书无全文数据）"
 _CJK_RE = re.compile(r"([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+)")
 _SENTENCE_SPLIT = re.compile(r"是否|能否|可否|如何|为什么|怎么|怎样|哪些|多少|何种|吗|？|。|，|,|、|；|;")
 _DB_NAME_RE = re.compile(r"^judgments_(\d{4})\.db$")
@@ -22,6 +29,22 @@ class InvalidSourceReference(Exception):
 
 
 class SourceUnavailable(Exception):
+    pass
+
+
+class BlobUnavailable(Exception):
+    pass
+
+
+class BlobInvalidReference(Exception):
+    pass
+
+
+class BlobMissing(Exception):
+    pass
+
+
+class BlobCorrupt(Exception):
     pass
 
 
@@ -46,6 +69,169 @@ def _decompress(data: bytes) -> str:
     import zstandard
 
     return zstandard.ZstdDecompressor().decompress(data).decode("utf-8", errors="replace")
+
+
+class BlobReader:
+    """外置全文读取：docs 只存 nr_pack/nr_off/nr_plen，正文在受控 blob 根目录的 pack 文件中。
+
+    根目录只来自显式配置或 SLP_JUDGMENT_BLOB_DIR / JUDGMENT_BLOB_DIR，不内置机器专属路径。
+    每个线程缓存已打开 pack 句柄，统一登记到 registry 以便 close() 释放；NAS 离线时返回
+    BlobUnavailable，截断/损坏返回 BlobCorrupt，由上层显式降级而不伪装成正常全文。
+    """
+
+    def __init__(self, root: str | Path | None = None) -> None:
+        raw = root or os.environ.get("SLP_JUDGMENT_BLOB_DIR") or os.environ.get("JUDGMENT_BLOB_DIR")
+        self.root = Path(raw).expanduser().resolve() if raw else None
+        self._local = threading.local()
+        self._registry: dict[int, dict[str, Any]] = {}
+        self._lock = threading.Lock()
+        self._ok = bool(self.root and self.root.is_dir())
+        self._checked_at = time.monotonic()
+        self._reason = "ok" if self._ok else ("not_configured" if self.root is None else "unavailable")
+
+    def _refresh(self) -> None:
+        now = time.monotonic()
+        if now - self._checked_at < _BLOB_TTL_S:
+            return
+        if self.root is None:
+            self._ok = False
+            self._reason = "not_configured"
+        else:
+            try:
+                self._ok = self.root.is_dir()
+                self._reason = "ok" if self._ok else "unavailable"
+            except OSError:
+                self._ok = False
+                self._reason = "unavailable"
+        self._checked_at = now
+
+    def _available(self) -> bool:
+        self._refresh()
+        return self._ok
+
+    def _mark_unavailable(self) -> None:
+        self._ok = False
+        self._reason = "unavailable"
+        self._checked_at = time.monotonic()
+
+    def _handles(self) -> dict[str, Any]:
+        handles: dict[str, Any] | None = getattr(self._local, "handles", None)
+        if handles is None:
+            handles = {}
+            self._local.handles = handles
+            with self._lock:
+                self._registry[id(handles)] = handles
+        return handles
+
+    @staticmethod
+    def _close_handle(handles: dict[str, Any], key: str) -> None:
+        stale = handles.pop(key, None)
+        if stale is not None:
+            with contextlib.suppress(OSError):
+                stale.close()
+
+    def _safe_path(self, year: int, pack: str) -> Path:
+        if self.root is None:
+            raise BlobUnavailable("blob 根目录未配置")
+        if not isinstance(pack, str) or not pack or pack in {".", ".."}:
+            raise BlobInvalidReference("pack 文件名无效")
+        if any(separator in pack for separator in ("/", "\\", "\x00")):
+            raise BlobInvalidReference("pack 路径非法")
+        if Path(pack).name != pack:
+            raise BlobInvalidReference("pack 仅允许文件名")
+        year_root = (self.root / str(int(year))).resolve()
+        if not year_root.is_relative_to(self.root):
+            raise BlobInvalidReference("年份目录越界")
+        target = (year_root / pack).resolve()
+        if not target.is_relative_to(year_root):
+            raise BlobInvalidReference("pack 路径越界")
+        return target
+
+    def read(self, year: int, pack: str, offset: int, length: int) -> bytes:
+        if offset < 0 or length <= 0 or length > _MAX_BLOB_LENGTH:
+            raise BlobInvalidReference("全文偏移或长度无效")
+        if not self._available():
+            raise BlobUnavailable("blob 根目录不可用")
+        target = self._safe_path(year, pack)
+        year_root = target.parent
+        handles = self._handles()
+        key = str(target)
+        try:
+            handle = handles.get(key)
+            if handle is None or getattr(handle, "closed", False):
+                handle = open(target, "rb")  # noqa: SIM115 - 句柄按线程缓存，close() 统一释放
+                handles[key] = handle
+            handle.seek(offset)
+            data = handle.read(length)
+            if len(data) != length:
+                self._close_handle(handles, key)
+                raise BlobCorrupt("blob 截断")
+            return data
+        except FileNotFoundError as error:
+            self._close_handle(handles, key)
+            if not year_root.is_dir():
+                self._mark_unavailable()
+                raise BlobUnavailable("年份目录不可用") from error
+            raise BlobMissing("blob pack 缺失") from error
+        except BlobCorrupt:
+            raise
+        except OSError as error:
+            self._close_handle(handles, key)
+            self._mark_unavailable()
+            raise BlobUnavailable("blob 读取失败") from error
+
+    def close(self) -> None:
+        with self._lock:
+            registries = list(self._registry.values())
+            self._registry.clear()
+        for handles in registries:
+            for handle in list(handles.values()):
+                with contextlib.suppress(OSError):
+                    handle.close()
+            handles.clear()
+        self._local = threading.local()
+
+    def status(self) -> dict[str, Any]:
+        self._refresh()
+        return {
+            "configured": self.root is not None,
+            "root": str(self.root) if self.root is not None else None,
+            "available": self._ok,
+            "reason": self._reason,
+        }
+
+
+def _has_external_blobs(connection: sqlite3.Connection) -> bool:
+    return any(row["name"] == "nr_pack" for row in connection.execute("PRAGMA table_info(docs)"))
+
+
+def _row_text(row: sqlite3.Row, year: int, external: bool, blobs: BlobReader) -> tuple[str | None, str]:
+    """返回 (全文, 状态)，状态为 ok / nas_offline / missing / invalid / corrupt。"""
+    try:
+        if external:
+            pack = row["nr_pack"]
+            if pack is None:
+                return None, "missing"
+            data = blobs.read(year, pack, int(row["nr_off"] or 0), int(row["nr_plen"] or 0))
+            try:
+                return _decompress(data), "ok"
+            except Exception:
+                return None, "corrupt"
+        data = row["nr_zst"]
+        if data is None:
+            return None, "missing"
+        try:
+            return _decompress(data), "ok"
+        except Exception:
+            return None, "corrupt"
+    except BlobInvalidReference:
+        return None, "invalid"
+    except BlobMissing:
+        return None, "missing"
+    except BlobUnavailable:
+        return None, "nas_offline"
+    except BlobCorrupt:
+        return None, "corrupt"
 
 
 def _highlight(text: str, terms: list[str], width: int = 120) -> str:
@@ -93,7 +279,7 @@ def _metadata(row: sqlite3.Row) -> dict[str, Any]:
         "procedure": row["slcx"] or "",
         "judgment_date": row["cprq"] or "",
         "cause": row["ay"] or "",
-        "legal_basis": row.get("fl", ""),
+        "legal_basis": row["fl"] or "",
         "full_text_length": row["nr_len"] or 0,
     }
 
@@ -131,9 +317,11 @@ class JudgmentEngine:
         deadline_s: float = 45.0,
         workers: int | None = None,
         clock: Callable[[], float] = time.perf_counter,
+        blobs: BlobReader | None = None,
     ) -> None:
         self.db_dir = db_dir.expanduser().resolve()
         self.deadline_s = deadline_s
+        self.blobs = blobs or BlobReader()
         if workers is None:
             try:
                 workers = int(os.environ.get("SLP_JUDGMENT_SEARCH_WORKERS", "6"))
@@ -141,6 +329,16 @@ class JudgmentEngine:
                 workers = 6
         self.workers = max(1, min(int(workers), 8))
         self.clock = clock
+
+    def status(self) -> dict[str, Any]:
+        databases = self._available_dbs()
+        return {
+            "index": {
+                "status": "available" if databases else "unavailable",
+                "databases": len(databases),
+            },
+            "fulltext": self.blobs.status(),
+        }
 
     def _available_dbs(self) -> list[tuple[int, Path]]:
         try:
@@ -223,9 +421,11 @@ class JudgmentEngine:
         database_coverage = []
         executed_queries = []
         results = []
+        nas_offline_total = 0
         for part in parts:
             executed_queries.extend(part["executed_queries"])
             results.extend(part["results"])
+            nas_offline_total += int(part.get("nas_offline") or 0)
             coverage = {
                 "year": part["year"],
                 "status": part["status"],
@@ -287,6 +487,10 @@ class JudgmentEngine:
             "coverage": coverage,
             "results": results,
             "error": error,
+            "nas_offline": nas_offline_total,
+            "fulltext_degraded": (
+                f"{nas_offline_total} 条结果全文暂不可用：NAS 未挂载或离线" if nas_offline_total else ""
+            ),
         }
 
     def _empty_response(self, query: str, filters: dict[str, Any], code: str) -> dict[str, Any]:
@@ -328,6 +532,7 @@ class JudgmentEngine:
             "partial_match": False,
             "results": [],
             "executed_queries": [],
+            "nas_offline": 0,
         }
         if self.clock() >= deadline:
             base["error"] = {
@@ -340,6 +545,7 @@ class JudgmentEngine:
         try:
             connection = _readonly_connection(path)
             connection.set_progress_handler(lambda: 1 if self.clock() >= deadline else 0, 1000)
+            external = _has_external_blobs(connection)
             per_db = max(limit, 20)
             fetch_cap = min(per_db * 10, 20000)
             match_type = "and"
@@ -367,14 +573,27 @@ class JudgmentEngine:
                     }
                 )
                 top_rids = self._rank_rowids(connection, expression, fetch_cap)
-            rows = self._filtered_rows(connection, top_rids, court, cause, per_db)
+            rows = self._filtered_rows(connection, top_rids, court, cause, per_db, external=external)
             results = []
+            nas_offline = 0
             for row in rows:
-                blob_row = connection.execute("SELECT nr_zst FROM docs WHERE id=?", (row["id"],)).fetchone()
-                if blob_row is None:
+                text, text_status = _row_text(row, year, external, self.blobs)
+                if text_status == "ok":
+                    item = _result(year, row, text or "", terms, match_type)
+                    item["fulltext_status"] = "ok"
+                    results.append(item)
                     continue
-                text = _decompress(blob_row["nr_zst"])
-                results.append(_result(year, row, text, terms, match_type))
+                if text_status == "nas_offline":
+                    nas_offline += 1
+                item = _result(year, row, "", terms, match_type)
+                if text_status == "nas_offline":
+                    item["excerpt"] = _FULLTEXT_OFFLINE_EXCERPT
+                elif text_status == "corrupt":
+                    item["excerpt"] = _FULLTEXT_CORRUPT_EXCERPT
+                else:
+                    item["excerpt"] = _FULLTEXT_MISSING_EXCERPT
+                item["fulltext_status"] = text_status
+                results.append(item)
             base.update(
                 {
                     "status": "completed" if results else "empty",
@@ -382,6 +601,7 @@ class JudgmentEngine:
                     "partial_match": match_type == "or" and bool(results),
                     "results": results,
                     "executed_queries": executed,
+                    "nas_offline": nas_offline,
                 }
             )
             return base
@@ -435,6 +655,8 @@ class JudgmentEngine:
         court: str,
         cause: str,
         limit: int,
+        *,
+        external: bool = False,
     ) -> list[sqlite3.Row]:
         if not rowids:
             return []
@@ -449,6 +671,7 @@ class JudgmentEngine:
         placeholders = ",".join("?" for _ in rowids)
         suffix = " AND " + " AND ".join(conditions) if conditions else ""
         columns = "d.id, d.ah, d.ajmc, d.fy, d.ssdq, d.ajlx, d.slcx, d.cprq, d.ay, d.fl, d.nr_len"
+        columns += ", d.nr_pack, d.nr_off, d.nr_plen" if external else ", d.nr_zst"
         cursor = connection.execute(
             f"SELECT {columns} FROM docs d WHERE d.id IN ({placeholders}){suffix}",
             params,
@@ -476,10 +699,21 @@ class JudgmentEngine:
         except (OSError, sqlite3.Error) as error:
             raise SourceUnavailable("来源暂不可用") from error
         try:
+            external = _has_external_blobs(connection)
             row = connection.execute("SELECT * FROM docs WHERE id=?", (rowid,)).fetchone()
             if row is None:
                 raise SourceNotFound("来源不存在")
-            text = _decompress(row["nr_zst"])
+            text, text_status = _row_text(row, year, external, self.blobs)
+            if text_status != "ok" or text is None:
+                if text_status == "nas_offline":
+                    message = "NAS 未挂载或离线，全文暂不可用"
+                elif text_status == "corrupt":
+                    message = "全文数据损坏或截断，暂不可用"
+                elif text_status == "invalid":
+                    message = "全文引用无效，来源暂不可用"
+                else:
+                    message = "来源暂不可用"
+                raise SourceUnavailable(message)
             terms = _query_terms(row["ajmc"] or "")
             result = _result(year, row, text, terms, "source", full_text=True)
             result["partial_match"] = False
@@ -503,6 +737,8 @@ class JudgmentEngine:
                 "error": None,
             }
         except SourceNotFound:
+            raise
+        except SourceUnavailable:
             raise
         except Exception as error:
             raise SourceUnavailable("来源暂不可用") from error

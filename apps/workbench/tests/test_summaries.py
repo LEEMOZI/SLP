@@ -27,10 +27,25 @@ class SummaryGateway(SearchGateway):
             raise CapabilityError("真实模型暂不可用，未生成摘要")
         handles = [source["handle"] for source in payload["sources"]]
         provider = payload["provider"]
+        if outcome in {"degraded", "degraded-bad-citation"}:
+            body = "研究摘要草稿\n" + "\n".join(f"来源摘录 [[{handle}]]" for handle in handles)
+            if outcome == "degraded-bad-citation":
+                body += " 伪造 [[S99]]"
+            return {
+                "body": body,
+                "used_handles": handles,
+                "provider": "builtin-extractive",
+                "requested_provider": provider,
+                "degraded": True,
+                "actual_model": None,
+                "warnings": ["模型服务不可达，已降级为规则摘录"],
+            }
         return {
             "body": "研究摘要草稿\n" + "\n".join(f"来源摘录 [[{handle}]]" for handle in handles),
             "used_handles": handles,
             "provider": provider,
+            "requested_provider": provider,
+            "degraded": False,
             "actual_model": "test-model" if provider == "openai-compatible" else None,
             "warnings": ["仅供人工复核"],
         }
@@ -267,8 +282,8 @@ def test_generate_idempotency_versions_failure_and_retry_preserve_work(summary_c
     assert len(generated["versions"]) == 2
     assert generated["current_version"]["status"] == "draft"
     assert generated["current_version"]["base_version_id"] == manual_id
-    assert generated["current_version"]["generator_provider"] == "builtin-extractive"
-    assert generated["current_version"]["actual_model"] is None
+    assert generated["current_version"]["generator_provider"] == "openai-compatible"
+    assert generated["current_version"]["actual_model"] == "test-model"
     assert set(generated["current_version"]["coverage"]["attempt_ids"]) == {
         attempt_one,
         attempt_two,
@@ -304,6 +319,37 @@ def test_generate_idempotency_versions_failure_and_retry_preserve_work(summary_c
     after_retry = client.get(f"/api/summaries/{summary_id}").json()
     assert len(after_retry["versions"]) == 4
     assert after_retry["current_version"]["attempt_id"] == task_detail["attempts"][1]["id"]
+
+
+def test_generate_accepts_explicit_extractive_fallback_and_rejects_bad_citation(summary_client):
+    client, gateway = summary_client
+    case = create_case(client)
+    evidence, _ = add_evidence(client, case["id"])
+    detail = create_summary(client, case["id"], [evidence])
+    summary_id = detail["summary"]["id"]
+
+    gateway.summary_outcomes = ["degraded"]
+    created = client.post(f"/api/summaries/{summary_id}/generate")
+    assert created.status_code == 201, created.text
+    wait_for_task(client, created.json()["id"], {"completed"})
+    generated = client.get(f"/api/summaries/{summary_id}").json()
+    version = generated["current_version"]
+    assert version["generator_provider"] == "builtin-extractive"
+    assert version["requested_provider"] == "openai-compatible"
+    assert version["actual_model"] is None
+    assert any("降级" in warning for warning in version["coverage"]["generation_warnings"])
+    task_result = client.get(f"/api/tasks/{created.json()['id']}").json()["result"]
+    assert task_result["provider"] == "builtin-extractive"
+    assert task_result["requested_provider"] == "openai-compatible"
+    assert task_result["degraded"] is True
+
+    gateway.summary_outcomes = ["degraded-bad-citation"]
+    failed = client.post(f"/api/summaries/{summary_id}/generate")
+    assert failed.status_code == 201, failed.text
+    wait_for_task(client, failed.json()["id"], {"failed"})
+    after_failure = client.get(f"/api/summaries/{summary_id}").json()
+    assert after_failure["summary"]["current_version_id"] == generated["summary"]["current_version_id"]
+    assert len(after_failure["versions"]) == len(generated["versions"])
 
 
 def test_cancel_and_restart_do_not_save_unknown_generation(repository):

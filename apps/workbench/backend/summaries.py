@@ -576,6 +576,7 @@ class SummaryRepository:
         task_id: str,
         attempt_id: str,
         provider: str,
+        requested_provider: str | None = None,
         actual_model: str | None,
         warnings: builtins.list[str],
     ) -> SummaryVersion:
@@ -591,7 +592,7 @@ class SummaryRepository:
             task_id=task_id,
             attempt_id=attempt_id,
             generator_provider=provider,
-            requested_provider=provider,
+            requested_provider=requested_provider or provider,
             actual_model=actual_model,
         )
 
@@ -645,7 +646,9 @@ class SummaryHandler:
         self.summaries = summaries
         self.tasks = tasks
         self.gateway = gateway
-        self.provider = provider or os.getenv("SLP_SUMMARY_PROVIDER", "builtin-extractive")
+        # 默认与适配器 capabilities.summary.default_provider 保持一致（openai-compatible），
+        # 否则请求会因生成器不一致被适配器拒绝；模型不可达时适配器会降级为规则摘录。
+        self.provider = provider or os.getenv("SLP_SUMMARY_PROVIDER", "openai-compatible")
         if self.provider not in SUMMARY_PROVIDERS:
             raise ValueError("SLP_SUMMARY_PROVIDER 配置无效")
 
@@ -702,6 +705,8 @@ class SummaryHandler:
         response_provider = response.get("provider")
         actual_model = response.get("actual_model")
         warnings = response.get("warnings") or []
+        response_requested = response.get("requested_provider") or provider
+        degraded = bool(response.get("degraded"))
         if not isinstance(body, str) or not body.strip():
             raise SummaryValidationError("生成服务返回了空白摘要")
         if not isinstance(used_handles, list) or not all(isinstance(handle, str) for handle in used_handles):
@@ -710,14 +715,26 @@ class SummaryHandler:
         cited = set(CITATION_PATTERN.findall(body))
         if not cited <= allowed or not set(used_handles) <= allowed:
             raise SummaryValidationError("生成服务返回了未知或跨来源引用")
-        if response_provider != provider:
-            raise SummaryValidationError("生成服务返回了不匹配的生成器标识")
-        if provider == "builtin-extractive" and actual_model is not None:
-            raise SummaryValidationError("规则生成器不应声明实际模型")
-        if provider == "openai-compatible" and not str(actual_model or "").strip():
-            raise SummaryValidationError("真实模型生成结果缺少实际模型标识")
         if not isinstance(warnings, list) or not all(isinstance(warning, str) for warning in warnings):
             raise SummaryValidationError("生成服务返回了无效警告")
+        if response_requested != provider:
+            raise SummaryValidationError("生成服务返回了不匹配的请求生成器标识")
+        if response_provider not in SUMMARY_PROVIDERS:
+            raise SummaryValidationError("生成服务返回了未知的生成器标识")
+        if degraded:
+            if provider != "openai-compatible" or response_provider != "builtin-extractive":
+                raise SummaryValidationError("生成服务返回了不允许的降级组合")
+            if actual_model:
+                raise SummaryValidationError("降级规则摘要不应声明实际模型")
+            if not warnings:
+                warnings = ["模型生成失败，已降级为规则摘录"]
+        else:
+            if response_provider != provider:
+                raise SummaryValidationError("生成服务返回了不匹配的生成器标识")
+            if provider == "builtin-extractive" and actual_model is not None:
+                raise SummaryValidationError("规则生成器不应声明实际模型")
+            if provider == "openai-compatible" and not str(actual_model or "").strip():
+                raise SummaryValidationError("真实模型生成结果缺少实际模型标识")
         await context.checkpoint()
         version = self.summaries.append_generated_version(
             summary_id,
@@ -727,18 +744,25 @@ class SummaryHandler:
             coverage=coverage,
             task_id=context.task_id,
             attempt_id=context.attempt_id,
-            provider=provider,
+            provider=response_provider,
+            requested_provider=provider,
             actual_model=actual_model,
             warnings=warnings,
         )
         return TaskOutcome(
             current_stage="研究摘要已生成",
-            progress_detail=f"已保存第 {version.version_number} 版规则或模型草稿，请人工复核",
+            progress_detail=(
+                "模型不可用，已保存规则摘录草稿，请人工复核与确认来源"
+                if degraded
+                else f"已保存第 {version.version_number} 版规则或模型草稿，请人工复核"
+            ),
             result={
                 "summary_id": summary_id,
                 "version_id": version.id,
                 "version_number": version.version_number,
-                "provider": provider,
+                "provider": response_provider,
+                "requested_provider": provider,
+                "degraded": degraded,
                 "actual_model": actual_model,
                 "used_handles": used_handles,
                 "warnings": warnings,

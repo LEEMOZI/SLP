@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
@@ -11,6 +12,23 @@ from pydantic import BaseModel, Field, field_validator
 from .agents import skills_prompt
 
 SUMMARY_PROVIDERS = ("builtin-extractive", "openai-compatible")
+
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def local_reasoning_options(base_url: str) -> dict[str, Any]:
+    """本地推理模型可能把 max_tokens 全部耗在思考上导致正文为空/被截断。
+
+    对回环地址默认关闭思考；需要推理时用 SLP_LLM_REASONING_EFFORT（如 low/medium）覆盖。
+    云端服务不传该参数，避免严格校验的 OpenAI 兼容接口报错。
+    """
+    override = os.getenv("SLP_LLM_REASONING_EFFORT", "").strip()
+    if override:
+        return {"reasoning_effort": override}
+    host = (urlparse(base_url).hostname or "").lower()
+    if host in _LOOPBACK_HOSTS:
+        return {"reasoning_effort": "none"}
+    return {}
 
 
 class SummarySourceInput(BaseModel):
@@ -175,6 +193,8 @@ class SummaryGenerator:
             "body": "\n\n".join(sections),
             "used_handles": used_handles,
             "provider": "builtin-extractive",
+            "requested_provider": "builtin-extractive",
+            "degraded": False,
             "actual_model": None,
             "warnings": ["本稿仅摘录真实来源，未进行模型归纳或外部事实补充"],
         }
@@ -254,6 +274,8 @@ class SummaryGenerator:
                 "body": body,
                 "used_handles": used_handles,
                 "provider": "openai-compatible",
+                "requested_provider": "openai-compatible",
+                "degraded": False,
                 "actual_model": actual_model,
                 "warnings": warnings,
             }
@@ -263,6 +285,7 @@ class SummaryGenerator:
             # 连接级故障：模型服务不可达
             if self.settings.fallback_to_extractive:
                 result = self._extractive(payload)
+                result["requested_provider"] = "openai-compatible"
                 result["degraded"] = True
                 result["warnings"].append(f"模型服务不可达（{type(error).__name__}），已降级为规则摘录")
                 return result
@@ -274,6 +297,7 @@ class SummaryGenerator:
         except httpx.HTTPStatusError as error:
             if error.response.status_code >= 500 and self.settings.fallback_to_extractive:
                 result = self._extractive(payload)
+                result["requested_provider"] = "openai-compatible"
                 result["degraded"] = True
                 result["warnings"].append(f"模型服务返回 {error.response.status_code}，已降级为规则摘录")
                 return result

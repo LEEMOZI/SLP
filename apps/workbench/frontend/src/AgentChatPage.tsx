@@ -123,6 +123,7 @@ export default function AgentChatPage({ session, onBack }: Props) {
         attachments: attachments.map(item => ({ name: item.name, text: item.text })),
         system_prompt: session.config.systemPrompt,
         context: agentContext(session.agent, session.config, session.params, session.caseName),
+        max_tokens: 4096,
       });
       const answer = result.answer || '模型没有返回内容。';
       setMessages(current =>

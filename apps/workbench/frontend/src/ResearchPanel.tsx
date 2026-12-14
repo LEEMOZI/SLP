@@ -49,7 +49,11 @@ function citationHandles(body: string) {
 
 function generatorLabel(version: SummaryVersion | null) {
   if (!version?.generator_provider) return '人工编辑';
-  if (version.generator_provider === 'builtin-extractive') return '规则摘录 · 未使用模型';
+  if (version.generator_provider === 'builtin-extractive') {
+    return version.requested_provider === 'openai-compatible'
+      ? '模型不可用 · 已降级为规则摘录'
+      : '规则摘录 · 未使用模型';
+  }
   return `真实模型 · ${version.actual_model || '模型标识缺失'}`;
 }
 
@@ -528,7 +532,7 @@ export default function ResearchPanel({
       <div className="research-boundary">
         <strong>
           {capabilities?.summary?.default_provider === 'openai-compatible'
-            ? '已显式启用真实模型'
+            ? '已启用真实模型；模型不可用时自动降级为规则摘录'
             : '默认规则摘录，不调用模型'}
         </strong>
         <span>规则结果仅供整理，模型结果也必须人工复核；确认不代表最终法律结论。</span>

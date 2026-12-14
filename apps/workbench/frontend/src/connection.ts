@@ -97,7 +97,12 @@ export async function inspectConnection(config: ConnectionConfig): Promise<Conne
       (typeof performance !== 'undefined' ? performance.now() : Date.now()) - started,
     );
     if (response.status === 401 || response.status === 403) {
-      return failed('令牌无效或缺失（远程模式需配置访问令牌）', latencyMs);
+      return failed(
+        config.mode === 'remote'
+          ? '令牌无效或缺失：请填写与服务端一致的访问令牌'
+          : '后端拒绝了访问令牌：8780 可能被开发预览或其他实例占用',
+        latencyMs,
+      );
     }
     if (!response.ok) return failed(`后端返回 ${response.status}`, latencyMs);
     const data = (await response.json()) as { version?: string; device?: string };

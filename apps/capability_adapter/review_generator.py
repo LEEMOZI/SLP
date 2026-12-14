@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .agents import skills_prompt
 from .retrieval import search as retrieval_search
-from .summarizer import SummarySettings
+from .summarizer import local_reasoning_options, SummarySettings
 
 # ---- build_review_prompt / build_review_query 复制自 MCP law-search ----
 
@@ -341,6 +341,7 @@ class ReviewGenerator:
                         ],
                         "temperature": 0.1,
                         "max_tokens": max_tokens,
+                        **local_reasoning_options(self.settings.openai_base_url),
                     },
                     timeout=httpx.Timeout(self.settings.timeout_s, connect=5.0),
                 )

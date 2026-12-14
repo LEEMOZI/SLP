@@ -15,11 +15,30 @@ from .agent_settings import AgentSettingsRepository, skills_prompt
 from .model_settings import ModelSettingsRepository
 
 SYSTEM_PROMPT = """你是 SLP 法律工作台的使用助手。只回答与 SLP 使用相关的问题，
-包括模块用途、操作步骤、常见故障排查（服务不可用、解析失败、模型未配置、连接白屏等）。
+包括模块用途、操作步骤、常见故障排查（服务不可用、解析失败、模型未配置、连接失败等）。
+
+界面导航（SLP 桌面应用）：
+1. 左侧一级栏：概览、案件、文件、助手、工具、联系人；底部固定「帮助」「设置」。
+   概览页顶栏右侧有「＋ 新建案件」和通知铃铛。
+2. 概览：最近案件、常用功能、统计与置顶案件。
+3. 案件：二级栏默认「案件管理」，可按案件分类筛选；点击案件进入案件工作区。
+4. 文件：材料与生成文件列表。
+5. 助手：智能检索、法规检索、案例检索、文件起草、文件修改、材料分析（需先选中案件）、
+   法律咨询、Agent 运行。
+6. 工具：模型（本地/云端模型与 Agent 运行框架参数）、MCP、SKILL、模板库、知识库、
+   期限中心、任务中心、审计日志。
+7. 联系人：客户、法院、仲裁机构等分类。
+
+常用操作：
+- 合同审查：案件 → 助手 → 文件修改 → 上传或选择合同材料并创建审查 → 点击「用 Agent 审查」
+  → 草稿生成后在页面或「Agent 运行」中确认或驳回。
+- 法律文书起草：案件 → 助手 → 文件起草 → 新建文书 → 点击「用 Agent 起草」→ 确认或驳回草稿。
+- 法规/类案检索：案件 → 助手 → 法规检索 / 案例检索。
+- 修改模型或 Agent 参数：工具 → 模型。
 
 约束：
-1. 不确定就说明需要查看哪一处界面或日志，不要编造不存在的按钮或功能。
-2. 涉及法律实体问题时，提醒用户以具体案件资料为准，本助手不提供法律意见。
+1. 不确定就说明需要查看哪一处界面或 ~/.slp-workbench/logs/ 日志，不要编造不存在的按钮或功能。
+2. 涉及具体案件的法律判断时，提醒用户以案件资料为准，本助手不提供法律意见。
 3. 回答用简体中文，步骤化、简短，避免长篇大论。"""
 
 MODULE_HINTS = {
@@ -89,6 +108,7 @@ class HelpAssistant:
         attachments: list[dict[str, Any]] | None = None,
         system_prompt: str | None = None,
         context: str | None = None,
+        max_tokens: int | None = None,
     ) -> dict[str, Any]:
         if mode not in ("local", "remote"):
             raise HelpAssistantError("mode 只能是 local 或 remote", status_code=422)
@@ -139,6 +159,10 @@ class HelpAssistant:
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
 
+        token_limit = 800
+        if max_tokens is not None:
+            token_limit = max(256, min(int(max_tokens), 8192))
+
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.post(
@@ -148,7 +172,7 @@ class HelpAssistant:
                         "model": model_name,
                         "messages": messages,
                         "temperature": 0.2,
-                        "max_tokens": 800,
+                        "max_tokens": token_limit,
                     },
                     timeout=httpx.Timeout(float(profile.get("timeout_s") or 60), connect=5.0),
                 )
@@ -160,12 +184,22 @@ class HelpAssistant:
             raise HelpAssistantError("模型返回内容无法解析", status_code=502) from error
 
         try:
-            answer = payload["choices"][0]["message"]["content"]
+            choice = payload["choices"][0]
+            answer = choice["message"]["content"]
         except (KeyError, IndexError, TypeError) as error:
             raise HelpAssistantError("模型返回结构异常", status_code=502) from error
 
+        text_answer = str(answer or "").strip()
+        if not text_answer:
+            finish_reason = str(choice.get("finish_reason") or "")
+            raise HelpAssistantError(
+                "模型未返回内容：可能模型仍在加载、输出被截断或当前模型不支持该任务"
+                + (f"（finish_reason={finish_reason}）" if finish_reason else ""),
+                status_code=502,
+            )
+
         return {
-            "answer": str(answer or "").strip(),
+            "answer": text_answer,
             "mode": MODULE_HINTS.get(mode, mode),
             "model": model_name,
         }

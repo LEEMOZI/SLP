@@ -89,6 +89,8 @@ def test_openai_compatible_uses_independent_configuration_and_actual_model():
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["provider"] == "openai-compatible"
+    assert body["requested_provider"] == "openai-compatible"
+    assert body["degraded"] is False
     assert body["actual_model"] == "actual-model-v2"
     assert body["used_handles"] == ["S1"]
     assert len(calls) == 1
@@ -188,6 +190,7 @@ def test_connection_failure_falls_back_to_extractive():
     body = response.json()
     assert body["degraded"] is True
     assert body["provider"] == "builtin-extractive"
+    assert body["requested_provider"] == "openai-compatible"
     assert body["actual_model"] is None
     assert any("降级" in w for w in body["warnings"])
     assert "[[S1]]" in body["body"]
@@ -236,6 +239,8 @@ def test_5xx_falls_back_to_extractive():
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["degraded"] is True
+    assert body["provider"] == "builtin-extractive"
+    assert body["requested_provider"] == "openai-compatible"
     assert any("503" in w for w in body["warnings"])
 
 

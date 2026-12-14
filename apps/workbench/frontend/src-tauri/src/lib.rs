@@ -64,6 +64,60 @@ fn port_open(addr: &str) -> bool {
     TcpStream::connect(addr).is_ok()
 }
 
+/// 探测本机后端状态码，用于区分「可复用的后端」和「占着端口但不兼容的实例」。
+/// 只发最小 HTTP/1.1 请求，避免为了一个探针引入 HTTP 依赖。
+fn probe_http_status(addr: &str, path: &str) -> Option<u16> {
+    use std::io::{BufRead, BufReader, Write};
+
+    let mut stream = TcpStream::connect(addr).ok()?;
+    stream.set_read_timeout(Some(Duration::from_millis(800))).ok()?;
+    stream.set_write_timeout(Some(Duration::from_millis(800))).ok()?;
+    write!(
+        stream,
+        "GET {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+        path, addr
+    )
+    .ok()?;
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).ok()?;
+    line.split_whitespace().nth(1)?.parse().ok()
+}
+
+/// 启动日志目录：与后端数据目录同在 ~/.slp-workbench 下，错误页也指向这里。
+fn log_dir() -> PathBuf {
+    std::env::var("HOME")
+        .map(|home| PathBuf::from(home).join(".slp-workbench").join("logs"))
+        .unwrap_or_else(|_| std::env::temp_dir())
+}
+
+/// 追加日志，超过 5MB 轮转一次，避免长期使用无上限增长。
+fn log_file(name: &str) -> Option<std::fs::File> {
+    let dir = log_dir();
+    std::fs::create_dir_all(&dir).ok()?;
+    let path = dir.join(name);
+    if std::fs::metadata(&path)
+        .map(|meta| meta.len() > 5 * 1024 * 1024)
+        .unwrap_or(false)
+    {
+        let _ = std::fs::rename(&path, dir.join(format!("{}.1", name)));
+    }
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .ok()
+}
+
+fn log_stdio(name: &str) -> (Stdio, Stdio) {
+    match log_file(name) {
+        Some(file) => match file.try_clone() {
+            Ok(err) => (Stdio::from(file), Stdio::from(err)),
+            Err(_) => (Stdio::null(), Stdio::null()),
+        },
+        None => (Stdio::null(), Stdio::null()),
+    }
+}
+
 /// 判断是否为分发版（resource 目录中有打包的二进制）
 fn is_bundled(resource_dir: &std::path::Path) -> bool {
     resource_dir.join("binaries/slp-workbench").exists()
@@ -80,10 +134,11 @@ fn spawn_bundled_services(resource_dir: &std::path::Path) -> Result<Vec<Child>, 
     if !sidecar.exists() {
         return Err(format!("sidecar binary not found: {:?}", sidecar));
     }
+    let (sidecar_out, sidecar_err) = log_stdio("sidecar.log");
     let sidecar_child = Command::new(&sidecar)
         .env("SLP_CAPABILITY_ADAPTER_TOKEN", &internal_token)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stdout(sidecar_out)
+        .stderr(sidecar_err)
         .spawn()
         .map_err(|e| format!("failed to spawn sidecar: {}", e))?;
 
@@ -95,12 +150,13 @@ fn spawn_bundled_services(resource_dir: &std::path::Path) -> Result<Vec<Child>, 
     if !workbench.exists() {
         return Err(format!("workbench binary not found: {:?}", workbench));
     }
+    let (workbench_out, workbench_err) = log_stdio("workbench.log");
     let workbench_child = Command::new(&workbench)
         .env("SLP_FRONTEND_DIST", &frontend_dist)
         .env("SLP_CAPABILITY_ADAPTER_TOKEN", &internal_token)
         .env("SLP_CAPABILITY_ADAPTER_URL", "http://127.0.0.1:8790")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stdout(workbench_out)
+        .stderr(workbench_err)
         .spawn()
         .map_err(|e| format!("failed to spawn workbench: {}", e))?;
 
@@ -149,11 +205,32 @@ pub fn run() {
         .setup(|app| {
             let app_handle = app.handle().clone();
 
-            // 启动后端服务：已有实例在跑（:8780 可连）则直接复用，不再拉起重复 sidecar
+            // 启动后端服务：已在跑且可访问则复用；占着端口却拒绝访问（另有内部 token）
+            // 时不能静默复用，否则前端每个 /api 都会 401，看起来就是「后端起不来」。
             let resource_dir = app.path().resource_dir().unwrap_or_default();
+            let mut conflict: Option<String> = None;
             let services = if port_open("127.0.0.1:8780") {
-                eprintln!("[SLP] Existing backend on :8780, attaching without spawning sidecars");
-                Vec::new()
+                match probe_http_status("127.0.0.1:8780", "/api/meta") {
+                    Some(200) => {
+                        eprintln!("[SLP] Existing backend on :8780, attaching without spawning sidecars");
+                        Vec::new()
+                    }
+                    Some(status) => {
+                        eprintln!("[SLP] :8780 answered {} on /api/meta, not attaching", status);
+                        conflict = Some(format!(
+                            "8780 端口上已有一个 SLP 后端，但它要求不同的内部令牌（HTTP {}）。常见原因是开发预览（start.sh）仍在运行。",
+                            status
+                        ));
+                        Vec::new()
+                    }
+                    None => {
+                        eprintln!("[SLP] :8780 is in use by an unknown process");
+                        conflict = Some(
+                            "8780 端口被其他程序占用，无法启动本地服务。".to_string(),
+                        );
+                        Vec::new()
+                    }
+                }
             } else if is_bundled(&resource_dir) {
                 match spawn_bundled_services(&resource_dir) {
                     Ok(children) => children,
@@ -181,6 +258,21 @@ pub fn run() {
                     return;
                 };
                 let _ = window.show();
+
+                if let Some(reason) = conflict {
+                    let page = format!(
+                        r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{{height:100%;margin:0;background:#f6f5f1;color:#333;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}}main{{text-align:center;max-width:560px;padding:0 24px}}h3{{font-size:17px;margin:0 0 10px}}p{{font-size:14px;line-height:1.7;margin:6px 0}}small{{display:block;color:#777;font-size:12px;line-height:1.7;margin-top:12px}}</style></head><body><main><h3>端口 8780 被占用</h3><p>{}</p><p>处理办法：退出终端里的开发预览（Ctrl+C 结束 start.sh），再完全退出本应用（Cmd+Q），然后重新打开。</p><small>排查日志：~/.slp-workbench/logs/</small></main></body></html>"#,
+                        reason
+                    );
+                    if let Ok(lit) = serde_json::to_string(&page) {
+                        let _ = window.eval(&format!(
+                            "document.open();document.write({});document.close();",
+                            lit
+                        ));
+                    }
+                    return;
+                }
+
                 std::thread::sleep(Duration::from_millis(600));
                 let placeholder = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#FFFFFF;color:#0F172A;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center}h2{font-size:18px;font-weight:600;margin:0}em{display:block;font-size:13px;color:#64748B;margin-top:10px;font-style:normal}</style></head><body><main><h2>SLP 法律工作台</h2><em>正在启动本地服务，请稍候…</em></main></body></html>"#;
                 if !port_open("127.0.0.1:8780") {
@@ -202,7 +294,7 @@ pub fn run() {
                     std::thread::sleep(Duration::from_millis(200));
                 }
                 eprintln!("[SLP] Backend not ready after 120s");
-                let error_page = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#f6f5f1;color:#333;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center;max-width:520px}small{color:#777}</style></head><body><main><h3>本地服务启动失败</h3><p>请完全退出（Cmd+Q）后重新打开 SLP 法律工作台。</p><small>若反复失败，查看 ~/.slp-workbench/logs/ 下日志，并把问题反馈给维护者。</small></main></body></html>"#;
+                let error_page = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#f6f5f1;color:#333;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center;max-width:560px;padding:0 24px}h3{font-size:17px;margin:0 0 10px}p{font-size:14px;line-height:1.7;margin:6px 0}small{display:block;color:#777;font-size:12px;line-height:1.7;margin-top:12px}</style></head><body><main><h3>本地服务启动失败</h3><p>请完全退出（Cmd+Q）后重新打开 SLP 法律工作台。</p><small>若反复失败，查看 ~/.slp-workbench/logs/workbench.log 与 sidecar.log，并把日志反馈给维护者。</small></main></body></html>"#;
                 if let Ok(lit) = serde_json::to_string(error_page) {
                     let _ = window.eval(&format!(
                         "document.open();document.write({});document.close();",
