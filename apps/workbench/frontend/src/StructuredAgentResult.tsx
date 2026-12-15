@@ -1,9 +1,4 @@
-import { Fragment } from 'react';
-import type {
-  WorkspaceAgentFlowEdge,
-  WorkspaceAgentFlowNode,
-  WorkspaceAgentStructuredResult,
-} from './types';
+import type { WorkspaceAgentStructuredResult } from './types';
 
 interface Props {
   result: WorkspaceAgentStructuredResult;
@@ -22,50 +17,6 @@ const SOURCE_LABELS: Record<string, string> = {
   evidence: '证据',
 };
 
-const FLOW_KIND_LABELS: Record<string, string> = {
-  start: '开始',
-  process: '步骤',
-  decision: '判断',
-  end: '结束',
-};
-
-function orderFlowNodes(
-  nodes: WorkspaceAgentFlowNode[],
-  edges: WorkspaceAgentFlowEdge[],
-): WorkspaceAgentFlowNode[] {
-  if (nodes.length === 0) return [];
-  const ids = new Set(nodes.map(node => node.id));
-  const indegree = new Map<string, number>();
-  const outgoing = new Map<string, string[]>();
-  for (const node of nodes) {
-    indegree.set(node.id, 0);
-    outgoing.set(node.id, []);
-  }
-  for (const edge of edges) {
-    if (!ids.has(edge.source) || !ids.has(edge.target) || edge.source === edge.target) continue;
-    outgoing.get(edge.source)!.push(edge.target);
-    indegree.set(edge.target, (indegree.get(edge.target) || 0) + 1);
-  }
-  const queue = nodes.filter(node => (indegree.get(node.id) || 0) === 0).map(node => node.id);
-  const orderedIds: string[] = [];
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    if (orderedIds.includes(id)) continue;
-    orderedIds.push(id);
-    for (const next of outgoing.get(id) || []) {
-      const value = (indegree.get(next) || 0) - 1;
-      indegree.set(next, value);
-      if (value <= 0) queue.push(next);
-    }
-  }
-  for (const node of nodes) {
-    if (!orderedIds.includes(node.id)) orderedIds.push(node.id);
-  }
-  return orderedIds
-    .map(id => nodes.find(node => node.id === id))
-    .filter((node): node is WorkspaceAgentFlowNode => Boolean(node));
-}
-
 export default function StructuredAgentResult({ result }: Props) {
   const sections = Array.isArray(result.sections) ? result.sections : [];
   const tables = Array.isArray(result.tables) ? result.tables : [];
@@ -74,21 +25,6 @@ export default function StructuredAgentResult({ result }: Props) {
   const nextActions = Array.isArray(result.next_actions) ? result.next_actions : [];
   const unresolved = Array.isArray(result.unresolved_questions) ? result.unresolved_questions : [];
   const warnings = Array.isArray(result.warnings) ? result.warnings : [];
-
-  const flowNodes = Array.isArray(result.flowchart?.nodes)
-    ? result.flowchart!.nodes.filter(node => node && typeof node.id === 'string' && node.id && node.label)
-    : [];
-  const flowEdges = Array.isArray(result.flowchart?.edges)
-    ? result.flowchart!.edges.filter(edge => edge && edge.source && edge.target)
-    : [];
-  const orderedFlowNodes = orderFlowNodes(flowNodes, flowEdges);
-  const edgeLabel = (source: string, target: string) =>
-    flowEdges.find(edge => edge.source === source && edge.target === target)?.label || '';
-  const chainEdgeKeys = new Set(
-    orderedFlowNodes.slice(1).map((node, index) => `${orderedFlowNodes[index].id}->${node.id}`),
-  );
-  const extraEdges = flowEdges.filter(edge => !chainEdgeKeys.has(`${edge.source}->${edge.target}`));
-  const nodeLabel = (id: string) => flowNodes.find(node => node.id === id)?.label || id;
 
   return (
     <div className="structured-result">
@@ -166,44 +102,6 @@ export default function StructuredAgentResult({ result }: Props) {
               </li>
             ))}
           </ol>
-        </section>
-      )}
-
-      {orderedFlowNodes.length > 0 && (
-        <section className="structured-section structured-visual">
-          <h4>流程图</h4>
-          <div className="structured-flow" role="list">
-            {orderedFlowNodes.map((node, index) => (
-              <Fragment key={node.id}>
-                {index > 0 && (
-                  <div className="structured-flow-arrow" aria-hidden="true">
-                    <span>{edgeLabel(orderedFlowNodes[index - 1].id, node.id)}</span>
-                    <i>→</i>
-                  </div>
-                )}
-                <article
-                  className={`structured-flow-node kind-${node.kind || 'process'}`}
-                  role="listitem"
-                >
-                  <span className="structured-flow-kind">
-                    {FLOW_KIND_LABELS[node.kind || 'process'] || '步骤'}
-                  </span>
-                  <strong>{node.label}</strong>
-                  {node.detail && <p>{node.detail}</p>}
-                </article>
-              </Fragment>
-            ))}
-          </div>
-          {extraEdges.length > 0 && (
-            <div className="structured-flow-extra">
-              {extraEdges.map((edge, index) => (
-                <span key={`${edge.source}-${edge.target}-${index}`}>
-                  {nodeLabel(edge.source)} → {nodeLabel(edge.target)}
-                  {edge.label ? `（${edge.label}）` : ''}
-                </span>
-              ))}
-            </div>
-          )}
         </section>
       )}
 

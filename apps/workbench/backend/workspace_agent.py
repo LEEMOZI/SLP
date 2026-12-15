@@ -55,10 +55,9 @@ STRUCTURED_OUTPUT_RULES = """【结构化输出要求】
 4. 每个 sections[].heading 表达一个主题，content 写分析正文，points 写可核对的要点列表（每条一句）。
 5. 没有来源支持的结论必须降低 confidence，并在 unresolved_questions 说明。
 6. 不得声称已执行 shell 命令、已访问文件系统或已写入文件；如任务需要生成或修改文件，请在 next_actions 说明应到对应模块完成或需要人工确认。
-7. 若结果包含多对象对比、期限/金额/责任清单，填写 tables：columns 为表头，rows 为字符串二维数组，单元格内容简洁准确。
-8. 若结果包含事件经过、期限节点或办理顺序，填写 timeline：每项包含 date、title、description。
-9. 若结果包含步骤、处理路径或条件分支，填写 flowchart：nodes 每项包含唯一 id、label、可选 detail 与 kind（start/process/decision/end），edges 用 source、target 连接节点 id 并可带 label；线性流程也应写清 edges。
-10. tables、timeline、flowchart 没有合适内容时保持为空数组，不要为凑字段编造。"""
+7. 若结果包含多对象对比、条款清单、期限/金额/责任或修订建议，优先用 tables 直观呈现核心要点：columns 为表头，rows 为字符串二维数组，单元格内容简洁准确。
+8. 若结果包含事件经过、期限节点或办理时间顺序，填写 timeline：每项包含 date、title、description。
+9. tables、timeline 没有合适内容时保持为空数组，不要为凑字段编造。"""
 
 
 class WorkspaceAgentSection(BaseModel):
@@ -96,42 +95,17 @@ class WorkspaceAgentTimelineItem(BaseModel):
     description: str = Field(default="", max_length=1000)
 
 
-class WorkspaceAgentFlowNode(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    id: str = Field(min_length=1, max_length=40)
-    label: str = Field(min_length=1, max_length=120)
-    detail: str = Field(default="", max_length=500)
-    kind: Literal["start", "process", "decision", "end"] = "process"
-
-
-class WorkspaceAgentFlowEdge(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    source: str = Field(min_length=1, max_length=40)
-    target: str = Field(min_length=1, max_length=40)
-    label: str = Field(default="", max_length=80)
-
-
-class WorkspaceAgentFlowchart(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    nodes: list[WorkspaceAgentFlowNode] = Field(default_factory=list, max_length=30)
-    edges: list[WorkspaceAgentFlowEdge] = Field(default_factory=list, max_length=60)
-
-
 class WorkspaceAgentOutput(BaseModel):
     """七个助手 Agent 共用的结构化输出契约。"""
 
     model_config = ConfigDict(extra="ignore")
 
-    schema_version: str = "2026-12-15.2"
+    schema_version: str = "2026-12-15.3"
     title: str = Field(min_length=1, max_length=200)
     summary: str = Field(min_length=1, max_length=4000)
     sections: list[WorkspaceAgentSection] = Field(min_length=1, max_length=20)
     tables: list[WorkspaceAgentTable] = Field(default_factory=list, max_length=8)
     timeline: list[WorkspaceAgentTimelineItem] = Field(default_factory=list, max_length=40)
-    flowchart: WorkspaceAgentFlowchart = Field(default_factory=WorkspaceAgentFlowchart)
     used_sources: list[str] = Field(default_factory=list, max_length=30)
     next_actions: list[str] = Field(default_factory=list, max_length=20)
     unresolved_questions: list[str] = Field(default_factory=list, max_length=30)
@@ -371,7 +345,6 @@ class WorkspaceAgentExecutor:
                 "sections": [section.model_dump(mode="json") for section in output.sections],
                 "tables": [table.model_dump(mode="json") for table in output.tables],
                 "timeline": [item.model_dump(mode="json") for item in output.timeline],
-                "flowchart": output.flowchart.model_dump(mode="json"),
                 "sources": selected_sources,
                 "used_sources": used_sources,
                 "next_actions": output.next_actions,
@@ -386,15 +359,13 @@ class WorkspaceAgentExecutor:
                 "model_result",
                 (
                     f"结构化输出完成：{len(output.sections)} 个章节、{len(output.tables)} 个表格、"
-                    f"{len(output.timeline)} 条时间线、{len(output.flowchart.nodes)} 个流程节点、"
-                    f"{len(selected_sources)} 条引用来源"
+                    f"{len(output.timeline)} 条时间线、{len(selected_sources)} 条引用来源"
                 ),
                 node="structured_output",
                 payload={
                     "section_count": len(output.sections),
                     "table_count": len(output.tables),
                     "timeline_count": len(output.timeline),
-                    "flow_node_count": len(output.flowchart.nodes),
                     "source_count": len(selected_sources),
                     "actual_model": meta.get("actual_model"),
                     "mode": meta.get("mode"),
@@ -409,7 +380,6 @@ class WorkspaceAgentExecutor:
                     "section_count": len(output.sections),
                     "table_count": len(output.tables),
                     "timeline_count": len(output.timeline),
-                    "flow_node_count": len(output.flowchart.nodes),
                     "source_count": len(selected_sources),
                     "warning_count": len(warnings),
                 },

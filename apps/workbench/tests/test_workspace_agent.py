@@ -35,17 +35,6 @@ def structured_payload():
             }
         ],
         "timeline": [{"date": "2024-01-01", "title": "解除劳动合同", "description": "公司通知解除"}],
-        "flowchart": {
-            "nodes": [
-                {"id": "start", "label": "收到解除通知", "kind": "start"},
-                {"id": "check", "label": "判断是否违法", "kind": "decision"},
-                {"id": "end", "label": "计算赔偿金", "kind": "end"},
-            ],
-            "edges": [
-                {"source": "start", "target": "check"},
-                {"source": "check", "target": "end", "label": "是"},
-            ],
-        },
         "used_sources": ["S1"],
         "next_actions": ["如需 Word 文件，请在文书起草模块生成"],
         "unresolved_questions": [],
@@ -193,7 +182,7 @@ def test_workspace_agent_runs_tools_and_structured_output(tmp_path):
         assert "S1｜material" in structured_call["messages"][-1]["content"]
         assert "S2｜law" in structured_call["messages"][-1]["content"]
         assert "tables" in structured_call["messages"][0]["content"]
-        assert "flowchart" in structured_call["messages"][0]["content"]
+        assert "flowchart" not in structured_call["messages"][0]["content"]
 
         result = run.result or {}
         assert result["title"] == "违法解除劳动合同赔偿标准检索报告"
@@ -201,12 +190,7 @@ def test_workspace_agent_runs_tools_and_structured_output(tmp_path):
         assert result["tables"][0]["columns"] == ["情形", "赔偿倍数"]
         assert result["tables"][0]["rows"] == [["违法解除", "2 倍"]]
         assert result["timeline"][0]["title"] == "解除劳动合同"
-        assert [node["id"] for node in result["flowchart"]["nodes"]] == [
-            "start",
-            "check",
-            "end",
-        ]
-        assert result["flowchart"]["edges"][1]["label"] == "是"
+        assert "flowchart" not in result
         assert result["used_sources"] == ["S1"]
         assert len(result["sources"]) == 1
         assert result["sources"][0]["handle"] == "S1"

@@ -929,24 +929,6 @@ export interface WorkspaceAgentTimelineItem {
   description?: string;
 }
 
-export interface WorkspaceAgentFlowNode {
-  id: string;
-  label: string;
-  detail?: string;
-  kind?: 'start' | 'process' | 'decision' | 'end' | string;
-}
-
-export interface WorkspaceAgentFlowEdge {
-  source: string;
-  target: string;
-  label?: string;
-}
-
-export interface WorkspaceAgentFlowchart {
-  nodes?: WorkspaceAgentFlowNode[];
-  edges?: WorkspaceAgentFlowEdge[];
-}
-
 export interface WorkspaceAgentStructuredResult {
   schema_version?: string;
   agent_id?: string;
@@ -955,7 +937,6 @@ export interface WorkspaceAgentStructuredResult {
   sections?: WorkspaceAgentStructuredSection[];
   tables?: WorkspaceAgentStructuredTable[];
   timeline?: WorkspaceAgentTimelineItem[];
-  flowchart?: WorkspaceAgentFlowchart;
   sources?: WorkspaceAgentStructuredSource[];
   used_sources?: string[];
   next_actions?: string[];
