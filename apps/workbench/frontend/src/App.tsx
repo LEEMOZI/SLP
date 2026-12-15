@@ -4,6 +4,7 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { listen } from '@tauri-apps/api/event';
 import { api } from './api';
 import { isTauri } from './connection';
+import { useReminderNotifications } from './useReminderNotifications';
 import CaseDashboard from './CaseDashboard';
 import CaseEditDialog from './CaseEditDialog';
 import CaseFactSheetPanel from './CaseFactSheetPanel';
@@ -574,6 +575,8 @@ export default function App() {
   useEffect(() => {
     void loadReminders();
   }, []);
+
+  useReminderNotifications(true, setRemindersCount);
 
   useEffect(() => {
     void (async () => {
