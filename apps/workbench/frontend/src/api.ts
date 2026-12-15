@@ -46,6 +46,9 @@ import type {
   MaterialUploadResult,
   McpServerConfig,
   McpServerList,
+  ModelProfile,
+  ModelSettingsState,
+  ModelUsageResponse,
   ReadinessReport,
   RedlineExportResult,
   RiskDecision,
@@ -571,35 +574,41 @@ export const api = {
   deleteWorkflowRun: (runId: string) =>
     request<void>(`/api/workflow-runs/${runId}`, { method: "DELETE" }),
   // ---- 模型配置（本地 / 云端） ----
-  getModelSettings: () =>
-    request<{
-      mode: 'local' | 'cloud';
-      local: {
-        base_url: string; model: string; quality_model: string;
-        timeout_s: number; api_key_set: boolean; api_key_hint: string;
-      };
-      cloud: {
-        base_url: string; model: string; quality_model: string;
-        timeout_s: number; api_key_set: boolean; api_key_hint: string;
-      };
-    }>("/api/settings/model"),
+  getModelSettings: () => request<ModelSettingsState>("/api/settings/model"),
   saveModelSettings: (payload: {
-    mode: 'local' | 'cloud';
+    mode?: 'local' | 'cloud';
+    active_id?: string;
+    profiles?: Array<
+      Pick<ModelProfile, 'id' | 'name' | 'kind' | 'base_url' | 'model' | 'quality_model' | 'timeout_s'> & {
+        api_key?: string;
+      }
+    >;
     local?: { base_url: string; model: string; quality_model: string; api_key?: string; timeout_s?: number };
     cloud?: { base_url: string; model: string; quality_model: string; api_key?: string; timeout_s?: number };
   }) =>
-    request<{ mode: 'local' | 'cloud' }>("/api/settings/model", {
+    request<ModelSettingsState>("/api/settings/model", {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
   testModelSettings: (payload: {
-    mode: 'local' | 'cloud';
-    profile: { base_url: string; model: string; quality_model: string; api_key?: string };
+    mode?: 'local' | 'cloud';
+    profile_id?: string;
+    profile: {
+      kind?: 'local' | 'cloud';
+      base_url?: string;
+      model?: string;
+      quality_model?: string;
+      api_key?: string;
+      timeout_s?: number;
+    };
   }) =>
     request<{ ok: boolean; message: string; models: string[]; missing?: string[] }>(
       "/api/settings/model/test",
       { method: "POST", body: JSON.stringify(payload) },
     ),
+  // ---- 模型用量统计 ----
+  getUsage: (range: '7d' | '30d' | '90d' | 'all' = '30d') =>
+    request<ModelUsageResponse>(`/api/usage?range=${range}`),
   // ---- Agent Runtime 设置 ----
   getAgentRuntimeSettings: () =>
     request<AgentRuntimeSettingsState>("/api/settings/agent-runtime"),

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from .agents import skills_prompt
 from .retrieval import search as retrieval_search
 from .summarizer import local_reasoning_options, SummarySettings
+from .usage_log import record_model_usage
 
 # ---- 文书类型模板 ----
 
@@ -363,6 +364,16 @@ class LitigationGenerator:
                 )
                 response.raise_for_status()
                 result = response.json()
+                record_model_usage(
+                    task="litigation",
+                    requested_model=self.settings.model_for(quality),
+                    actual_model=result.get("model") if isinstance(result.get("model"), str) else None,
+                    usage=result.get("usage"),
+                    profile_id=self.settings.profile_id,
+                    profile_name=self.settings.profile_name,
+                    profile_kind=self.settings.profile_kind,
+                    base_url=self.settings.openai_base_url,
+                )
                 content = result["choices"][0]["message"]["content"]
                 if not isinstance(content, str) or not content.strip():
                     raise ValueError("empty model content")

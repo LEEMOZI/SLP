@@ -35,6 +35,7 @@ import SettingsView, { type UpdateStatus } from './SettingsView';
 import SkillSettingsView from './views/SkillSettingsView';
 import StatDetailView from './views/StatDetailView';
 import TaskCenter from './TaskCenter';
+import UsageView from './UsageView';
 import TemplateLibraryView from './TemplateLibraryView';
 import WorkflowView from './views/WorkflowView';
 import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
@@ -983,6 +984,13 @@ export default function AppViewContent({
       return (
         <div className="view-content">
           <PlaybookView />
+        </div>
+      );
+
+    case 'usage':
+      return (
+        <div className="view-content">
+          <UsageView />
         </div>
       );
 

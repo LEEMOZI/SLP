@@ -164,6 +164,13 @@ def create_app(
     litigation_generator: LitigationGenerator | None = None,
     structured_generator: StructuredGenerator | None = None,
 ) -> FastAPI:
+    dynamic_model_settings = (
+        settings is None
+        and summary_generator is None
+        and review_generator is None
+        and litigation_generator is None
+        and structured_generator is None
+    )
     settings = settings or AdapterSettings.from_env()
     material_parser = material_parser or MaterialParser(settings.material_root, settings.parser_limits)
     judgment_engine = judgment_engine or JudgmentEngine(
@@ -196,6 +203,22 @@ def create_app(
             if not hmac.compare_digest(supplied, settings.token):
                 return JSONResponse(status_code=401, content={"detail": "未授权"})
         return await call_next(request)
+
+    if dynamic_model_settings:
+
+        @app.middleware("http")
+        async def refresh_model_config(request: Request, call_next):
+            if request.url.path.startswith("/v1/"):
+                try:
+                    fresh = SummarySettings.from_env()
+                    summary_generator.settings = fresh
+                    review_generator.settings = fresh
+                    litigation_generator.settings = fresh
+                    structured_generator.settings = fresh
+                    assistant_generator.settings = fresh
+                except Exception:
+                    pass
+            return await call_next(request)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, _error: RequestValidationError):

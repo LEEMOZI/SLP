@@ -15,6 +15,7 @@ import httpx
 
 from .agent_settings import AgentSettingsRepository, skills_prompt
 from .model_settings import ModelSettingsRepository
+from .usage import append_usage_event
 
 SYSTEM_PROMPT = """你是 SLP 的使用助手。只回答与 SLP 使用相关的问题，
 包括模块用途、操作步骤、常见故障排查（服务不可用、解析失败、模型未配置、连接失败等）。
@@ -211,6 +212,16 @@ class HelpAssistant:
                 )
                 response.raise_for_status()
                 payload = response.json()
+                append_usage_event(
+                    task="help",
+                    requested_model=model_name,
+                    actual_model=payload.get("model") if isinstance(payload, dict) else model_name,
+                    usage=payload.get("usage") if isinstance(payload, dict) else None,
+                    profile_id=str(profile.get("id") or ""),
+                    profile_name=str(profile.get("name") or ""),
+                    profile_kind=str(profile.get("kind") or ("local" if mode == "local" else "cloud")),
+                    base_url=base_url,
+                )
         except httpx.HTTPError as error:
             raise HelpAssistantError(f"模型不可用：{error}", status_code=503) from error
         except ValueError as error:

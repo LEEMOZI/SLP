@@ -10,6 +10,7 @@ import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from .agents import skills_prompt
+from .usage_log import record_model_usage
 
 SUMMARY_PROVIDERS = ("builtin-extractive", "openai-compatible")
 
@@ -101,6 +102,9 @@ class SummarySettings:
     quality_model: str = _DEFAULT_QUALITY_MODEL
     timeout_s: float = 180.0
     fallback_to_extractive: bool = True
+    profile_id: str = ""
+    profile_name: str = ""
+    profile_kind: str = ""
 
     @classmethod
     def from_env(cls) -> "SummarySettings":
@@ -126,6 +130,9 @@ class SummarySettings:
             quality_model=os.getenv("SLP_SUMMARY_OPENAI_QUALITY_MODEL", quality).strip(),
             timeout_s=timeout if timeout > 0 else 180.0,
             fallback_to_extractive=fallback not in ("false", "0", "no"),
+            profile_id=str(shared.get("id") or ""),
+            profile_name=str(shared.get("name") or ""),
+            profile_kind=str(shared.get("kind") or ""),
         )
 
     @property
@@ -250,6 +257,16 @@ class SummaryGenerator:
                 )
                 response.raise_for_status()
                 result = response.json()
+            record_model_usage(
+                task="summary",
+                requested_model=self.settings.openai_model,
+                actual_model=result.get("model") if isinstance(result.get("model"), str) else None,
+                usage=result.get("usage"),
+                profile_id=self.settings.profile_id,
+                profile_name=self.settings.profile_name,
+                profile_kind=self.settings.profile_kind,
+                base_url=self.settings.openai_base_url,
+            )
             content = result["choices"][0]["message"]["content"]
             if not isinstance(content, str):
                 raise ValueError("invalid model content")

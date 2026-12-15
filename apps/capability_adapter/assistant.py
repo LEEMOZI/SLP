@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from .agents import skills_prompt
 from .summarizer import SummarySettings
+from .usage_log import record_model_usage
 
 MAX_SOURCE_CHARS = 1500
 MAX_SOURCES = 12
@@ -114,6 +115,16 @@ class AssistantGenerator:
                 )
                 response.raise_for_status()
                 data = response.json()
+                record_model_usage(
+                    task="assistant",
+                    requested_model=self.settings.model_for(quality),
+                    actual_model=data.get("model") if isinstance(data.get("model"), str) else None,
+                    usage=data.get("usage"),
+                    profile_id=self.settings.profile_id,
+                    profile_name=self.settings.profile_name,
+                    profile_kind=self.settings.profile_kind,
+                    base_url=self.settings.openai_base_url,
+                )
         except httpx.HTTPError as error:
             raise AssistantError("model_unavailable", "助手模型暂不可用", status_code=503) from error
         except ValueError as error:

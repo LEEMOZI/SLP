@@ -31,6 +31,7 @@ export type ContextPaneView =
   | 'case-package'
   | 'files'
   | 'inbox'
+  | 'usage'
   | 'help'
   | 'settings'
   | 'model-config'

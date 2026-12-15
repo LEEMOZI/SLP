@@ -18,6 +18,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from .summarizer import local_reasoning_options, SummarySettings
+from .usage_log import record_model_usage
 
 StructuredMode = Literal["auto", "json_schema", "json_object", "prompt"]
 SUPPORTED_MODES = ("auto", "json_schema", "json_object", "prompt")
@@ -199,6 +200,16 @@ class StructuredGenerator:
                 )
                 response.raise_for_status()
                 result = response.json()
+            record_model_usage(
+                task=payload.task or "structured",
+                requested_model=selected_model,
+                actual_model=result.get("model") if isinstance(result.get("model"), str) else selected_model,
+                usage=result.get("usage"),
+                profile_id=self.settings.profile_id,
+                profile_name=self.settings.profile_name,
+                profile_kind=self.settings.profile_kind,
+                base_url=self.settings.openai_base_url,
+            )
         except (httpx.ConnectError, httpx.TimeoutException) as error:
             raise StructuredGenerationError(
                 "structured_model_unavailable",

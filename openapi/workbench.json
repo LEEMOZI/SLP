@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "SLP 法律工作台",
+    "title": "SLP",
     "version": "0.6.0"
   },
   "paths": {
@@ -16,6 +16,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReadinessReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/usage": {
+      "get": {
+        "summary": "Get Usage",
+        "operationId": "get_usage_api_usage_get",
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(7d|30d|90d|all)$",
+              "default": "30d",
+              "title": "Range"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4039,6 +4078,16 @@
               "type": "string",
               "default": "local",
               "title": "Mode"
+            }
+          },
+          {
+            "name": "profile_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Profile Id"
             }
           }
         ],
@@ -12275,7 +12324,7 @@
             "maximum": 16000.0,
             "minimum": 1024.0,
             "title": "Max Tokens",
-            "default": 8000
+            "default": 12000
           }
         },
         "type": "object",

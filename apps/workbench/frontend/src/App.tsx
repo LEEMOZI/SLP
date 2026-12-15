@@ -619,6 +619,7 @@ export default function App() {
     'domain-files',
     'domain-clients',
     'domain-inbox',
+    'domain-usage',
     'domain-help',
     'domain-settings',
   ];
@@ -633,6 +634,7 @@ export default function App() {
     // 通知、帮助、设置固定在左侧栏底部（展开按钮上方），通知在帮助上方
     pinned:
       domain.id === 'domain-inbox' ||
+      domain.id === 'domain-usage' ||
       domain.id === 'domain-help' ||
       domain.id === 'domain-settings',
     badge:
@@ -779,6 +781,7 @@ export default function App() {
             'domain-home',
             'domain-files',
             'domain-inbox',
+            'domain-usage',
             'domain-help',
             'domain-settings',
           ].includes(activeDomainId)}

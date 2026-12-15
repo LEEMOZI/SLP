@@ -1,0 +1,232 @@
+/* 多模型配置卡片 */
+
+.model-manager {
+  gap: 14px;
+}
+
+.model-manager-layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 240px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.model-profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--t-border);
+  border-radius: 12px;
+  background: var(--t-surface-1);
+}
+
+.model-list-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.model-add-btn {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px dashed var(--t-border-strong);
+  border-radius: 8px;
+  background: var(--t-surface-0);
+  color: var(--t-text-3);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.model-add-btn:hover {
+  border-color: var(--t-accent-border);
+  background: var(--t-accent-soft);
+  color: var(--t-accent-text);
+}
+
+.model-profile-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.model-profile-group h3 {
+  margin: 4px 2px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--t-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.model-profile-group h3 span {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--t-surface-2);
+  color: var(--t-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.model-profile-empty {
+  margin: 2px 2px 6px;
+  color: var(--t-text-faint);
+  font-size: 12px;
+}
+
+.model-profile-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--t-text-2);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.model-profile-item:hover {
+  background: var(--t-surface-2);
+}
+
+.model-profile-item.selected {
+  border-color: var(--t-border-accent);
+  background: var(--t-surface-0);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.model-profile-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.model-profile-main strong {
+  overflow: hidden;
+  color: var(--t-text-strong);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-profile-main small {
+  overflow: hidden;
+  color: var(--t-text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-profile-active {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--t-accent-soft);
+  color: var(--t-accent-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.model-profile-editor {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.model-editor-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.model-editor-head h3 {
+  margin: 4px 0 0;
+  color: var(--t-text-strong);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.model-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--t-surface-2);
+  color: var(--t-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.model-kind-badge.local {
+  background: var(--t-success-bg);
+  color: var(--t-success-text);
+}
+
+.model-kind-badge.cloud {
+  background: var(--t-accent-soft);
+  color: var(--t-accent-text);
+}
+
+.model-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.model-current-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--t-accent-soft);
+  color: var(--t-accent-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.model-profile-editor .model-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.model-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--t-border-soft);
+}
+
+.model-editor-save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 820px) {
+  .model-manager-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .model-profile-editor .model-grid {
+    grid-template-columns: 1fr;
+  }
+}

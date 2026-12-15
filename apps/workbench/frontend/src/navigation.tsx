@@ -3,6 +3,7 @@ import type { ModuleIntro } from './CasePickerPanel';
 import {
   IconActivity,
   IconArchive,
+  IconBarChart,
   IconBalance,
   IconBell,
   IconBook,
@@ -72,6 +73,7 @@ export type View =
   | 'case-package'
   | 'files'
   | 'inbox'
+  | 'usage'
   | 'help'
   | 'settings'
   | 'model-config'
@@ -194,6 +196,13 @@ export const NAV_DOMAINS: NavDomain[] = [
     entries: [{ id: 'inbox', label: '通知' }],
   },
   {
+    id: 'domain-usage',
+    label: '用量',
+    icon: <IconBarChart />,
+    tone: 'emerald',
+    entries: [{ id: 'usage', label: '用量' }],
+  },
+  {
     id: 'domain-help',
     label: '帮助',
     icon: <IconHelp />,
@@ -250,6 +259,7 @@ export const SECONDARY_ICONS: Record<string, ReactNode> = {
   deadlines: <IconCalendar size={15} />,
   'audit-logs': <IconActivity size={15} />,
   playbook: <IconScroll size={15} />,
+  usage: <IconBarChart size={15} />,
   settings: <IconGear size={15} />,
 };
 
@@ -355,6 +365,7 @@ const VIEW_TITLES: Record<View, string> = {
   'case-package': '案件包',
   files: '文件',
   inbox: '通知',
+  usage: '用量',
   help: '帮助',
   settings: '设置',
   'model-config': '模型',
@@ -373,6 +384,7 @@ export function viewIcon(view: View): ReactNode {
   if (view === 'overview') return <IconGrid size={14} />;
   if (view === 'files') return <IconFile size={14} />;
   if (view === 'inbox') return <IconBell size={14} />;
+  if (view === 'usage') return <IconBarChart size={14} />;
   if (view === 'help') return <IconHelp size={14} />;
   if (view === 'settings') return <IconGear size={14} />;
   if (view === 'stat-detail') return <IconActivity size={14} />;

@@ -21,13 +21,14 @@ test.describe('应用外壳', () => {
     await expect(page.locator('aside.sidebar')).toHaveCount(0);
   });
 
-  test('一级栏 6 个域，通知/帮助/设置固定在底部，二级栏随视图切换', async ({ page }) => {
+  test('一级栏 6 个域，通知/用量/帮助/设置固定在底部，二级栏随视图切换', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.sidebar-v2-nav .sidebar-v2-nav-item')).toHaveCount(6);
-    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item')).toHaveCount(3);
+    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item')).toHaveCount(4);
     await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(0)).toHaveAttribute('data-label', '通知');
-    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(1)).toHaveAttribute('data-label', '帮助');
-    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(2)).toHaveAttribute('data-label', '设置');
+    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(1)).toHaveAttribute('data-label', '用量');
+    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(2)).toHaveAttribute('data-label', '帮助');
+    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(3)).toHaveAttribute('data-label', '设置');
 
     // 概览、文件为单入口页面：不渲染第二列
     await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
@@ -110,16 +111,17 @@ test.describe('布局不重叠', () => {
 });
 
 test.describe('布局细节', () => {
-  test('通知/帮助/设置固定在左侧栏底部，通知在帮助上方', async ({ page }) => {
+  test('通知/用量/帮助/设置固定在左侧栏底部，用量在帮助上方', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.topbar-action')).toHaveCount(0);
     await expect(page.locator('.topbar-icon-action')).toHaveCount(0);
 
     const footer = page.locator('.sidebar-v2-footer .sidebar-v2-nav-item');
-    await expect(footer).toHaveCount(3);
+    await expect(footer).toHaveCount(4);
     await expect(footer.nth(0)).toHaveAttribute('data-label', '通知');
-    await expect(footer.nth(1)).toHaveAttribute('data-label', '帮助');
-    await expect(footer.nth(2)).toHaveAttribute('data-label', '设置');
+    await expect(footer.nth(1)).toHaveAttribute('data-label', '用量');
+    await expect(footer.nth(2)).toHaveAttribute('data-label', '帮助');
+    await expect(footer.nth(3)).toHaveAttribute('data-label', '设置');
 
     const boxes = await footer.evaluateAll(nodes =>
       nodes.map(node => {
@@ -129,9 +131,10 @@ test.describe('布局细节', () => {
     );
     expect(boxes[0].top).toBeLessThan(boxes[1].top);
     expect(boxes[1].top).toBeLessThan(boxes[2].top);
+    expect(boxes[2].top).toBeLessThan(boxes[3].top);
     const expandBox = await page.locator('.sidebar-v2-expand').boundingBox();
     expect(expandBox).not.toBeNull();
-    expect(boxes[2].bottom).toBeLessThanOrEqual(expandBox!.y + 1);
+    expect(boxes[3].bottom).toBeLessThanOrEqual(expandBox!.y + 1);
   });
 
   test('顶部为窗口标签栏，打开页面新增标签并可关闭返回', async ({ page }) => {

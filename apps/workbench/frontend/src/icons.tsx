@@ -486,3 +486,9 @@ export const IconMonitor = (p: Props) => (
     <path d="M8 20h8M12 16v4" />
   </Svg>
 );
+
+export const IconBarChart = (p: Props) => (
+  <Svg {...p}>
+    <path d="M4 20V11M10 20V5M16 20v-8M22 20H2" />
+  </Svg>
+);

@@ -57,18 +57,20 @@ test.describe('工具配置页', () => {
     expect(facts!.y + facts!.height).toBeLessThanOrEqual(timeline!.y + 1);
   });
 
-  test('模型配置可切换本地 / 云端并保留四项字段', async ({ page }) => {
+  test('模型配置支持多个本地与云端模型', async ({ page }) => {
     await openManage(page);
     await page.locator('.sidebar-v2-secondary-item', { hasText: '模型' }).click();
 
     const card = page.locator('.model-settings');
     await expect(card).toBeVisible();
-    const tabs = card.locator('.model-tab');
-    await expect(tabs).toHaveCount(2);
-    await expect(card.locator('.model-field')).toHaveCount(4);
+    await expect(card.locator('.model-profile-item').first()).toBeVisible();
+    await expect(card.locator('.model-field')).toHaveCount(7);
+    await expect(card.getByRole('button', { name: '＋ 本地模型' })).toBeVisible();
+    await expect(card.getByRole('button', { name: '＋ 云端模型' })).toBeVisible();
 
-    await tabs.nth(1).click();
-    await expect(card.locator('.model-field input').first()).toHaveValue(/^https:\/\//);
+    await card.getByRole('button', { name: '＋ 云端模型' }).click();
+    await expect(card.locator('.model-editor-head')).toContainText('新增云端模型');
+    await expect(card.locator('.model-field input').nth(1)).toHaveValue(/^https:\/\//);
   });
 
   test('MCP 可添加服务、测试连接并保存配置', async ({ page }) => {

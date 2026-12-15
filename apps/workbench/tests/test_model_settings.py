@@ -156,3 +156,95 @@ def test_connection_failure_is_reported(client, monkeypatch):
     body = client.post("/api/settings/model/test", json={"mode": "local"}).json()
     assert body["ok"] is False
     assert "连接失败" in body["message"]
+
+
+def test_multiple_profiles_can_be_saved_switched_and_deleted(client, tmp_path):
+    profiles = [
+        {
+            "id": "local-default",
+            "name": "本地 A",
+            "kind": "local",
+            "base_url": "http://127.0.0.1:1235/v1",
+            "model": "qwen-local",
+            "quality_model": "",
+            "timeout_s": 180,
+        },
+        {
+            "id": "local-2",
+            "name": "本地 B",
+            "kind": "local",
+            "base_url": "http://127.0.0.1:11434/v1",
+            "model": "ollama-local",
+            "quality_model": "",
+            "timeout_s": 180,
+        },
+        {
+            "id": "cloud-deepseek",
+            "name": "DeepSeek",
+            "kind": "cloud",
+            "base_url": "https://api.deepseek.com/v1",
+            "model": "deepseek-chat",
+            "quality_model": "deepseek-reasoner",
+            "timeout_s": 120,
+            "api_key": "sk-deepseek-secret",
+        },
+    ]
+    updated = client.put(
+        "/api/settings/model",
+        json={"profiles": profiles, "active_id": "cloud-deepseek"},
+    ).json()
+    assert updated["active_id"] == "cloud-deepseek"
+    assert updated["mode"] == "cloud"
+    assert [item["name"] for item in updated["profiles"]] == ["本地 A", "本地 B", "DeepSeek"]
+    assert updated["cloud"]["api_key_set"] is True
+    assert "api_key" not in updated["cloud"]
+    shared = json.loads((tmp_path / "model_config.json").read_text(encoding="utf-8"))
+    assert shared["mode"] == "cloud"
+    assert shared["cloud"]["base_url"] == "https://api.deepseek.com/v1"
+
+    # 更新名称时不提交 api_key，原密钥应保留
+    renamed = [{key: value for key, value in item.items() if key != "api_key"} for item in profiles]
+    renamed[2]["name"] = "DeepSeek 生产"
+    kept = client.put("/api/settings/model", json={"profiles": renamed}).json()
+    assert kept["active_id"] == "cloud-deepseek"
+    assert kept["cloud"]["name"] == "DeepSeek 生产"
+    assert kept["cloud"]["api_key_set"] is True
+
+    removed = client.put(
+        "/api/settings/model",
+        json={"profiles": renamed[:2], "active_id": "local-2"},
+    ).json()
+    assert len(removed["profiles"]) == 2
+    assert removed["active_id"] == "local-2"
+    assert removed["mode"] == "local"
+    assert removed["local"]["model"] == "ollama-local"
+
+
+def test_connection_uses_profile_id_and_preserves_saved_key(client, monkeypatch):
+    profiles = [
+        {
+            "id": "cloud-deepseek",
+            "name": "DeepSeek",
+            "kind": "cloud",
+            "base_url": "https://api.deepseek.com/v1",
+            "model": "deepseek-chat",
+            "quality_model": "deepseek-reasoner",
+            "api_key": "sk-deepseek-secret",
+        }
+    ]
+    client.put("/api/settings/model", json={"profiles": profiles, "active_id": "cloud-deepseek"})
+    seen: dict = {}
+
+    def fake_get(url, headers=None, timeout=None):
+        seen["url"] = url
+        seen["headers"] = headers
+        return _FakeResponse({"data": [{"id": "deepseek-chat"}, {"id": "deepseek-reasoner"}]})
+
+    monkeypatch.setattr(model_settings.httpx, "get", fake_get)
+    body = client.post(
+        "/api/settings/model/test",
+        json={"profile_id": "cloud-deepseek", "profile": {"model": "deepseek-chat"}},
+    ).json()
+    assert body["ok"] is True
+    assert seen["url"] == "https://api.deepseek.com/v1/models"
+    assert seen["headers"]["Authorization"] == "Bearer sk-deepseek-secret"

@@ -181,6 +181,9 @@ from .model_settings import (
     public_state as model_public_state,
 )
 from .model_settings import (
+    resolve_test_profile as model_resolve_test_profile,
+)
+from .model_settings import (
     test_connection as model_test_connection,
 )
 from .playbook import PlaybookRepository
@@ -625,6 +628,9 @@ def create_app(
         raise_task_error(error)
 
     app.include_router(create_health_router(health_checker))
+    from .routers.usage import create_usage_router
+
+    app.include_router(create_usage_router())
 
     @app.get("/api/meta")
     def get_meta():
@@ -2090,6 +2096,8 @@ def create_app(
             "model",
             {
                 "mode": state["mode"],
+                "active_id": state["active_id"],
+                "profile_count": len(state["profiles"]),
                 "local_model": state["local"]["model"],
                 "cloud_model": state["cloud"]["model"],
             },
@@ -2099,21 +2107,18 @@ def create_app(
     @app.post("/api/settings/model/test")
     def test_model_settings(payload: dict):
         state = model_settings_repository.load()
-        mode = payload.get("mode") if payload.get("mode") in ("local", "cloud") else state["mode"]
-        override = payload.get("profile")
-        profile = state[mode]
-        if isinstance(override, dict):
-            profile = {
-                **profile,
-                **{k: v for k, v in override.items() if not (isinstance(v, str) and not v.strip())},
-            }
+        profile = model_resolve_test_profile(state, payload)
         return model_test_connection(profile)
 
     @app.get("/api/settings/model/models")
-    def get_model_models(mode: str = "local"):
+    def get_model_models(mode: str = "local", profile_id: str = ""):
         state = model_settings_repository.load()
         key = "cloud" if mode in ("remote", "cloud") else "local"
-        profile = state[key]
+        profile = next(
+            (item for item in state["profiles"] if profile_id and item["id"] == profile_id),
+            state[key],
+        )
+        key = str(profile.get("kind") or key)
         result = model_test_connection(profile, timeout=2.0)
         configured = [
             name

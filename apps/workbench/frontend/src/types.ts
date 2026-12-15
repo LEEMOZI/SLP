@@ -1003,6 +1003,78 @@ export interface AgentRuntimeSettingsState {
   };
 }
 
+export interface ModelProfile {
+  id: string;
+  name: string;
+  kind: "local" | "cloud";
+  base_url: string;
+  model: string;
+  quality_model: string;
+  timeout_s: number;
+  api_key_set: boolean;
+  api_key_hint: string;
+}
+
+export interface ModelSettingsState {
+  mode: "local" | "cloud";
+  active_id: string;
+  local: ModelProfile;
+  cloud: ModelProfile;
+  profiles: ModelProfile[];
+}
+
+export interface ModelUsageDailyPoint {
+  date: string;
+  requests: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
+
+export interface ModelUsageModelRow {
+  model: string;
+  provider: string;
+  profile_kind: string;
+  requests: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  last_used: string;
+}
+
+export interface ModelUsageTaskRow {
+  task: string;
+  requests: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
+
+export interface ModelUsageProviderRow {
+  provider: string;
+  requests: number;
+  total_tokens: number;
+  model_count: number;
+}
+
+export interface ModelUsageResponse {
+  range: string;
+  summary: {
+    requests: number;
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+    cached_tokens: number;
+    active_days: number;
+    model_count: number;
+    avg_tokens_per_request: number;
+  };
+  daily: ModelUsageDailyPoint[];
+  models: ModelUsageModelRow[];
+  providers: ModelUsageProviderRow[];
+  tasks: ModelUsageTaskRow[];
+}
+
 export interface SummaryCreate {
   title: string;
   question: string;
