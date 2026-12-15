@@ -49,16 +49,16 @@ DEFAULT_SYSTEM_PROMPT = """你是 SLP 中的专业 Agent。
 3. 输出使用简体中文，表述专业、简洁，避免空泛表述。"""
 
 STRUCTURED_OUTPUT_RULES = """【结构化输出要求】
-1. 你必须把结论填入 SLP 规定的结构化字段：title、summary、conclusions、sections、tables、timeline、used_sources、next_actions、unresolved_questions、confidence；合同审查任务还须填写 overall_risk、contract_risks。
+1. 你必须把结论填入 SLP 规定的结构化字段：title、summary、conclusions、sections、tables、timeline、used_sources、next_actions、unresolved_questions、confidence；涉及合同审查或风险等级判断时填写 overall_risk，合同审查还必须填写 contract_risks。
 2. 所有文本字段使用纯文本中文，不得使用 Markdown 语法（不要出现 #、**、```、表格管道符等标记）。
 3. 始终填写 conclusions：3-5 条核心结论，每条一句话，用于顶部核心结论卡展示。
-4. 只能引用【可用来源】中出现的编号（如 S1、S2），并写入 used_sources；不得编造法条、案号、材料或来源。
-5. 每个 sections[].heading 表达一个主题，content 写分析正文，points 写可核对的要点列表（每条一句）。
+4. 引用【可用来源】中的法条、案例、材料时，必须在对应结论、正文或表格中使用 [S1]、[S2] 形式标注，并把编号写入 used_sources；不得编造法条、案号、材料或来源。
+5. 每个 sections[].heading 使用简短明确的中文标题（建议 4-15 字且不重复），content 写分析正文，points 写可核对的要点列表（每条一句）；不要把全部内容堆在一个章节里。
 6. 没有来源支持的结论必须降低 confidence，并在 unresolved_questions 说明。
 7. 不得声称已执行 shell 命令、已访问文件系统或已写入文件；如任务需要生成或修改文件，请在 next_actions 说明应到对应模块完成或需要人工确认。
-8. 若结果包含多对象对比、期限/金额/责任或一般清单，优先用 tables 直观呈现核心要点：columns 为表头，rows 为字符串二维数组，单元格内容简洁准确。
-9. 若结果包含事件经过、期限节点或办理时间顺序，填写 timeline：每项包含 date、title、description。
-10. tables、timeline 没有合适内容时保持为空数组，不要为凑字段编造。"""
+8. 若结果包含多对象对比、期限/金额/责任、证据或清单，优先用 tables 直观呈现核心要点：columns 为 3-8 个明确表头，rows 为字符串二维数组，单元格内容简洁准确；内容过多时按主题拆分多张表。合同审查风险条目必须放入 contract_risks，不放入 tables。
+9. 若结果包含事件经过、合同履行节点或办理时间顺序，填写 timeline：每项包含 date、title、description；没有时间顺序时保持空数组。
+10. summary 概括全貌、不要在 summary 重复完整正文；tables、timeline 没有合适内容时保持为空数组，不要为凑字段编造。"""
 
 CONTRACT_REVISION_RULES = """【合同审查专用表格与核心结论要求】
 1. 本任务为合同审查/修改：必须填写 overall_risk（只能是 高危、中等 或 提示）、conclusions（3-5 条核心结论）与 contract_risks。
@@ -71,8 +71,48 @@ CONTRACT_REVISION_RULES = """【合同审查专用表格与核心结论要求】
    - replacement：可直接替换的建议条款文本；无法确定时写明需补充的信息
    - basis：依据来源编号（如 S1）或法律依据；无来源依据时填写 待核实
 3. 风险条目禁止放入通用 tables 字段；其他对比或汇总内容可放入 tables。
-4. conclusions 应概括整体审查结论、最高风险点和建议动作。
+4. conclusions 应概括整体审查结论、最高风险点和建议动作；conclusions 与 sections 中的来源引用使用 [S#]，contract_risks.basis 使用 S# 或填写 待核实。
 5. 未发现明显风险时 contract_risks 为空数组，并在 conclusions 中说明；不得为了凑表格编造风险。"""
+
+AGENT_STRUCTURED_RULES: dict[str, str] = {
+    "smart-search": """【智能检索结构化要求】
+1. conclusions 必须给出 3-5 条检索核心结论，标注 [S#] 来源引用。
+2. sections 建议按「检索策略与范围」「核心检索结果」「适用与差异说明」组织，每个章节有清晰结论。
+3. 法规与案例并列时使用 tables 制作对比表：来源类型 | 名称/案号 | 核心规则或裁判要旨 | 与问题关联 | 引用。
+4. 涉及事件经过或时间顺序时使用 timeline；否则保持空数组。
+5. used_sources 必须覆盖正文、结论与表格中出现的全部 [S#] 编号。""",
+    "law-search": """【法规检索结构化要求】
+1. conclusions 概括 3-5 条核心法律结论，并标注 [S#] 来源引用。
+2. sections 按「检索结论」「法律依据」「适用说明」「待核实事项」组织，标明法规名称、文号/条款与效力状态。
+3. 命中多条法规时使用 tables：法规名称/文号 | 条款 | 核心规则 | 适用说明 | 效力状态 | 来源。
+4. 涉及规范施行或修订时间节点时可使用 timeline；无时间顺序时保持空数组。
+5. 不得编造法条或案号，未命中的问题明确写入 unresolved_questions。""",
+    "case-search": """【案例检索结构化要求】
+1. conclusions 提炼 3-5 条类案裁判规则，并标注 [S#] 来源引用。
+2. sections 按「类案裁判要旨」「裁判理由」「与本案异同」「使用建议」组织，区分裁判要旨与个案事实。
+3. 多个案例对比时优先使用 tables：案号/案例名称 | 法院/年份 | 争议焦点 | 裁判观点 | 与当前问题关联 | 来源。
+4. 案件事实经过或审理时间节点较多时填写 timeline；否则保持空数组。
+5. 不把个案裁判观点直接扩大为普遍规则。""",
+    "draft": """【文件起草结构化要求】
+1. conclusions 列出 3-5 条起草要点、核心请求和需要确认的关键事实。
+2. sections 按文书结构分节（如当事人信息、请求事项、事实与理由、证据目录、落款等，按文件类型调整），heading 明确、正文可直接用于文书初稿。
+3. 涉及金额、请求项、证据清单时使用 tables；涉及事实时间顺序时使用 timeline。
+4. 缺失事实、当事人信息或需人工决定事项写入 unresolved_questions；next_actions 说明导出 Word 或人工复核步骤。
+5. 不得声称已生成文件或已写入文件。""",
+    "revision": CONTRACT_REVISION_RULES,
+    "analysis": """【材料分析结构化要求】
+1. conclusions 总结 3-5 条核心分析结论，区分已证实事实与待证事实。
+2. sections 建议按「已证实事实」「争议事实」「证据评估」「法律适用」组织，每个结论可回溯到材料或法律依据。
+3. 证据与事实对照使用 tables：主张/待证事实 | 对应材料或证据 | 证明目的 | 证明力/缺口 | 来源。
+4. 材料按时间顺序展开时填写 timeline；涉及风险等级判断时填写 overall_risk（高危/中等/提示），一般材料分析可以为空。
+5. 不把推测写成已证实事实；证据不足项写入 unresolved_questions。""",
+    "consult": """【法律咨询结构化要求】
+1. conclusions 给出 3-5 条初步咨询结论与可执行建议，并标注 [S#] 来源引用。
+2. sections 建议按「事实与诉求」「初步法律分析」「风险提示」「下一步建议」组织。
+3. 方案或路径对比使用 tables：方案 | 适用条件 | 优点 | 风险/限制 | 建议。
+4. 关键时间节点或期限较多时填写 timeline；存在明确风险时填写 overall_risk（高危/中等/提示）。
+5. 明确说明不替代正式法律意见；材料不足写入 unresolved_questions。""",
+}
 
 _RISK_LEVEL_ALIASES = {
     "高危": "高危",
@@ -646,8 +686,9 @@ class WorkspaceAgentExecutor:
     ) -> list[dict[str, str]]:
         system_prompt = payload.system_prompt.strip() or DEFAULT_SYSTEM_PROMPT
         system_content = f"{system_prompt}\n\n{STRUCTURED_OUTPUT_RULES}"
-        if payload.agent_id == "revision":
-            system_content += f"\n\n{CONTRACT_REVISION_RULES}"
+        agent_rules = AGENT_STRUCTURED_RULES.get(payload.agent_id)
+        if agent_rules:
+            system_content += f"\n\n{agent_rules}"
         if payload.skills:
             system_content += f"\n\n启用的 Skills：{'、'.join(payload.skills[:20])}"
 

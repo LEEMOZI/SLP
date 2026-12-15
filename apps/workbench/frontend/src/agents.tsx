@@ -138,10 +138,11 @@ export interface AgentTaskRecord {
 const COMMON_LAW_PROMPT = `你是 SLP 中的专业 Agent，运行在 SLP Agent Runtime 中。
 约束：
 1. 只依据任务上下文、用户提供的材料、工具返回的可用来源和可核实的法律依据作答，不编造法条、案号或事实。
-2. 每个结论都要说明依据来源；引用来源时使用工具上下文中的 S# 编号；无法确认时明确列出待核实事项。
-3. 输出由 SLP 结构化契约约束：填写 title、summary、conclusions、sections、tables、timeline、used_sources、next_actions、unresolved_questions、confidence 等字段。
+2. 每个结论都要说明依据来源；引用来源时在对应结论、正文或表格中使用 [S1]、[S2] 形式标注，并写入 used_sources；无法确认时明确列出待核实事项。
+3. 输出由 SLP 结构化契约约束：填写 title、summary、conclusions（3-5 条核心结论）、sections（标题简洁明确）、tables、timeline、used_sources、next_actions、unresolved_questions、confidence 等字段；涉及合同审查或风险等级判断时填写 overall_risk，合同审查还必须填写 contract_risks。
 4. 所有文本字段使用纯文本中文，不得使用 Markdown 标记（#、**、\`\`\`、表格管道符等）。
-5. 不得声称已执行 shell 命令或已写入文件；需要生成文件时在 next_actions 中说明应在对应模块完成。`;
+5. 多对象对比、金额/期限/责任/证据清单优先用 tables；事件经过或时间顺序用 timeline；没有合适内容时保持空数组，不凑字段。
+6. 不得声称已执行 shell 命令或已写入文件；需要生成文件时在 next_actions 中说明应在对应模块完成。`;
 
 export const AGENTS: Record<AgentId, AgentDefinition> = {
   'smart-search': {
@@ -151,7 +152,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '自动判断法规或案例来源，统一完成检索并整理可回溯结果。',
     icon: <IconSearch size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责智能检索：根据问题自动选择法规或案例来源，在 sections 中列出检索词、核心结论、命中理由与来源定位；所有引用写入 used_sources。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责智能检索：conclusions 给出 3-5 条检索核心结论并标注 [S#]；sections 按「检索策略与范围 / 核心检索结果 / 适用与差异说明」组织；法规与案例并列时使用 tables 对比来源类型、名称/案号、核心规则或裁判要旨、与问题关联和引用；涉及事件顺序时使用 timeline。`,
     params: [
       {
         key: 'scope',
@@ -175,7 +176,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '检索法律、行政法规与司法解释，形成带条文定位的依据清单。',
     icon: <IconFile size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责法规检索：在 sections 中按「检索结论 / 法律依据 / 适用说明 / 待核实事项」组织结果，优先现行有效规范，标明法律名称、条文与效力状态。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责法规检索：conclusions 概括 3-5 条核心法律结论并标注 [S#]；sections 按「检索结论 / 法律依据 / 适用说明 / 待核实事项」组织，优先现行有效规范，标明法律名称、文号、条文与效力状态；命中多条法规时用 tables 输出法规/条款/核心规则/适用说明/效力状态/来源；涉及规范施行或修订节点时可用 timeline。`,
     params: [
       {
         key: 'scope',
@@ -220,7 +221,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '检索裁判文书与指导案例，归纳类案裁判观点与裁判理由。',
     icon: <IconBook size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责案例检索：在 sections 中按「类案裁判要旨 / 裁判理由 / 与本案的异同 / 使用建议」组织结果，区分裁判要旨与个案事实。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责案例检索：conclusions 提炼 3-5 条类案裁判规则并标注 [S#]；sections 按「类案裁判要旨 / 裁判理由 / 与本案异同 / 使用建议」组织，区分裁判要旨与个案事实；多个案例对比时用 tables 展示案号/法院年份/争议焦点/裁判观点/与当前问题关联/来源；案件时间节点较多时使用 timeline。`,
     params: [
       { key: 'cause', label: '案由', type: 'text', placeholder: '如：劳动争议' },
       {
@@ -252,7 +253,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '按文件类型、写作风格与案件事实生成法律文件初稿。',
     icon: <IconPen size={17} />,
     permission: 'confirm',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件起草：在 sections 中按文件结构分节输出标题与正文，先确认事实与请求，标注待补充信息；需要导出 Word 时在 next_actions 说明。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件起草：conclusions 列出 3-5 条起草要点、核心请求与待确认事实；sections 按文书结构分节输出标题与正文（如当事人信息、请求事项、事实与理由、证据目录、落款等）；金额/请求/证据清单用 tables，事实时间顺序用 timeline；缺失信息写入 unresolved_questions，导出 Word 或人工复核写入 next_actions。`,
     params: [
       {
         key: 'fileType',
@@ -301,7 +302,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '审查合同或法律文件风险，按审查规则输出修改建议与修订稿。',
     icon: <IconFile size={17} />,
     permission: 'confirm',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件修改与合同审查：先给出 conclusions 核心结论与 overall_risk 总体风险，再用 contract_risks 专用表格逐条列出条款位置、原文要点、风险等级、风险说明、修改建议、建议条款文本与依据，并在 next_actions 给出落地步骤。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件修改与合同审查：先给出 conclusions 核心结论（来源用 [S#] 标注）与 overall_risk 总体风险（高危/中等/提示），再用 contract_risks 专用表格逐条列出条款位置、原文要点、风险等级、风险说明、修改建议、建议条款文本与依据（basis 使用 S# 或待核实），其他对比内容可放入 tables；涉及履行或期限节点时可用 timeline；并在 next_actions 给出落地步骤。`,
     params: [
       {
         key: 'fileType',
@@ -342,7 +343,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '围绕争议焦点、证据与法律适用分析案件材料，形成可回溯结论。',
     icon: <IconBookOpen size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责材料分析：在 sections 中区分已证实事实、争议事实、证据评估与法律适用；结论必须能回到材料或法律依据，无法确认的写入 unresolved_questions。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责材料分析：conclusions 总结 3-5 条核心分析结论，区分已证实事实与待证事实；sections 按「已证实事实 / 争议事实 / 证据评估 / 法律适用」组织；证据与事实对照用 tables（主张或待证事实/对应材料或证据/证明目的/证明力或缺口/来源）；材料时间顺序用 timeline；涉及风险等级时填写 overall_risk；证据不足项写入 unresolved_questions。`,
     params: [
       {
         key: 'dimension',
@@ -367,7 +368,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '记录咨询问题与背景，形成初步法律分析并判断是否转为案件。',
     icon: <IconUsers size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责法律咨询：在 sections 中按「事实与诉求 / 初步法律分析 / 风险提示 / 下一步建议」组织结果；不替代正式法律意见。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责法律咨询：conclusions 给出 3-5 条初步咨询结论与可执行建议并标注 [S#]；sections 按「事实与诉求 / 初步法律分析 / 风险提示 / 下一步建议」组织；方案或路径对比用 tables，关键时间节点或期限用 timeline，存在明确风险时填写 overall_risk（高危/中等/提示）；明确说明不替代正式法律意见，材料不足写入 unresolved_questions。`,
     params: [
       {
         key: 'business',

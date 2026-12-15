@@ -266,6 +266,33 @@ def test_contract_revision_agent_uses_core_conclusions_and_contract_risk_table(t
     asyncio.run(scenario())
 
 
+def test_all_agent_types_receive_dedicated_structured_output_rules(tmp_path):
+    executor = _executor(tmp_path, WorkspaceGateway())
+    expected_markers = {
+        "smart-search": "【智能检索结构化要求】",
+        "law-search": "【法规检索结构化要求】",
+        "case-search": "【案例检索结构化要求】",
+        "draft": "【文件起草结构化要求】",
+        "revision": "【合同审查专用表格与核心结论要求】",
+        "analysis": "【材料分析结构化要求】",
+        "consult": "【法律咨询结构化要求】",
+    }
+    for agent_id, marker in expected_markers.items():
+        payload = WorkspaceAgentRunRequest(
+            agent_id=agent_id,
+            agent_name="测试 Agent",
+            question="测试问题",
+            knowledge="none",
+        )
+        system_prompt = executor._messages(payload, "测试问题", [])[0]["content"]
+        assert marker in system_prompt
+        assert "conclusions" in system_prompt
+        assert "[S1]" in system_prompt
+        assert "flowchart" not in system_prompt
+        if agent_id != "revision":
+            assert "合同审查专用表格与核心结论要求" not in system_prompt
+
+
 def test_workspace_case_search_uses_filters(tmp_path):
     async def scenario():
         gateway = WorkspaceGateway()
