@@ -6,6 +6,7 @@
 - [ ] 当前分支不是 `main` 的直接脏工作区；发版改动已提交并推送。
 - [ ] `apps/workbench/frontend/src-tauri/tauri.conf.json`、`package.json`、后端/适配器版本与目标 tag 一致。
 - [ ] `git status --short` 无未交代的修改；发版提交已推送，tag 指向同一提交。
+- [ ] 运行依赖变更必须在同一提交更新 `apps/capability_adapter/requirements.txt`。
 
 ## 2. 自动化门禁（CI 必须全绿）
 - [ ] `test` job：adapter pytest、workbench pytest（覆盖率门槛）、`ruff check`、`ruff format --check`。
@@ -17,6 +18,7 @@
 
 ## 3. 发布资产与 OTA
 - [ ] Release 资产齐全：`.dmg`、`.app.tar.gz`、`.sig`、`latest.json`。
+- [ ] 发布前解包 `.app.tar.gz`，校验 `.app/Contents/Info.plist` 的 `CFBundleShortVersionString` 与 tag 一致。
 - [ ] `latest.json` 的 `version` 与 tag 一致，下载 URL 指向当前 Release。
 - [ ] tag 指向出包提交；Release 非 draft / 非 prerelease。
 - [ ] 应用内更新检查能从旧版本发现新版本、下载、校验签名并安装。

@@ -53,7 +53,7 @@ jobs:
       - name: Run tests
         run: |
           source .venv/bin/activate
-          pytest -v apps/workbench/tests --ignore=apps/workbench/tests/e2e --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
+          pytest -v apps/workbench/tests --ignore=apps/workbench/tests/e2e --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=40
 
       - name: Lint and format check
         run: |
@@ -140,7 +140,7 @@ jobs:
       - name: Run backend tests
         run: |
           source .venv/bin/activate
-          pytest -v apps/workbench/tests --ignore=apps/workbench/tests/e2e --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=30
+          pytest -v apps/workbench/tests --ignore=apps/workbench/tests/e2e --cov=apps/workbench/backend --cov-report=xml --cov-fail-under=40
 
       - name: Install frontend dependencies
         run: |
