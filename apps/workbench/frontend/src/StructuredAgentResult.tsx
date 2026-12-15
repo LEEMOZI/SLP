@@ -238,7 +238,19 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
           key={`${section.heading}-${index}`}
         >
           <h4>{section.heading}</h4>
-          {section.content && <p>{renderCitationText(section.content)}</p>}
+          {section.content && (
+            <div className="structured-paragraphs">
+              {section.content
+                .split(/\n{2,}/)
+                .map(paragraph => paragraph.trim())
+                .filter(Boolean)
+                .map((paragraph, paragraphIndex) => (
+                  <p key={`${index}-${paragraphIndex}`}>
+                    {renderCitationText(paragraph)}
+                  </p>
+                ))}
+            </div>
+          )}
           {Array.isArray(section.points) && section.points.length > 0 && (
             <ul>
               {section.points.map((point, pointIndex) => (
