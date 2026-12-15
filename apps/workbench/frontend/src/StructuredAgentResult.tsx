@@ -1,7 +1,16 @@
-import type { WorkspaceAgentStructuredResult } from './types';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import type {
+  WorkspaceAgentStructuredResult,
+  WorkspaceAgentStructuredSource,
+} from './types';
 
 interface Props {
   result: WorkspaceAgentStructuredResult;
+}
+
+interface ActiveSource {
+  handle: string;
+  source: WorkspaceAgentStructuredSource;
 }
 
 const CONFIDENCE_LABELS: Record<string, string> = {
@@ -24,6 +33,14 @@ function riskTone(level?: string | null): 'high' | 'medium' | 'low' {
   return 'low';
 }
 
+function sourceTitle(source: WorkspaceAgentStructuredSource): string {
+  return (
+    source.title ||
+    [source.law_name, source.article].filter(Boolean).join(' ') ||
+    '未命名来源'
+  );
+}
+
 export default function StructuredAgentResult({ result }: Props) {
   const conclusions = Array.isArray(result.conclusions) ? result.conclusions.filter(Boolean) : [];
   const sections = Array.isArray(result.sections) ? result.sections : [];
@@ -34,13 +51,84 @@ export default function StructuredAgentResult({ result }: Props) {
   const nextActions = Array.isArray(result.next_actions) ? result.next_actions : [];
   const unresolved = Array.isArray(result.unresolved_questions) ? result.unresolved_questions : [];
   const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+  const [activeSource, setActiveSource] = useState<ActiveSource | null>(null);
+
+  const sourceByHandle = useMemo(() => {
+    const map = new Map<string, WorkspaceAgentStructuredSource>();
+    sources.forEach((source, index) => {
+      const handle = (source.handle || `S${index + 1}`).trim();
+      if (handle) map.set(handle, source);
+    });
+    return map;
+  }, [sources]);
+
+  useEffect(() => {
+    if (!activeSource) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActiveSource(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeSource]);
+
+  const openSource = (handle: string) => {
+    const source = sourceByHandle.get(handle);
+    if (source) setActiveSource({ handle, source });
+  };
+
+  const renderCitationText = (text: string) => {
+    const parts = text.split(/(\[S\d+\])/g);
+    return parts.map((part, index) => {
+      const match = /^\[(S\d+)\]$/.exec(part);
+      if (match && sourceByHandle.has(match[1])) {
+        return (
+          <button
+            type="button"
+            className="structured-citation-link"
+            key={`${part}-${index}`}
+            onClick={() => openSource(match[1])}
+            title={`查看引用来源 ${match[1]}`}
+          >
+            {part}
+          </button>
+        );
+      }
+      return <Fragment key={`${part}-${index}`}>{part}</Fragment>;
+    });
+  };
+
+  const renderBasis = (value?: string) => {
+    const text = (value || '').trim();
+    if (!text) return '—';
+    const parts = text.split(/(\[?S\d+\]?)/g);
+    return parts.map((part, index) => {
+      const handle = part.replace(/^\[|\]$/g, '');
+      if (/^S\d+$/.test(handle) && sourceByHandle.has(handle)) {
+        return (
+          <button
+            type="button"
+            className="structured-citation-link"
+            key={`${part}-${index}`}
+            onClick={() => openSource(handle)}
+            title={`查看引用来源 ${handle}`}
+          >
+            {handle}
+          </button>
+        );
+      }
+      return <Fragment key={`${part}-${index}`}>{part}</Fragment>;
+    });
+  };
+
+  const sourceLabel = (source: WorkspaceAgentStructuredSource) =>
+    SOURCE_LABELS[source.source_type || ''] || source.source_type || '来源';
 
   return (
     <div className="structured-result">
       <header className="structured-result-head">
         <span className="structured-result-kicker">结构化输出</span>
         <h3>{result.title}</h3>
-        <p>{result.summary}</p>
+        <p>{renderCitationText(result.summary)}</p>
         <div className="structured-result-badges">
           {result.confidence && (
             <span className={`structured-badge confidence-${result.confidence}`}>
@@ -67,7 +155,7 @@ export default function StructuredAgentResult({ result }: Props) {
           {conclusions.length > 0 && (
             <ol>
               {conclusions.map((conclusion, index) => (
-                <li key={`${conclusion}-${index}`}>{conclusion}</li>
+                <li key={`${conclusion}-${index}`}>{renderCitationText(conclusion)}</li>
               ))}
             </ol>
           )}
@@ -105,7 +193,7 @@ export default function StructuredAgentResult({ result }: Props) {
                     <td>{item.risk || '—'}</td>
                     <td>{item.suggestion || '—'}</td>
                     <td>{item.replacement || '—'}</td>
-                    <td>{item.basis || '—'}</td>
+                    <td>{renderBasis(item.basis)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -117,11 +205,11 @@ export default function StructuredAgentResult({ result }: Props) {
       {sections.map((section, index) => (
         <section className="structured-section" key={`${section.heading}-${index}`}>
           <h4>{section.heading}</h4>
-          {section.content && <p>{section.content}</p>}
+          {section.content && <p>{renderCitationText(section.content)}</p>}
           {Array.isArray(section.points) && section.points.length > 0 && (
             <ul>
               {section.points.map((point, pointIndex) => (
-                <li key={`${point}-${pointIndex}`}>{point}</li>
+                <li key={`${point}-${pointIndex}`}>{renderCitationText(point)}</li>
               ))}
             </ul>
           )}
@@ -145,9 +233,14 @@ export default function StructuredAgentResult({ result }: Props) {
                 <tbody>
                   {(table.rows || []).map((row, rowIndex) => (
                     <tr key={rowIndex}>
-                      {table.columns.map((_, columnIndex) => (
-                        <td key={columnIndex}>{row?.[columnIndex] ?? ''}</td>
-                      ))}
+                      {table.columns.map((_, columnIndex) => {
+                        const cell = row?.[columnIndex] ?? '';
+                        return (
+                          <td key={columnIndex}>
+                            {cell ? renderCitationText(cell) : ''}
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
@@ -166,7 +259,7 @@ export default function StructuredAgentResult({ result }: Props) {
                 <div className="structured-timeline-content">
                   {item.date && <time>{item.date}</time>}
                   <strong>{item.title}</strong>
-                  {item.description && <p>{item.description}</p>}
+                  {item.description && <p>{renderCitationText(item.description)}</p>}
                 </div>
               </li>
             ))}
@@ -177,23 +270,24 @@ export default function StructuredAgentResult({ result }: Props) {
       {sources.length > 0 && (
         <section className="structured-section structured-sources">
           <h4>引用来源（{sources.length}）</h4>
-          <div className="structured-source-list">
-            {sources.map((source, index) => (
-              <article className="structured-source" key={`${source.handle || 'source'}-${index}`}>
-                <div className="structured-source-head">
-                  {source.handle && <span className="structured-source-handle">{source.handle}</span>}
-                  <span className="structured-source-type">
-                    {SOURCE_LABELS[source.source_type || ''] || source.source_type || '来源'}
-                  </span>
-                  <strong>
-                    {source.title ||
-                      [source.law_name, source.article].filter(Boolean).join(' ') ||
-                      '未命名来源'}
-                  </strong>
-                </div>
-                {source.snippet && <p>{source.snippet}</p>}
-              </article>
-            ))}
+          <div className="structured-source-links">
+            {sources.map((source, index) => {
+              const handle = (source.handle || `S${index + 1}`).trim();
+              const title = sourceTitle(source);
+              return (
+                <button
+                  type="button"
+                  className="structured-source-link"
+                  key={`${handle}-${index}`}
+                  onClick={() => openSource(handle)}
+                  title={`点击查看引用原文：${title}`}
+                >
+                  <span className="structured-source-handle">{handle}</span>
+                  <span className="structured-source-type">{sourceLabel(source)}</span>
+                  <span className="structured-source-link-title">{title}</span>
+                </button>
+              );
+            })}
           </div>
         </section>
       )}
@@ -229,6 +323,46 @@ export default function StructuredAgentResult({ result }: Props) {
             ))}
           </ul>
         </section>
+      )}
+
+      {activeSource && (
+        <div
+          className="structured-source-backdrop"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) setActiveSource(null);
+          }}
+        >
+          <section
+            className="structured-source-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`引用来源 ${activeSource.handle}`}
+          >
+            <header className="structured-source-dialog-head">
+              <div className="structured-source-dialog-tags">
+                <span className="structured-source-handle">{activeSource.handle}</span>
+                <span className="structured-source-type">{sourceLabel(activeSource.source)}</span>
+              </div>
+              <button
+                type="button"
+                className="structured-source-dialog-close"
+                onClick={() => setActiveSource(null)}
+                aria-label="关闭引用来源"
+              >
+                ×
+              </button>
+            </header>
+            <h3>{sourceTitle(activeSource.source)}</h3>
+            <div className="structured-source-dialog-body">
+              {activeSource.source.snippet ? (
+                <p>{activeSource.source.snippet}</p>
+              ) : (
+                <p className="structured-source-empty">该来源未提供可展示的原文摘录。</p>
+              )}
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );

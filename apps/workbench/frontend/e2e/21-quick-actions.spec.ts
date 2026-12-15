@@ -415,6 +415,15 @@ test.describe('常用功能', () => {
     await mockAgentChat(page, {
       conclusions: ['付款条款存在资金风险', '违约责任需要调整'],
       overall_risk: '高危',
+      sections: [{ heading: '结论', content: '模拟 Agent 回复 [S1]', points: [] }],
+      sources: [
+        {
+          handle: 'S1',
+          source_type: 'law',
+          title: '《民法典》第五百八十五条',
+          snippet: '当事人可以约定一方违约时应当根据违约情况向对方支付一定数额的违约金。',
+        },
+      ],
       contract_risks: [
         {
           clause: '第4.1条 付款',
@@ -442,6 +451,23 @@ test.describe('常用功能', () => {
     await expect(page.locator('.structured-risk-table')).toContainText('修改建议');
     await expect(page.locator('.structured-risk-table')).toContainText('建议条款文本');
     await expect(page.locator('.structured-risk-table .structured-risk-badge')).toHaveText('高危');
+
+    // 引用来源以紧凑链接展示，点击后在弹窗查看原文
+    await expect(page.locator('.structured-source-links .structured-source-link')).toHaveCount(1);
+    await expect(page.locator('.structured-source-link')).toContainText('S1');
+    await expect(page.locator('.structured-source-link')).toContainText('《民法典》第五百八十五条');
+    await page.locator('.structured-source-link').click();
+    await expect(page.locator('.structured-source-dialog')).toBeVisible();
+    await expect(page.locator('.structured-source-dialog')).toContainText('《民法典》第五百八十五条');
+    await expect(page.locator('.structured-source-dialog')).toContainText('当事人可以约定');
+    await page.locator('.structured-source-dialog-close').click();
+    await expect(page.locator('.structured-source-dialog')).toHaveCount(0);
+
+    // 正文中的 [S1] 也可点击溯源
+    await page.locator('.structured-citation-link').first().click();
+    await expect(page.locator('.structured-source-dialog')).toContainText('当事人可以约定');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.structured-source-dialog')).toHaveCount(0);
   });
 
   test('材料分析：执行后进入材料分析 Agent 会话', async ({ page }) => {
