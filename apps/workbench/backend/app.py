@@ -157,9 +157,8 @@ from .document_templates import (
 )
 from .extraction_tables import ExtractionTableRepository
 from .files_library import FileEntryList, FileLibrary, FileLibraryError
-from .health import HealthChecker, ReadinessReport
+from .health import HealthChecker
 from .help_assistant import extract_attachment_text, HelpAssistant, HelpAssistantError
-from .home import Home, HomeCounts
 from .icloud_calendar import ICloudCalendar, ICloudError
 from .ics_export import IcsExporter
 from .inbox import InboxRepository
@@ -217,6 +216,9 @@ from .review_decisions import (
     RiskDecisionList,
     RiskDecisionUpsert,
 )
+from .routers.health import create_health_router
+from .routers.home import create_home_router
+from .routers.timeline import create_timeline_router
 from .searches import (
     EvidenceDetail,
     EvidenceNotFoundError,
@@ -270,7 +272,6 @@ from .templates import (
     TemplateList,
     TemplateTaskCreate,
 )
-from .timeline import build_page, collect_events, TimelinePage
 from .workflow import WorkflowRepository
 
 # R1 安全项 10：与三个 MCP 服务同一份弱令牌名单（含历史泄露值与占位值）。
@@ -630,9 +631,7 @@ def create_app(
             ) from error
         raise_task_error(error)
 
-    @app.get("/api/readiness", response_model=ReadinessReport)
-    async def readiness():
-        return await health_checker.check()
+    app.include_router(create_health_router(health_checker))
 
     @app.get("/api/meta")
     def get_meta():
@@ -650,113 +649,13 @@ def create_app(
             "released_at": released_at,
         }
 
-    @app.get("/api/home", response_model=Home)
-    async def home():
-        """首页聚合（R2 第 3 项）：最近案件、进行中咨询、待办计数、服务状态。"""
-        readiness_report = await health_checker.check()
-        recent_cases = repository.list()[:10]
-        open_consultations = consultation_repository.list(status="open")[:5]
-        with repository.connect() as connection:
-
-            def count(sql: str, params: tuple = ()) -> int:
-                row = connection.execute(sql, params).fetchone()
-                return row["c"] if row else 0
-
-            active_tasks = count("SELECT COUNT(*) AS c FROM tasks WHERE status IN ('queued', 'running')")
-            failed_materials = count("SELECT COUNT(*) AS c FROM materials WHERE status = 'failed'")
-            overdue_deadlines = count(
-                "SELECT COUNT(*) AS c FROM deadlines WHERE is_completed = 0 AND due_date < ?",
-                (date.today().isoformat(),),
-            )
-            todos = failed_materials + overdue_deadlines
-            unconfirmed_outputs = 0
-            for parent, versions in (
-                ("research_summaries", "research_summary_versions"),
-                ("contract_reviews", "contract_review_versions"),
-                ("litigation_documents", "litigation_document_versions"),
-            ):
-                unconfirmed_outputs += count(
-                    f"SELECT COUNT(*) AS c FROM {parent} p "
-                    f"JOIN {versions} v ON v.id = p.current_version_id "
-                    "WHERE v.status != 'confirmed'"
-                )
-        return Home(
-            recent_cases=recent_cases,
-            open_consultations=open_consultations,
-            counts=HomeCounts(
-                todos=todos,
-                active_tasks=active_tasks,
-                unconfirmed_outputs=unconfirmed_outputs,
-                failed_materials=failed_materials,
-            ),
-            services=readiness_report,
+    app.include_router(
+        create_home_router(
+            health_checker=health_checker,
+            repository=repository,
+            consultation_repository=consultation_repository,
         )
-
-    @app.get("/api/home/items")
-    def home_items(kind: str, limit: int = 50):
-        """首页统计明细：待办 / 进行中任务 / 待审核成果。"""
-        if kind not in ("todo", "active", "review"):
-            raise HTTPException(status_code=422, detail="kind 只能是 todo/active/review")
-        limit = max(1, min(limit, 200))
-        today = date.today().isoformat()
-        with db_connect(repository.db_path) as connection:
-            if kind == "todo":
-                rows = connection.execute(
-                    """
-                    SELECT 'deadline:' || d.id AS id, d.title AS name, '期限' AS item_type,
-                           c.name AS case_name, d.created_at AS start_at, d.due_date AS end_at,
-                           '已逾期' AS status
-                    FROM deadlines d JOIN cases c ON c.id = d.case_id
-                    WHERE d.is_completed = 0 AND d.due_date < ?
-                    UNION ALL
-                    SELECT 'material:' || m.id, m.original_name, '材料解析', c.name,
-                           m.created_at, m.updated_at, '解析失败'
-                    FROM materials m JOIN cases c ON c.id = m.case_id
-                    WHERE m.status = 'failed'
-                    ORDER BY start_at DESC LIMIT ?
-                    """,
-                    (today, limit),
-                ).fetchall()
-            elif kind == "active":
-                rows = connection.execute(
-                    """
-                    SELECT 'task:' || t.id AS id, t.title AS name, t.task_type AS item_type,
-                           c.name AS case_name, t.created_at AS start_at, t.finished_at AS end_at,
-                           CASE t.status WHEN 'queued' THEN '排队中' ELSE '执行中' END AS status
-                    FROM tasks t JOIN cases c ON c.id = t.case_id
-                    WHERE t.status IN ('queued', 'running')
-                    ORDER BY t.created_at DESC LIMIT ?
-                    """,
-                    (limit,),
-                ).fetchall()
-            else:
-                rows = connection.execute(
-                    """
-                    SELECT 'summary:' || s.id AS id, s.title AS name, '研究摘要' AS item_type,
-                           c.name AS case_name, v.saved_at AS start_at, '' AS end_at, '待审核' AS status
-                    FROM research_summaries s
-                    JOIN cases c ON c.id = s.case_id
-                    JOIN research_summary_versions v ON v.id = s.current_version_id
-                    WHERE v.status != 'confirmed'
-                    UNION ALL
-                    SELECT 'review:' || r.id, r.title, '合同审查', c.name,
-                           v.saved_at, '', '待审核'
-                    FROM contract_reviews r
-                    JOIN cases c ON c.id = r.case_id
-                    JOIN contract_review_versions v ON v.id = r.current_version_id
-                    WHERE v.status != 'confirmed'
-                    UNION ALL
-                    SELECT 'litigation:' || d.id, d.title, '诉讼文书', c.name,
-                           v.saved_at, '', '待审核'
-                    FROM litigation_documents d
-                    JOIN cases c ON c.id = d.case_id
-                    JOIN litigation_document_versions v ON v.id = d.current_version_id
-                    WHERE v.status != 'confirmed'
-                    ORDER BY start_at DESC LIMIT ?
-                    """,
-                    (limit,),
-                ).fetchall()
-        return {"items": [dict(row) for row in rows]}
+    )
 
     # ------------------------------------------------------------------
     # R2 任务模板：目录 + 从模板创建生成任务
@@ -2336,21 +2235,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="案件不存在")
         return MatterMemberList(items=members, total=len(members))
 
-    @app.get("/api/cases/{case_id}/timeline", response_model=TimelinePage)
-    def case_timeline(
-        case_id: str,
-        types: str | None = Query(default=None, description="逗号分隔事件类型过滤"),
-        cursor: int = Query(default=0, ge=0),
-        limit: int = Query(default=50, ge=1, le=200),
-    ):
-        type_filter = None
-        if types:
-            type_filter = {item.strip() for item in types.split(",") if item.strip()}
-        with repository.connect() as connection:
-            events = collect_events(connection, case_id)
-        if events is None:
-            raise HTTPException(status_code=404, detail="案件不存在")
-        return build_page(events, types=type_filter, cursor=cursor, limit=limit)
+    app.include_router(create_timeline_router(repository=repository))
 
     # ------------------------------------------------------------------
     # R2 第一刀：客户 / 联系人 / 咨询（最小模型，单用户）
