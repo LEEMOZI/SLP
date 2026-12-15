@@ -138,6 +138,10 @@
   align-items: start;
 }
 
+.agent-runs-view .agent-runtime-settings {
+  margin-top: 18px;
+}
+
 .agent-runs-list {
   display: flex;
   flex-direction: column;

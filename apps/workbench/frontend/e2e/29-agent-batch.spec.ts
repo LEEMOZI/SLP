@@ -51,7 +51,7 @@ test('运行中心支持全选并批量通过等待审批运行', async ({ page 
 
   await page.goto('/');
   await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
-  await page.locator('.sidebar-v2-secondary-item', { hasText: 'Agent 运行' }).click();
+  await page.locator('.sidebar-v2-secondary-item', { hasText: '运行中心' }).click();
 
   await expect(page.locator('.agent-run-select')).toHaveCount(2);
   await page.locator('.agent-runs-batch input[type="checkbox"]').check();

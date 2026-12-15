@@ -1,6 +1,5 @@
 /** 管理 › 模型：从设置页独立出来，保存后对摘要、审查、文书与助手生效 */
 
-import AgentRuntimeSettingsCard from '../AgentRuntimeSettingsCard';
 import ModelSettingsCard from '../ModelSettingsCard';
 import { IconCpu } from '../icons';
 import './AgentConfigView.css';
@@ -30,7 +29,6 @@ export default function ModelConfigView({ onNotify }: Props) {
       </div>
 
       <ModelSettingsCard onNotify={onNotify} />
-      <AgentRuntimeSettingsCard onNotify={onNotify} />
     </div>
   );
 }

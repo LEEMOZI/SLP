@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiRequestError } from './api';
+import AgentRuntimeSettingsCard from './AgentRuntimeSettingsCard';
 import {
   IconActivity,
   IconArrowRight,
@@ -255,6 +256,17 @@ export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props
     setBatchBusy(false);
   }
 
+  function handleRuntimeNotify(message: string, isError?: boolean) {
+    if (isError) {
+      setError(message);
+      setNotice('');
+    } else {
+      setNotice(message);
+      setError('');
+    }
+    onNotify?.(message, isError);
+  }
+
   async function decide(decision: 'approve' | 'reject') {
     if (!selectedRun || action !== null) return;
     setAction(decision);
@@ -296,9 +308,9 @@ export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props
           <span className="eyebrow">AGENT RUNTIME</span>
           <h2 id="agent-runs-title" className="page-heading">
             <IconActivity size={20} />
-            Agent 运行中心
+            运行中心
           </h2>
-          <p>查看合同审查与法律文书起草的运行状态、事件和审批队列。</p>
+          <p>查看合同审查与法律文书起草的运行状态、事件、审批队列及运行框架设置。</p>
         </div>
         <button className="button secondary" type="button" onClick={() => void load()}>
           <IconRefresh size={14} />
@@ -574,6 +586,8 @@ export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props
           )}
         </aside>
       </div>
+
+      <AgentRuntimeSettingsCard onNotify={handleRuntimeNotify} />
     </section>
   );
 }

@@ -160,7 +160,7 @@ export const NAV_DOMAINS: NavDomain[] = [
       { id: 'contract', label: '文件修改', needsCase: true },
       { id: 'research', label: '材料分析', needsCase: true },
       { id: 'consultations', label: '法律咨询' },
-      { id: 'agent-runs', label: 'Agent 运行' },
+      { id: 'agent-runs', label: '运行中心' },
     ],
   },
   {
@@ -358,7 +358,7 @@ const VIEW_TITLES: Record<View, string> = {
   help: '帮助',
   settings: '设置',
   'model-config': '模型',
-  'agent-runs': 'Agent 运行',
+  'agent-runs': '运行中心',
   mcp: 'MCP',
   skill: 'SKILL',
   'stat-detail': '统计详情',
