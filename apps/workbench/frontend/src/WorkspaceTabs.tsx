@@ -21,8 +21,13 @@ export default function WorkspaceTabs({
   onClose,
 }: Props) {
   return (
-    <div className="window-tabs" role="tablist" aria-label="已打开窗口">
-      <div className="window-tabs-scroll">
+    <div
+      className="window-tabs"
+      role="tablist"
+      aria-label="已打开窗口"
+      data-tauri-drag-region
+    >
+      <div className="window-tabs-scroll" data-tauri-drag-region>
         {tabs.map(tab => {
           const active = tab.id === activeTabId;
           return (

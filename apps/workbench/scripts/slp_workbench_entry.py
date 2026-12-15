@@ -20,10 +20,11 @@ import uvicorn  # noqa: E402
 
 
 def main():
+    host = os.environ.get("SLP_WORKBENCH_HOST", "127.0.0.1")
     port = int(os.environ.get("SLP_WORKBENCH_PORT", "8780"))
     from apps.workbench.backend.app import app
 
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(app, host=host, port=port, log_level="warning")
 
 
 if __name__ == "__main__":
