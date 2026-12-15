@@ -43,7 +43,7 @@ jobs:
           source .venv/bin/activate
           pip install -r apps/workbench/requirements.txt
           pip install -r apps/capability_adapter/requirements.txt
-          pip install pytest pytest-cov ruff
+          pip install pytest pytest-cov ruff pymupdf
 
       - name: Run adapter tests
         run: |
@@ -128,7 +128,7 @@ jobs:
           source .venv/bin/activate
           pip install -r apps/capability_adapter/requirements.txt
           pip install -r apps/workbench/requirements.txt
-          pip install pyinstaller pytest pytest-cov playwright ruff
+          pip install pyinstaller pytest pytest-cov playwright ruff pymupdf
 
       - name: Run adapter tests and lint
         run: |
