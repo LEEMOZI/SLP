@@ -6,6 +6,7 @@ import AgentExecutionTrace from './AgentExecutionTrace';
 import StructuredAgentResult from './StructuredAgentResult';
 import {
   agentContext,
+  buildAgentTaskTitle,
   cleanAgentQuestionDisplay,
   saveAgentTask,
   type AgentAttachment,
@@ -118,10 +119,12 @@ export default function AgentChatPage({ session, onBack }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const createdAt = session.createdAt ?? new Date().toISOString();
-  const title =
-    session.title ||
-    session.messages.find(message => message.role === 'user')?.content.split('\n')[0] ||
-    `${session.agent.name}任务`;
+  const titleSource =
+    session.messages.find(message => message.role === 'user')?.content ||
+    session.initialDisplayQuestion ||
+    session.initialQuestion ||
+    session.title;
+  const title = buildAgentTaskTitle(titleSource, createdAt, session.agent);
   const lastError = messages.some(message => message.error);
   const topicEntries = messages
     .map((message, index) => ({ message, index }))

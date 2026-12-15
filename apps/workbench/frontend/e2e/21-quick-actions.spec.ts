@@ -457,6 +457,7 @@ test.describe('常用功能', () => {
     await runQuick(page, '文件修改', '违约责任与解除条件');
 
     await expect(page.locator('.agent-chat-title h2')).toHaveText('文件修改');
+    await expect(page.locator('.agent-chat-title p')).toHaveText(/^\d{8}_.*违约责任与解除条件/);
     const userMessage = page.locator('.agent-chat-message.user .agent-chat-bubble').first();
     await expect(userMessage).toContainText('违约责任与解除条件');
     await expect(userMessage).not.toContainText('审查重点：');

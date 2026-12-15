@@ -427,7 +427,82 @@ export function defaultAgentConfig(agent: AgentDefinition): AgentConfig {
 
 const CONFIG_KEY = 'slp-agent-configs';
 const TASK_KEY = 'slp-agent-tasks';
+const TASK_TITLE_MAX_LENGTH = 28;
 let hydration: Promise<void> | null = null;
+
+export function formatTaskDate(value?: string | Date): string {
+  const date = value instanceof Date ? value : value ? new Date(value) : new Date();
+  const valid = Number.isFinite(date.getTime()) ? date : new Date();
+  return `${valid.getFullYear()}${String(valid.getMonth() + 1).padStart(2, '0')}${String(
+    valid.getDate(),
+  ).padStart(2, '0')}`;
+}
+
+function cleanTaskTitleSource(content: string): string {
+  const lines = content
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+  const kept: string[] = [];
+  for (const line of lines) {
+    if (
+      /^(请执行「|关联案件：|预设参数：|Agent：|运行方式权限：|知识库：|启用的 MCP：|启用的 Skills：)/.test(
+        line,
+      )
+    ) {
+      continue;
+    }
+    if (line.startsWith('补充要求：')) {
+      const value = line.slice('补充要求：'.length).trim();
+      if (value) kept.push(value);
+      continue;
+    }
+    kept.push(line);
+  }
+  return kept.join(' ') || content;
+}
+
+export function summarizeTaskName(content: string, fallback = 'Agent任务'): string {
+  let text = (content || '').replace(/^\d{8}_/, '').trim();
+  text = cleanTaskTitleSource(text);
+  text = text
+    .replace(/[`#*_>~]+/g, ' ')
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .replace(/\p{Cc}+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  text = text.replace(/^(请帮我|请帮忙|请|帮我)\s*/u, '').trim();
+  text = text.replace(/^[「『【\[（(]+|[」』】\]）)]+$/g, '').trim();
+  text = text.replace(/[，。；;、!?！？.]+$/g, '').trim();
+  if (!text) text = fallback;
+  const chars = Array.from(text);
+  return chars.length > TASK_TITLE_MAX_LENGTH
+    ? chars.slice(0, TASK_TITLE_MAX_LENGTH).join('')
+    : text;
+}
+
+export function buildAgentTaskTitle(
+  source: string | undefined,
+  createdAt?: string | Date,
+  agent?: AgentDefinition,
+): string {
+  let content = (source || '').trim();
+  if (agent && content.startsWith('请执行「')) {
+    content = cleanAgentQuestionDisplay(agent, content);
+  }
+  const fallback = agent ? `${agent.name}任务` : 'Agent任务';
+  const name = summarizeTaskName(content || fallback, fallback);
+  return `${formatTaskDate(createdAt)}_${name}`;
+}
+
+export function normalizeAgentTaskTitle(task: AgentTaskRecord): AgentTaskRecord {
+  const agent = AGENTS[task.agentId as AgentId];
+  const firstUserMessage = task.messages?.find(message => message.role === 'user');
+  const source = firstUserMessage?.content || task.title;
+  const date = task.createdAt || task.updatedAt;
+  const title = buildAgentTaskTitle(source, date, agent);
+  return title === task.title ? task : { ...task, title };
+}
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -457,16 +532,23 @@ export function hydrateAgentWorkspace(force = false): Promise<void> {
       localStorage.setItem(CONFIG_KEY, JSON.stringify(mergedConfigs));
 
       const remoteIds = new Set(remote.tasks.map(task => task.id));
-      const mergedTasks = [
+      const rawMergedTasks = [
         ...remote.tasks,
         ...localTasks.filter(task => !remoteIds.has(task.id)),
       ].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+      const mergedTasks = rawMergedTasks.map(normalizeAgentTaskTitle);
       localStorage.setItem(TASK_KEY, JSON.stringify(mergedTasks.slice(0, 100)));
 
       const missingConfigs = Object.entries(localConfigs).filter(
         ([agentId]) => !(agentId in remoteConfigs),
       );
-      const missingTasks = localTasks.filter(task => !remoteIds.has(task.id));
+      const missingTasks = localTasks
+        .filter(task => !remoteIds.has(task.id))
+        .map(task => mergedTasks.find(item => item.id === task.id) ?? normalizeAgentTaskTitle(task));
+      const renamedRemoteTasks = mergedTasks.filter(
+        (task, index) =>
+          remoteIds.has(task.id) && task.title !== rawMergedTasks[index]?.title,
+      );
       await Promise.allSettled([
         ...missingConfigs.map(([agentId, config]) => {
           const definition = AGENTS[agentId as AgentId];
@@ -477,6 +559,7 @@ export function hydrateAgentWorkspace(force = false): Promise<void> {
           });
         }),
         ...missingTasks.map(task => api.saveAgentWorkspaceTask(task)),
+        ...renamedRemoteTasks.map(task => api.saveAgentWorkspaceTask(task)),
       ]);
     } catch {
       // 后端不可用时继续使用 localStorage，不阻塞助手页
@@ -500,16 +583,21 @@ export function saveAgentConfig(agent: AgentDefinition, config: AgentConfig): vo
 
 export function loadAgentTasks(agentId?: AgentId): AgentTaskRecord[] {
   const all = readJson<AgentTaskRecord[]>(TASK_KEY, []);
-  return all
+  const normalized = all.map(normalizeAgentTaskTitle);
+  if (normalized.some((task, index) => task !== all[index])) {
+    localStorage.setItem(TASK_KEY, JSON.stringify(normalized));
+  }
+  return normalized
     .filter(task => (agentId ? task.agentId === agentId : true))
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }
 
 export function saveAgentTask(task: AgentTaskRecord): void {
+  const normalized = normalizeAgentTaskTitle(task);
   const all = readJson<AgentTaskRecord[]>(TASK_KEY, []);
-  const next = [task, ...all.filter(item => item.id !== task.id)].slice(0, 100);
+  const next = [normalized, ...all.filter(item => item.id !== normalized.id)].slice(0, 100);
   localStorage.setItem(TASK_KEY, JSON.stringify(next));
-  void api.saveAgentWorkspaceTask(task).catch(() => undefined);
+  void api.saveAgentWorkspaceTask(normalized).catch(() => undefined);
   window.dispatchEvent(new CustomEvent('slp-agent-tasks-changed'));
 }
 

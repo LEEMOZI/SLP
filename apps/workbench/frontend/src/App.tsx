@@ -13,6 +13,7 @@ import {
   QUICK_ACTION_AGENT,
   buildAgentDisplayQuestion,
   buildAgentQuestion,
+  buildAgentTaskTitle,
   loadAgentConfig,
   type AgentAttachment,
 } from './agents';
@@ -336,6 +337,7 @@ export default function App() {
   ) {
     const agent = AGENTS[agentId];
     const visibleQuestion = displayQuestion?.trim() || question;
+    const createdAt = new Date().toISOString();
     setActiveAgentChat({
       id: crypto.randomUUID(),
       agent,
@@ -347,8 +349,8 @@ export default function App() {
       initialQuestion: question,
       initialDisplayQuestion: visibleQuestion,
       initialAttachments: attachments,
-      title: visibleQuestion.split('\n')[0].slice(0, 80),
-      createdAt: new Date().toISOString(),
+      title: buildAgentTaskTitle(visibleQuestion, createdAt, agent),
+      createdAt,
       returnView,
     });
     setView(agent.view as View);
