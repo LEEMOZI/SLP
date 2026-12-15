@@ -278,7 +278,7 @@ jobs:
           APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP 法律工作台.app"
           DMG_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/dmg"
           mkdir -p "$DMG_DIR"
-          VERSION="${RELEASE_TAG#v}"
+          VERSION=$(python3 -c "import json;print(json.load(open('apps/workbench/frontend/src-tauri/tauri.conf.json'))['version'])")
           hdiutil create \
             -volname "SLP 法律工作台" \
             -srcfolder "$APP_DIR" \
