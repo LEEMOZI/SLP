@@ -17,6 +17,11 @@ from pathlib import Path
 DEFAULT_DATA_DIR = Path.home() / ".slp-workbench" / "dev"
 DEFAULT_BACKUP_DIR = Path.home() / ".slp-workbench" / "backups"
 REMOTE_KINDS = {"nas", "cloud", "other"}
+BACKUP_SOURCES = (
+    ("workbench", "workbench.db"),
+    ("agent_runtime", "agent_runtime.db"),
+    ("agent_checkpoints", "agent_checkpoints.db"),
+)
 
 
 def config_path() -> Path:
@@ -136,27 +141,45 @@ def update_backup(payload: dict) -> dict:
 
 
 def _snapshot_database(source: Path, target: Path) -> None:
-    connection = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+    temp_target = target.with_name(f"{target.name}.tmp")
+    if temp_target.exists():
+        temp_target.unlink()
     try:
-        connection.execute("VACUUM INTO ?", (str(target),))
-    finally:
-        connection.close()
+        connection = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+        try:
+            connection.execute("VACUUM INTO ?", (str(temp_target),))
+        finally:
+            connection.close()
+        os.replace(temp_target, target)
+    except Exception:
+        if temp_target.exists():
+            temp_target.unlink()
+        raise
 
 
 def create_backup_now(data_dir: str | Path, settings: dict | None = None) -> dict:
     settings = settings or load_settings()
     backup = settings["backup"]
-    database = Path(data_dir).expanduser() / "workbench.db"
+    data_path = Path(data_dir).expanduser()
+    database = data_path / "workbench.db"
     if not database.exists():
         raise ValueError("数据库不存在，无法备份")
 
     local_dir = Path(backup["local_dir"]).expanduser()
     local_dir.mkdir(parents=True, exist_ok=True)
-    target = local_dir / f"workbench-{date.today().isoformat()}.db"
-    if target.exists():
-        target.unlink()
-    _snapshot_database(database, target)
+    today = date.today().isoformat()
+    targets: list[tuple[str, Path]] = []
+    files: list[dict] = []
+    for kind, filename in BACKUP_SOURCES:
+        source = data_path / filename
+        if kind != "workbench" and not source.exists():
+            continue
+        target = local_dir / f"{source.stem}-{today}.db"
+        _snapshot_database(source, target)
+        targets.append((kind, target))
+        files.append({"kind": kind, "name": target.name, "size_bytes": target.stat().st_size})
 
+    main_target = targets[0][1]
     remote_path = ""
     remote_error = ""
     if backup["remote_enabled"] and backup["remote_dir"]:
@@ -166,19 +189,22 @@ def create_backup_now(data_dir: str | Path, settings: dict | None = None) -> dic
         elif not os.access(remote_dir, os.W_OK):
             remote_error = "远程目录不可写"
         else:
-            try:
-                remote_file = remote_dir / target.name
-                shutil.copy2(target, remote_file)
-                remote_path = str(remote_file)
-            except OSError as error:
-                remote_error = f"远程复制失败：{error}"
+            for kind, target in targets:
+                try:
+                    remote_file = remote_dir / target.name
+                    shutil.copy2(target, remote_file)
+                    if kind == "workbench":
+                        remote_path = str(remote_file)
+                except OSError as error:
+                    remote_error = f"远程复制失败：{error}"
 
     return {
-        "name": target.name,
-        "file": str(target),
-        "size_bytes": target.stat().st_size,
+        "name": main_target.name,
+        "file": str(main_target),
+        "size_bytes": main_target.stat().st_size,
         "remote": remote_path,
         "remote_error": remote_error,
+        "files": files,
     }
 
 
@@ -187,8 +213,11 @@ def auto_backup_if_due(data_dir: str | Path) -> dict | None:
     backup = settings["backup"]
     if not backup["auto_enabled"]:
         return None
-    target = Path(backup["local_dir"]).expanduser() / f"workbench-{date.today().isoformat()}.db"
-    if target.exists():
+    data_path = Path(data_dir).expanduser()
+    local_dir = Path(backup["local_dir"]).expanduser()
+    today = date.today().isoformat()
+    existing_sources = [data_path / filename for _, filename in BACKUP_SOURCES if (data_path / filename).exists()]
+    if all((local_dir / f"{source.stem}-{today}.db").exists() for source in existing_sources):
         return None
     return create_backup_now(data_dir, settings)
 

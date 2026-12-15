@@ -33,6 +33,7 @@ STORAGE_CONFIG = Path(os.getenv("SLP_STORAGE_CONFIG_FILE", "~/.slp-workbench/sto
 # NAS 副本目录（可通过环境变量覆盖；NAS 未挂载时自动跳过）
 NAS_BACKUP_DIR = Path(os.getenv("SLP_BACKUP_NAS_DIR", "/Volumes/sata11-138XXXX2122/Simon/Backup/00-备份/slp-workbench"))
 DEFAULT_KEEP = 7
+AGENT_DATABASES = ("agent_runtime.db", "agent_checkpoints.db")
 
 
 def load_storage_config() -> dict:
@@ -61,7 +62,13 @@ def resolve_defaults() -> tuple[Path, Path, Path | None]:
     return data_dir / "workbench.db", backup_dir, nas_dir
 
 
-def create_backup(db_path: Path, backup_dir: Path, *, verify: bool = True) -> Path:
+def create_backup(
+    db_path: Path,
+    backup_dir: Path,
+    *,
+    verify: bool = True,
+    prefix: str = "workbench",
+) -> Path:
     """用 VACUUM INTO 生成当日备份，返回备份文件路径。
 
     同日重跑会覆盖已有备份。verify=True 时对备份做 integrity_check。
@@ -72,33 +79,39 @@ def create_backup(db_path: Path, backup_dir: Path, *, verify: bool = True) -> Pa
         raise FileNotFoundError(f"数据库不存在：{db_path}")
 
     backup_dir.mkdir(parents=True, exist_ok=True)
-    target = backup_dir / f"workbench-{date.today().isoformat()}.db"
-    if target.exists():
-        target.unlink()
+    target = backup_dir / f"{prefix}-{date.today().isoformat()}.db"
+    temp_target = target.with_name(f"{target.name}.tmp")
+    if temp_target.exists():
+        temp_target.unlink()
 
-    # 只读连接执行 VACUUM INTO：生成一致性快照，不影响运行中的应用
-    source = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     try:
-        source.execute("VACUUM INTO ?", (str(target),))
-    finally:
-        source.close()
-
-    if verify:
-        check = sqlite3.connect(f"file:{target}?mode=ro", uri=True)
+        # 只读连接执行 VACUUM INTO：生成一致性快照，不影响运行中的应用
+        source = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
-            result = check.execute("PRAGMA integrity_check").fetchone()
-            if result[0] != "ok":
-                target.unlink()
-                raise RuntimeError(f"备份完整性校验失败：{result[0]}")
+            source.execute("VACUUM INTO ?", (str(temp_target),))
         finally:
-            check.close()
+            source.close()
+
+        if verify:
+            check = sqlite3.connect(f"file:{temp_target}?mode=ro", uri=True)
+            try:
+                result = check.execute("PRAGMA integrity_check").fetchone()
+            finally:
+                check.close()
+            if result[0] != "ok":
+                raise RuntimeError(f"备份完整性校验失败：{result[0]}")
+        os.replace(temp_target, target)
+    except Exception:
+        if temp_target.exists():
+            temp_target.unlink()
+        raise
 
     return target
 
 
-def prune_old_backups(backup_dir: Path, keep: int = DEFAULT_KEEP) -> list[Path]:
+def prune_old_backups(backup_dir: Path, keep: int = DEFAULT_KEEP, *, prefix: str = "workbench") -> list[Path]:
     """保留最近 keep 份备份，删除更早的。返回被删除的文件列表。"""
-    backups = sorted(Path(backup_dir).glob("workbench-*.db"), key=lambda p: p.name, reverse=True)
+    backups = sorted(Path(backup_dir).glob(f"{prefix}-*.db"), key=lambda p: p.name, reverse=True)
     removed = []
     for old in backups[keep:]:
         old.unlink()
@@ -129,26 +142,38 @@ def main() -> int:
     parser.add_argument("--no-verify", action="store_true", help="跳过备份完整性校验")
     args = parser.parse_args()
 
+    backup_files: list[Path] = []
     try:
-        backup_file = create_backup(args.db, args.backup_dir, verify=not args.no_verify)
+        backup_files.append(create_backup(args.db, args.backup_dir, verify=not args.no_verify))
+        for filename in AGENT_DATABASES:
+            source = Path(args.db).parent / filename
+            if not source.exists():
+                continue
+            prefix = Path(filename).stem
+            backup_files.append(create_backup(source, args.backup_dir, verify=not args.no_verify, prefix=prefix))
     except (FileNotFoundError, RuntimeError, sqlite3.Error) as error:
         print(f"备份失败：{error}", file=sys.stderr)
         return 1
 
-    size_mb = backup_file.stat().st_size / 1024 / 1024
-    print(f"备份完成：{backup_file}（{size_mb:.1f} MB）")
+    for backup_file in backup_files:
+        size_mb = backup_file.stat().st_size / 1024 / 1024
+        print(f"备份完成：{backup_file}（{size_mb:.1f} MB）")
 
-    removed = prune_old_backups(args.backup_dir, keep=args.keep)
+    removed: list[Path] = []
+    for prefix in ("workbench", "agent_runtime", "agent_checkpoints"):
+        removed.extend(prune_old_backups(args.backup_dir, keep=args.keep, prefix=prefix))
     if removed:
         print(f"清理旧备份 {len(removed)} 份：{', '.join(p.name for p in removed)}")
 
     if not args.no_nas:
         if not args.nas_dir:
             print("未启用远程备份，跳过副本")
-        elif copy_to_nas(backup_file, args.nas_dir):
-            print(f"远程副本：{args.nas_dir / backup_file.name}")
         else:
-            print(f"远程目录未挂载或不可写，跳过副本（{args.nas_dir}）")
+            for backup_file in backup_files:
+                if copy_to_nas(backup_file, args.nas_dir):
+                    print(f"远程副本：{args.nas_dir / backup_file.name}")
+                else:
+                    print(f"远程目录未挂载或不可写，跳过副本（{args.nas_dir}）")
 
     return 0
 

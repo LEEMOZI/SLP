@@ -4,10 +4,21 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import date
 
 import pytest
 
 from apps.workbench.backend import storage_settings
+
+
+def _create_sqlite_db(path):
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute("CREATE TABLE items (id INTEGER PRIMARY KEY)")
+        connection.execute("INSERT INTO items DEFAULT VALUES")
+        connection.commit()
+    finally:
+        connection.close()
 
 
 @pytest.fixture(autouse=True)
@@ -70,6 +81,58 @@ def test_manual_backup_creates_snapshot(client, tmp_path):
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     finally:
         connection.close()
+
+
+def test_manual_backup_includes_agent_databases(client, tmp_path):
+    _create_sqlite_db(tmp_path / "agent_runtime.db")
+    _create_sqlite_db(tmp_path / "agent_checkpoints.db")
+    local = tmp_path / "backups"
+    client.put(
+        "/api/settings/storage/backup",
+        json={"local_dir": str(local), "auto_enabled": False, "remote_enabled": False},
+    )
+    response = client.post("/api/settings/storage/backup-now")
+    assert response.status_code == 200
+    body = response.json()
+    today = date.today().isoformat()
+    assert [item["kind"] for item in body["files"]] == [
+        "workbench",
+        "agent_runtime",
+        "agent_checkpoints",
+    ]
+    for item in body["files"]:
+        assert item["name"] == f"{item['kind']}-{today}.db"
+        backup_file = local / item["name"]
+        assert backup_file.exists()
+        assert item["size_bytes"] == backup_file.stat().st_size
+        connection = sqlite3.connect(backup_file)
+        try:
+            assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        finally:
+            connection.close()
+    assert body["name"] == f"workbench-{today}.db"
+    assert body["size_bytes"] == body["files"][0]["size_bytes"]
+
+
+def test_backup_failure_keeps_previous_same_day_backup(client, tmp_path, monkeypatch):
+    local = tmp_path / "backups"
+    local.mkdir()
+    client.put(
+        "/api/settings/storage/backup",
+        json={"local_dir": str(local), "auto_enabled": False, "remote_enabled": False},
+    )
+    target = local / f"workbench-{date.today().isoformat()}.db"
+    target.write_bytes(b"previous-backup")
+
+    def fail_snapshot(source, destination):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(storage_settings, "_snapshot_database", fail_snapshot)
+    with pytest.raises(RuntimeError):
+        storage_settings.create_backup_now(tmp_path)
+
+    assert target.read_bytes() == b"previous-backup"
+    assert not list(local.glob("*.tmp"))
 
 
 def test_auto_backup_runs_once_per_day(client, tmp_path):
