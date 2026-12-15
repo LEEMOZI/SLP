@@ -136,35 +136,36 @@ test.describe('选中案件后的工具面板', () => {
 
   test('历史任务自动迁移为 YYYYMMDD_任务名称', async ({ page }) => {
     const createdAt = new Date(2026, 11, 1, 12, 0, 0).toISOString();
-    await page.addInitScript(
-      ({ createdAt: legacyCreatedAt }) => {
+    const taskId = `e2e-legacy-task-${Date.now()}`;
+    await page.goto('/');
+    await page.evaluate(
+      ({ createdAt: legacyCreatedAt, taskId: legacyTaskId }) => {
         const key = 'slp-agent-tasks';
         const existing = JSON.parse(localStorage.getItem(key) || '[]');
-        if (!existing.some((item: { id: string }) => item.id === 'e2e-legacy-task')) {
-          existing.push({
-            id: 'e2e-legacy-task',
-            agentId: 'smart-search',
-            title: '旧版任务标题',
-            createdAt: legacyCreatedAt,
-            updatedAt: legacyCreatedAt,
-            status: 'done',
-            messages: [
-              {
-                role: 'user',
-                content: '请执行「智能检索」Agent 任务。\n补充要求：劳动仲裁时效如何计算',
-              },
-              { role: 'assistant', content: '旧结果' },
-            ],
-            params: {},
-          });
-          localStorage.setItem(key, JSON.stringify(existing));
-        }
+        existing.push({
+          id: legacyTaskId,
+          agentId: 'smart-search',
+          title: '旧版任务标题',
+          createdAt: legacyCreatedAt,
+          updatedAt: legacyCreatedAt,
+          status: 'done',
+          messages: [
+            {
+              role: 'user',
+              content: '请执行「智能检索」Agent 任务。\n补充要求：劳动仲裁时效如何计算',
+            },
+            { role: 'assistant', content: '旧结果' },
+          ],
+          params: {},
+        });
+        localStorage.setItem(key, JSON.stringify(existing));
       },
-      { createdAt },
+      { createdAt, taskId },
     );
-    await page.goto('/');
     await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '智能检索' }).click();
+    await expect(page.locator('.agent-workspace')).toBeVisible();
+    await expect(page.locator('.agent-history-item').first()).toBeVisible();
     await expect(
       page.locator('.agent-history-item', { hasText: '20261201_劳动仲裁时效如何计算' }),
     ).toBeVisible();

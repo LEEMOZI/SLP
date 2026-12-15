@@ -538,7 +538,7 @@ export function hydrateAgentWorkspace(force = false): Promise<void> {
         ...localTasks.filter(task => !remoteIds.has(task.id)),
       ].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
       const mergedTasks = rawMergedTasks.map(normalizeAgentTaskTitle);
-      localStorage.setItem(TASK_KEY, JSON.stringify(mergedTasks.slice(0, 100)));
+      localStorage.setItem(TASK_KEY, JSON.stringify(mergedTasks));
 
       const missingConfigs = Object.entries(localConfigs).filter(
         ([agentId]) => !(agentId in remoteConfigs),
@@ -596,7 +596,7 @@ export function loadAgentTasks(agentId?: AgentId): AgentTaskRecord[] {
 export function saveAgentTask(task: AgentTaskRecord): void {
   const normalized = normalizeAgentTaskTitle(task);
   const all = readJson<AgentTaskRecord[]>(TASK_KEY, []);
-  const next = [normalized, ...all.filter(item => item.id !== normalized.id)].slice(0, 100);
+  const next = [normalized, ...all.filter(item => item.id !== normalized.id)];
   localStorage.setItem(TASK_KEY, JSON.stringify(next));
   void api.saveAgentWorkspaceTask(normalized).catch(() => undefined);
   window.dispatchEvent(new CustomEvent('slp-agent-tasks-changed'));
