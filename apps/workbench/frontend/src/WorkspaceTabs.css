@@ -5,8 +5,8 @@
   display: flex;
   align-items: center;
   padding: 0 16px 0 80px;
-  background: #F6F7F9;
-  border-bottom: 1px solid #E5E7EB;
+  background: var(--t-tabs-bg);
+  border-bottom: 1px solid var(--t-border);
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -40,20 +40,20 @@ html:not(.is-tauri) .window-tabs {
   padding: 0 6px 0 12px;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: #6B7280;
+  color: var(--t-text-muted);
   background: transparent;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .window-tab:hover {
-  background: #ECEEF2;
-  color: #111827;
+  background: var(--t-surface-2);
+  color: var(--t-text-strong);
 }
 
 .window-tab.active {
-  background: #FFFFFF;
-  border-color: #E5E7EB;
-  color: #111827;
+  background: var(--t-surface-0);
+  border-color: var(--t-border);
+  color: var(--t-text-strong);
   box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06);
 }
 
@@ -62,11 +62,11 @@ html:not(.is-tauri) .window-tabs {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #9CA3AF;
+  color: var(--t-text-faint);
 }
 
 .window-tab.active .window-tab-icon {
-  color: #3D5A80;
+  color: var(--t-accent-text);
 }
 
 .window-tab-label {
@@ -99,7 +99,7 @@ html:not(.is-tauri) .window-tabs {
   border: none;
   border-radius: 5px;
   background: transparent;
-  color: #9CA3AF;
+  color: var(--t-text-faint);
   font-family: inherit;
   font-size: 15px;
   line-height: 1;
@@ -107,8 +107,8 @@ html:not(.is-tauri) .window-tabs {
 }
 
 .window-tab-close:hover {
-  background: #E5E7EB;
-  color: #111827;
+  background: var(--t-surface-3);
+  color: var(--t-text-strong);
 }
 
 .window-tab-add {
@@ -121,17 +121,17 @@ html:not(.is-tauri) .window-tabs {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #6B7280;
+  color: var(--t-text-muted);
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .window-tab-add:hover {
-  background: #ECEEF2;
-  color: #111827;
+  background: var(--t-surface-2);
+  color: var(--t-text-strong);
 }
 
 .window-tab-add:focus-visible {
-  outline: 2px solid #3D5A80;
+  outline: 2px solid var(--t-accent-border);
   outline-offset: 2px;
 }

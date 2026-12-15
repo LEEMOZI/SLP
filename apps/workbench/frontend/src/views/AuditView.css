@@ -18,7 +18,7 @@
 .audit-header h1 {
   font-size: 26px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--t-text-strong);
   margin: 0;
 }
 
@@ -26,8 +26,8 @@
 .playbook-header-count {
   padding: 4px 10px;
   border-radius: 999px;
-  background: #F3F4F6;
-  color: #4B5563;
+  background: var(--t-surface-2);
+  color: var(--t-text-3);
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -41,11 +41,11 @@
 
 .audit-filters select {
   padding: 8px 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--t-border);
   border-radius: 6px;
   font-size: 15px;
-  color: #374151;
-  background: white;
+  color: var(--t-text-2);
+  background: var(--t-surface-0);
   cursor: pointer;
   min-width: 150px;
 }
@@ -57,8 +57,8 @@
 
 .audit-item {
   padding: 16px;
-  background: white;
-  border: 1px solid #e5e7eb;
+  background: var(--t-surface-0);
+  border: 1px solid var(--t-border);
   border-radius: 8px;
   margin-bottom: 12px;
   cursor: pointer;
@@ -80,12 +80,12 @@
 .audit-item-action {
   font-size: 15px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--t-text-strong);
 }
 
 .audit-item-time {
   font-size: 14px;
-  color: #9ca3af;
+  color: var(--t-text-faint);
 }
 
 .audit-item-body {
@@ -99,18 +99,18 @@
   display: flex;
   gap: 8px;
   font-size: 15px;
-  color: #6b7280;
+  color: var(--t-text-muted);
 }
 
 .audit-item-entity-label,
 .audit-item-actor-label {
-  color: #4b5563;
+  color: var(--t-text-3);
   font-weight: 500;
 }
 
 .audit-item-entity-value,
 .audit-item-actor-value {
-  color: #374151;
+  color: var(--t-text-2);
 }
 
 .audit-empty {
@@ -118,7 +118,7 @@
   justify-content: center;
   align-items: center;
   height: 200px;
-  color: #9ca3af;
+  color: var(--t-text-faint);
   font-size: 15px;
 }
 
@@ -127,7 +127,7 @@
   justify-content: center;
   align-items: center;
   height: 200px;
-  color: #6b7280;
+  color: var(--t-text-muted);
   font-size: 15px;
 }
 
@@ -146,7 +146,7 @@
 }
 
 .modal {
-  background: white;
+  background: var(--t-surface-0);
   border-radius: 12px;
   padding: 24px;
   width: 500px;
@@ -156,7 +156,7 @@
 .modal h2 {
   margin: 0 0 20px;
   font-size: 20px;
-  color: #1a1a1a;
+  color: var(--t-text-strong);
 }
 
 .audit-detail {
@@ -181,21 +181,21 @@
 
 .audit-detail-label {
   font-size: 15px;
-  color: #6b7280;
+  color: var(--t-text-muted);
   font-weight: 500;
   width: 80px;
 }
 
 .audit-detail-value {
   font-size: 15px;
-  color: #374151;
+  color: var(--t-text-2);
   word-break: break-all;
 }
 
 .audit-detail-value pre {
   margin: 0;
   padding: 12px;
-  background: #f9fafb;
+  background: var(--t-surface-1);
   border-radius: 6px;
   font-size: 14px;
   font-family: var(--font-mono);
@@ -220,5 +220,5 @@
 }
 
 .modal-actions .btn-primary:hover {
-  background: #3D5A80;
+  background: var(--t-accent-surface);
 }

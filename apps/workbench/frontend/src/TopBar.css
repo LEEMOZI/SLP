@@ -3,13 +3,13 @@
   position: relative;
   height: 48px;
   margin: 0 24px;
-  background-color: #FFFFFF;
-  color: #111827;
+  background-color: var(--t-surface-0);
+  color: var(--t-text-strong);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 12px 0 16px;
-  border-bottom: 1px solid #E5E7EB;
+  border-bottom: 1px solid var(--t-border);
   flex-shrink: 0;
 }
 
@@ -50,7 +50,7 @@
 .topbar-title {
   font-size: 17px;
   font-weight: 600;
-  color: #3D5A80;
+  color: var(--t-accent-text);
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -59,7 +59,7 @@
 
 .topbar-subtitle {
   font-size: 14px;
-  color: #6B7280;
+  color: var(--t-text-muted);
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -82,15 +82,15 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #111827;
+  color: var(--t-text-strong);
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .topbar-icon-action:hover,
 .topbar-icon-action.active {
-  background: #F3F4F6;
-  color: #111827;
+  background: var(--t-surface-2);
+  color: var(--t-text-strong);
 }
 
 .topbar-icon-badge {
@@ -108,7 +108,7 @@
   color: #FFFFFF;
   font-size: 11px;
   font-weight: 700;
-  box-shadow: 0 0 0 2px #FFFFFF;
+  box-shadow: 0 0 0 2px var(--t-surface-0);
 }
 
 /* 法律格言：未选中案件时居中展示 */
@@ -116,7 +116,7 @@
   display: inline-block;
   max-width: 100%;
   overflow: hidden;
-  color: #4B5563;
+  color: var(--t-text-3);
   font-family: "Kaiti SC", "STKaiti", "Songti SC", "STSong", "Noto Serif CJK SC", serif;
   font-size: 15px;
   font-weight: 400;
@@ -129,7 +129,7 @@
 
 .topbar-quote em {
   margin-left: 6px;
-  color: #9CA3AF;
+  color: var(--t-text-faint);
   font-family: inherit;
   font-size: 13px;
   font-style: normal;
@@ -154,8 +154,8 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  background-color: #F3F4F6;
-  color: #111827;
+  background-color: var(--t-surface-2);
+  color: var(--t-text-strong);
   border: none;
   border-radius: 4px;
   font-size: 15px;
@@ -164,11 +164,11 @@
 }
 
 .topbar-action:hover {
-  background-color: #D1D5DB;
+  background-color: var(--t-surface-3);
 }
 
 .topbar-action:active {
-  background-color: #E5E7EB;
+  background-color: var(--t-surface-3);
 }
 
 /* Case selector dropdown */
@@ -177,8 +177,8 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  background-color: #F3F4F6;
-  color: #111827;
+  background-color: var(--t-surface-2);
+  color: var(--t-text-strong);
   border: none;
   border-radius: 4px;
   font-size: 15px;
@@ -187,11 +187,11 @@
 }
 
 .topbar-case-selector:hover {
-  background-color: #D1D5DB;
+  background-color: var(--t-surface-3);
 }
 
 .topbar-case-selector:active {
-  background-color: #E5E7EB;
+  background-color: var(--t-surface-3);
 }
 
 .topbar-case-name {
@@ -234,7 +234,7 @@
 .topbar-title-text {
   font-size: 16px;
   font-weight: 650;
-  color: #111827;
+  color: var(--t-text-strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -247,7 +247,7 @@
   min-width: 0;
   font-size: 14px;
   font-weight: 400;
-  color: #9CA3AF;
+  color: var(--t-text-faint);
 }
 .topbar-meta-item {
   white-space: nowrap;
@@ -257,7 +257,7 @@
 .topbar-tag {
   padding: 1px 7px;
   border-radius: 999px;
-  background: #FEF2F2;
-  color: #991B1B;
+  background: var(--t-danger-bg);
+  color: var(--t-danger-text);
   font-size: 13px;
 }

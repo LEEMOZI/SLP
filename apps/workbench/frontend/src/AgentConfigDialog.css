@@ -12,7 +12,7 @@
 
 .agent-config-dialog .dialog-heading p {
   margin: 5px 0 0;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -28,7 +28,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-size: 12px;
 }
 
@@ -37,10 +37,10 @@
   width: 100%;
   min-width: 0;
   padding: 7px 9px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 7px;
-  background: #ffffff;
-  color: #111827;
+  background: var(--t-surface-0);
+  color: var(--t-text-strong);
   font-family: inherit;
   font-size: 13px;
 }
@@ -66,13 +66,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-size: 12px;
 }
 
 .agent-config-dialog .agent-capability-grid > div > span {
   width: 100%;
-  color: #374151;
+  color: var(--t-text-2);
   font-weight: 600;
 }
 
@@ -80,7 +80,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #4B5563;
+  color: var(--t-text-3);
   font-size: 12px;
 }
 

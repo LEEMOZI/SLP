@@ -182,12 +182,13 @@ test.describe('布局细节', () => {
     await expect(page.locator('.topbar-service-dot')).toHaveCount(0);
   });
 
-  test('底部状态栏：左侧连接状态、中间四个服务灯、右侧更新按钮', async ({ page }) => {
+  test('底部状态栏：左侧连接状态、中间四个服务灯、右侧主题按钮', async ({ page }) => {
     await page.goto('/');
     const bar = page.locator('.statusbar');
     await expect(bar).toBeVisible();
     await expect(bar.locator('.statusbar-conn')).toBeVisible();
-    await expect(bar.locator('.statusbar-update')).toBeVisible();
+    await expect(bar.locator('.statusbar-theme')).toBeVisible();
+    await expect(bar.locator('.statusbar-update')).toHaveCount(0);
     await expect(bar.locator('.statusbar-service')).toHaveCount(4);
 
     // 状态栏位于主界面最下方：底边与窗口底边重合
@@ -196,6 +197,34 @@ test.describe('布局细节', () => {
     expect(box).not.toBeNull();
     expect(viewport).not.toBeNull();
     expect(Math.round(box!.y + box!.height)).toBe(viewport!.height);
+  });
+
+  test('主题按钮支持亮色、暗色和跟随系统切换', async ({ page }) => {
+    await page.goto('/');
+    const button = page.locator('.statusbar-theme');
+    await button.click();
+    await expect(page.locator('.statusbar-theme-menu')).toBeVisible();
+    await expect(page.locator('.statusbar-theme-option')).toHaveCount(3);
+    await expect(page.locator('.statusbar-theme-option', { hasText: '亮色' })).toBeVisible();
+    await expect(page.locator('.statusbar-theme-option', { hasText: '暗色' })).toBeVisible();
+    await expect(page.locator('.statusbar-theme-option', { hasText: '系统' })).toBeVisible();
+
+    await page.locator('.statusbar-theme-option', { hasText: '暗色' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'dark');
+    await expect(page.locator('.statusbar-theme-menu')).toHaveCount(0);
+
+    await button.click();
+    await page.locator('.statusbar-theme-option', { hasText: '亮色' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    await button.click();
+    await page.locator('.statusbar-theme-option', { hasText: '系统' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'system');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 });
 

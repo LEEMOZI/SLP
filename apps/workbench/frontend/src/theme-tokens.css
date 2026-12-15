@@ -1,0 +1,155 @@
+/* 界面主题令牌：亮色默认值与暗色覆盖；组件颜色统一引用这些变量 */
+:root {
+  --t-surface-0: #ffffff;
+  --t-surface-1: #f7f8fa;
+  --t-surface-2: #f3f4f6;
+  --t-surface-3: #e5e7eb;
+  --t-tabs-bg: #f6f7f9;
+
+  --t-text-strong: #111827;
+  --t-text-2: #374151;
+  --t-text-3: #4b5563;
+  --t-text-muted: #6b7280;
+  --t-text-faint: #9ca3af;
+
+  --t-border: #e5e7eb;
+  --t-border-soft: #e8eaee;
+  --t-border-strong: #d1d5db;
+  --t-border-accent: #c5d2e0;
+  --t-border-accent-soft: #c7d2fe;
+
+  --t-accent-text: #3d5a80;
+  --t-accent-text-hover: #2f4868;
+  --t-accent-surface: #3d5a80;
+  --t-accent-surface-hover: #2f4868;
+  --t-accent-border: #3d5a80;
+  --t-accent-soft: #eef2f7;
+  --t-accent-soft-hover: #dce5f0;
+
+  --t-danger-bg: #fef2f2;
+  --t-danger-bg-strong: #fee2e2;
+  --t-danger-border: #fecaca;
+  --t-danger-text: #991b1b;
+  --t-danger-text-strong: #b91c1c;
+  --t-danger-solid: #dc2626;
+
+  --t-success-bg: #f0fdf4;
+  --t-success-bg-strong: #dcfce7;
+  --t-success-border: #bbf7d0;
+  --t-success-text: #166534;
+  --t-success-solid: #10b981;
+
+  --t-warning-bg: #fffbeb;
+  --t-warning-bg-strong: #fef3c7;
+  --t-warning-border: #fde68a;
+  --t-warning-text: #92400e;
+  --t-warning-solid: #d97706;
+
+  --t-info-bg: #dbeafe;
+  --t-info-border: #bfdbfe;
+  --t-info-text: #2f5fa0;
+  --t-info-solid: #3b82f6;
+  --t-purple-bg: #f5f3ff;
+  --t-purple-text: #7c5cbf;
+}
+
+[data-theme='dark'] {
+  --t-surface-0: #1b1e24;
+  --t-surface-1: #20242b;
+  --t-surface-2: #262b34;
+  --t-surface-3: #323946;
+  --t-tabs-bg: #20242b;
+
+  --t-text-strong: #f2f4f7;
+  --t-text-2: #cdd4de;
+  --t-text-3: #b3bcc9;
+  --t-text-muted: #98a2b3;
+  --t-text-faint: #7a8595;
+
+  --t-border: #323946;
+  --t-border-soft: #2c333f;
+  --t-border-strong: #46505f;
+  --t-border-accent: #4d6380;
+  --t-border-accent-soft: #3a506b;
+
+  --t-accent-text: #8fb0d6;
+  --t-accent-text-hover: #b4cce8;
+  --t-accent-surface: #486a92;
+  --t-accent-surface-hover: #385a7e;
+  --t-accent-border: #6286b1;
+  --t-accent-soft: #233042;
+  --t-accent-soft-hover: #2c3e54;
+
+  --t-danger-bg: #321f23;
+  --t-danger-bg-strong: #45262b;
+  --t-danger-border: #6b3a3e;
+  --t-danger-text: #f3a5a5;
+  --t-danger-text-strong: #fecaca;
+  --t-danger-solid: #f87171;
+
+  --t-success-bg: #1c2e24;
+  --t-success-bg-strong: #24402f;
+  --t-success-border: #365d47;
+  --t-success-text: #98d6b0;
+  --t-success-solid: #34d399;
+
+  --t-warning-bg: #30281b;
+  --t-warning-bg-strong: #41351f;
+  --t-warning-border: #645022;
+  --t-warning-text: #f0c27a;
+  --t-warning-solid: #fbbf24;
+
+  --t-info-bg: #223248;
+  --t-info-border: #354f70;
+  --t-info-text: #9cc3f5;
+  --t-info-solid: #60a5fa;
+  --t-purple-bg: #2b2540;
+  --t-purple-text: #b9a2e8;
+
+  /* 兼容组件与内联样式中已有的设计变量 */
+  --ink: #f2f4f7;
+  --muted: #98a2b3;
+  --line: #323946;
+  --accent: #8fb0d6;
+  --accent-dark: #b4cce8;
+  --accent-soft: #233042;
+  --paper: #1b1e24;
+  --danger: #f87171;
+
+  --bg-rail-primary: #1b1e24;
+  --bg-app-shell: #1b1e24;
+  --bg-document-canvas: #1b1e24;
+  --bg-panel-elevated: #20242b;
+  --bg-hover-subtle: #262b34;
+  --border-subtle: #323946;
+  --border-focus: #8fb0d6;
+  --brand-primary: #8fb0d6;
+  --brand-primary-hover: #b4cce8;
+  --brand-accent-soft: #233042;
+
+  --text-primary: #f2f4f7;
+  --text-secondary: #b3bcc9;
+  --text-muted: #7a8595;
+
+  --risk-high-text: #f3a5a5;
+  --risk-high-bg: #321f23;
+  --risk-high-border: #6b3a3e;
+  --risk-high-dot: #f87171;
+  --risk-medium-text: #f0c27a;
+  --risk-medium-bg: #30281b;
+  --risk-medium-border: #645022;
+  --risk-medium-dot: #fbbf24;
+  --risk-low-text: #9cc3f5;
+  --risk-low-bg: #223248;
+  --risk-low-border: #354f70;
+  --risk-low-dot: #60a5fa;
+  --risk-compliant-text: #98d6b0;
+  --risk-compliant-bg: #1c2e24;
+  --risk-compliant-border: #365d47;
+  --risk-compliant-dot: #34d399;
+
+  --redline-del-bg: #45262b;
+  --redline-del-text: #fecaca;
+  --redline-ins-bg: #24402f;
+  --redline-ins-text: #bbf7d0;
+}

@@ -5,10 +5,13 @@ import { invoke } from '@tauri-apps/api/core';
 import App from './App';
 import ConnectionGate from './ConnectionGate';
 import { isTauri, saveConnection } from './connection';
+import { initializeTheme } from './hooks/useThemeMode';
 import './styles.css';
 import './theme.css';
+import './theme-tokens.css';
 
 async function bootstrap() {
+  initializeTheme();
   if (isTauri()) {
     document.documentElement.classList.add('is-tauri');
     try {

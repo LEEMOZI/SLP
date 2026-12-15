@@ -7,7 +7,7 @@
 }
 
 .agent-runtime-hint {
-  color: #9CA3AF;
+  color: var(--t-text-faint);
   font-size: 12px;
   line-height: 1.55;
 }
@@ -26,10 +26,10 @@
   gap: 8px;
   min-height: 44px;
   padding: 11px 12px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 8px;
-  background: #F7F8FA;
-  color: #374151;
+  background: var(--t-surface-1);
+  color: var(--t-text-2);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -50,10 +50,10 @@
 
 .agent-runtime-meta span {
   padding: 3px 9px;
-  border: 1px solid #E8EAEE;
+  border: 1px solid var(--t-border-soft);
   border-radius: 999px;
-  background: #F7F8FA;
-  color: #6B7280;
+  background: var(--t-surface-1);
+  color: var(--t-text-muted);
   font-size: 12px;
 }
 

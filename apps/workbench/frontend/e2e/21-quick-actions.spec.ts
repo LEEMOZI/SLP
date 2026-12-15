@@ -452,6 +452,24 @@ test.describe('常用功能', () => {
     await expect(page.locator('.structured-risk-table')).toContainText('建议条款文本');
     await expect(page.locator('.structured-risk-table .structured-risk-badge')).toHaveText('高危');
 
+    // 左侧目录树：默认显示短线，点击展开显示标题并可跳转
+    await expect(page.locator('.structured-toc')).toBeVisible();
+    await expect(page.locator('.structured-toc.expanded')).toHaveCount(0);
+    await expect(page.locator('.structured-toc-line')).not.toHaveCount(0);
+    await page.locator('.structured-toc-toggle').click();
+    await expect(page.locator('.structured-toc.expanded')).toBeVisible();
+    await expect(page.locator('.structured-toc-tree')).toContainText('核心结论');
+    await expect(page.locator('.structured-toc-tree')).toContainText('合同风险与修订意见表');
+    await expect(page.locator('.structured-toc-tree')).toContainText('详细分析');
+    await expect(page.locator('.structured-toc-tree')).toContainText('结论');
+    await expect(page.locator('.structured-toc-tree')).toContainText('引用来源（1）');
+    await page.locator('.structured-toc-item', { hasText: '合同风险与修订意见表' }).click();
+    await expect(
+      page.locator('.structured-toc-item.active', { hasText: '合同风险与修订意见表' }),
+    ).toBeVisible();
+    await page.locator('.structured-toc-collapse').click();
+    await expect(page.locator('.structured-toc.expanded')).toHaveCount(0);
+
     // 引用来源以紧凑链接展示，点击后在弹窗查看原文
     await expect(page.locator('.structured-source-links .structured-source-link')).toHaveCount(1);
     await expect(page.locator('.structured-source-link')).toContainText('S1');

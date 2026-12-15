@@ -1,7 +1,7 @@
 .agent-review-card {
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 10px;
-  background: #F7F8FA;
+  background: var(--t-surface-1);
   padding: 12px 14px;
   margin: 12px 0;
 }
@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #111827;
+  color: var(--t-text-strong);
   font-size: 14px;
   font-weight: 600;
 }
@@ -31,14 +31,14 @@
 .agent-review-link {
   border: 0;
   background: transparent;
-  color: #4B5563;
+  color: var(--t-text-3);
   font-size: 13px;
   cursor: pointer;
   padding: 2px 0;
 }
 
 .agent-review-link:hover {
-  color: #111827;
+  color: var(--t-text-strong);
 }
 
 .agent-review-link:disabled {
@@ -55,23 +55,23 @@
 }
 
 .agent-review-badge.waiting {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--t-warning-bg-strong);
+  color: var(--t-warning-text);
 }
 
 .agent-review-badge.done {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--t-success-bg-strong);
+  color: var(--t-success-text);
 }
 
 .agent-review-badge.error {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--t-danger-bg-strong);
+  color: var(--t-danger-text);
 }
 
 .agent-review-badge.running {
-  background: #dbeafe;
-  color: #2F4868;
+  background: var(--t-info-bg);
+  color: var(--t-accent-text-hover);
 }
 
 .agent-review-card .notice.compact {
@@ -86,7 +86,7 @@
 
 .agent-review-intro p {
   margin: 0 0 10px;
-  color: #4B5563;
+  color: var(--t-text-3);
   font-size: 13px;
   line-height: 1.7;
 }
@@ -98,14 +98,14 @@
 .agent-review-running-line {
   display: flex;
   justify-content: space-between;
-  color: #4B5563;
+  color: var(--t-text-3);
   font-size: 13px;
 }
 
 .agent-review-progress {
   height: 4px;
   border-radius: 2px;
-  background: #E5E7EB;
+  background: var(--t-surface-3);
   overflow: hidden;
   margin: 6px 0;
 }
@@ -113,13 +113,13 @@
 .agent-review-progress > span {
   display: block;
   height: 100%;
-  background: #3D5A80;
+  background: var(--t-accent-surface);
   transition: width 0.3s ease;
 }
 
 .agent-review-running p {
   margin: 0;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-size: 13px;
 }
 
@@ -132,7 +132,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: #374151;
+  color: var(--t-text-2);
   font-size: 13px;
 }
 
@@ -140,39 +140,39 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #6B7280;
+  color: var(--t-text-muted);
   white-space: nowrap;
 }
 
 .agent-review-warnings {
   margin: 8px 0 0;
   padding-left: 18px;
-  color: #92400e;
+  color: var(--t-warning-text);
   font-size: 13px;
   line-height: 1.7;
 }
 
 .agent-review-approval {
   margin-top: 10px;
-  border-top: 1px dashed #D1D5DB;
+  border-top: 1px dashed var(--t-border-strong);
   padding-top: 10px;
 }
 
 .agent-review-approval p {
   margin: 0 0 8px;
-  color: #4B5563;
+  color: var(--t-text-3);
   font-size: 13px;
   line-height: 1.7;
 }
 
 .agent-review-approval textarea {
   width: 100%;
-  border: 1px solid #D1D5DB;
+  border: 1px solid var(--t-border-strong);
   border-radius: 6px;
   padding: 6px 8px;
   font-size: 13px;
-  color: #111827;
-  background: #ffffff;
+  color: var(--t-text-strong);
+  background: var(--t-surface-0);
   resize: vertical;
 }
 
@@ -193,24 +193,24 @@
 }
 
 .agent-review-result.done {
-  color: #166534;
+  color: var(--t-success-text);
 }
 
 .agent-review-result.rejected {
-  color: #92400e;
+  color: var(--t-warning-text);
 }
 
 .agent-review-result.error {
-  color: #991b1b;
+  color: var(--t-danger-text);
 }
 
 .agent-review-events {
   margin: 10px 0 0;
   padding: 8px 10px;
   list-style: none;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--t-surface-0);
   max-height: 180px;
   overflow: auto;
 }
@@ -222,7 +222,7 @@
   align-items: baseline;
   padding: 3px 0;
   border-bottom: 1px solid #F3F4F6;
-  color: #4B5563;
+  color: var(--t-text-3);
   font-size: 12px;
 }
 
@@ -231,7 +231,7 @@
 }
 
 .agent-review-event-node {
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   overflow: hidden;
@@ -240,6 +240,6 @@
 }
 
 .agent-review-events time {
-  color: #9CA3AF;
+  color: var(--t-text-faint);
   white-space: nowrap;
 }

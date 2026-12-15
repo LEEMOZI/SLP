@@ -1,47 +1,72 @@
-/** 窗口底部状态栏：连接状态 / 服务指示灯 / 检查更新 */
+/** 窗口底部状态栏：连接状态 / 服务指示灯 / 主题切换 */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ServiceHealth } from './types';
 import { isTauri, loadConnection } from './connection';
-import { IconGlobe, IconPlug, IconRefresh, IconUpgrade } from './icons';
+import { useThemeMode, type ThemeMode } from './hooks/useThemeMode';
+import { IconGlobe, IconMonitor, IconMoon, IconPlug, IconSun } from './icons';
 import './StatusBar.css';
 
 interface Props {
   services: ServiceHealth[];
   checkingHealth: boolean;
   connected: boolean;
-  updateAvailable: boolean;
   onOpenSettings: () => void;
   onRecheck: () => void;
-  onCheckUpdate: () => Promise<void> | void;
+}
+
+const THEME_OPTIONS: Array<{
+  mode: ThemeMode;
+  label: string;
+  hint: string;
+}> = [
+  { mode: 'light', label: '亮色', hint: '始终使用浅色界面' },
+  { mode: 'dark', label: '暗色', hint: '始终使用深色界面' },
+  { mode: 'system', label: '系统', hint: '自动跟随系统切换' },
+];
+
+function ThemeIcon({ mode, size = 14 }: { mode: ThemeMode; size?: number }) {
+  if (mode === 'light') return <IconSun size={size} />;
+  if (mode === 'dark') return <IconMoon size={size} />;
+  return <IconMonitor size={size} />;
 }
 
 export default function StatusBar({
   services,
   checkingHealth,
   connected,
-  updateAvailable,
   onOpenSettings,
   onRecheck,
-  onCheckUpdate,
 }: Props) {
-  const [updating, setUpdating] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement>(null);
+  const { mode, setMode } = useThemeMode();
 
   const config = loadConnection();
   const remote = isTauri() && config.mode === 'remote';
   const base = remote ? config.remoteBase || '未配置远程地址' : '127.0.0.1:8780';
   const state = checkingHealth ? 'pending' : connected ? 'ok' : 'bad';
   const stateText = checkingHealth ? '检测中' : connected ? '已连接' : '未连接';
+  const activeThemeLabel =
+    THEME_OPTIONS.find(option => option.mode === mode)?.label ?? '系统';
 
-  const handleUpdate = async () => {
-    if (updating) return;
-    setUpdating(true);
-    try {
-      await onCheckUpdate();
-    } finally {
-      setUpdating(false);
-    }
-  };
+  useEffect(() => {
+    if (!themeMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (themeMenuRef.current && !themeMenuRef.current.contains(event.target as Node)) {
+        setThemeMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setThemeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [themeMenuOpen]);
 
   return (
     <footer className="statusbar" aria-label="状态栏">
@@ -88,23 +113,48 @@ export default function StatusBar({
         )}
       </button>
 
-      <div className="statusbar-right">
+      <div className="statusbar-right" ref={themeMenuRef}>
         <button
           type="button"
-          className={`statusbar-update ${updating ? 'busy' : ''} ${updateAvailable ? 'has-update' : ''}`}
-          onClick={() => void handleUpdate()}
-          disabled={updating}
-          title={updateAvailable ? '发现新版本，点击更新' : '检查更新'}
-          aria-label="检查更新"
+          className={`statusbar-theme ${themeMenuOpen ? 'open' : ''}`}
+          onClick={() => setThemeMenuOpen(open => !open)}
+          aria-label={`切换界面主题，当前：${activeThemeLabel}`}
+          aria-haspopup="menu"
+          aria-expanded={themeMenuOpen}
+          title={`界面主题：${activeThemeLabel}（点击切换）`}
         >
-          {updating ? (
-            <span className="statusbar-spinner" aria-hidden="true" />
-          ) : updateAvailable ? (
-            <IconUpgrade size={14} />
-          ) : (
-            <IconRefresh size={14} />
-          )}
+          <ThemeIcon mode={mode} />
         </button>
+        {themeMenuOpen && (
+          <div className="statusbar-theme-menu" role="menu" aria-label="界面主题">
+            {THEME_OPTIONS.map(option => (
+              <button
+                key={option.mode}
+                type="button"
+                role="menuitemradio"
+                aria-checked={mode === option.mode}
+                className={`statusbar-theme-option ${mode === option.mode ? 'active' : ''}`}
+                onClick={() => {
+                  setMode(option.mode);
+                  setThemeMenuOpen(false);
+                }}
+              >
+                <span className="statusbar-theme-option-icon" aria-hidden="true">
+                  <ThemeIcon mode={option.mode} size={15} />
+                </span>
+                <span className="statusbar-theme-option-text">
+                  <strong>{option.label}</strong>
+                  <small>{option.hint}</small>
+                </span>
+                {mode === option.mode && (
+                  <span className="statusbar-theme-check" aria-hidden="true">
+                    ✓
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </footer>
   );

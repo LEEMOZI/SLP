@@ -16,13 +16,13 @@
 
 .consultations-head h1 {
   margin: 4px 0 0;
-  color: #111827;
+  color: var(--t-text-strong);
   font-size: 23px;
 }
 
 .consultations-head p {
   margin: 4px 0 0;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -30,10 +30,10 @@
 .consultations-count {
   flex: 0 0 auto;
   padding: 3px 10px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 999px;
-  background: #ffffff;
-  color: #4B5563;
+  background: var(--t-surface-0);
+  color: var(--t-text-3);
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -44,9 +44,9 @@
   grid-template-columns: minmax(0, 1.8fr) minmax(180px, 0.8fr);
   gap: 10px;
   padding: 14px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 12px;
-  background: #ffffff;
+  background: var(--t-surface-0);
 }
 
 .consultation-field {
@@ -57,7 +57,7 @@
 }
 
 .consultation-field > span {
-  color: #4B5563;
+  color: var(--t-text-3);
   font-size: 13px;
   font-weight: 600;
 }
@@ -89,33 +89,33 @@
 
 .consultation-tab {
   padding: 4px 12px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 999px;
-  background: #ffffff;
-  color: #4B5563;
+  background: var(--t-surface-0);
+  color: var(--t-text-3);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
 }
 
 .consultation-tab:hover {
-  border-color: #D1D5DB;
-  color: #111827;
+  border-color: var(--t-border-strong);
+  color: var(--t-text-strong);
 }
 
 .consultation-tab.active {
-  border-color: #3D5A80;
-  background: #EEF2F7;
-  color: #2F4868;
+  border-color: var(--t-accent-border);
+  background: var(--t-accent-soft);
+  color: var(--t-accent-text-hover);
   font-weight: 600;
 }
 
 .consultations-empty {
   padding: 22px 14px;
-  border: 1px dashed #E5E7EB;
+  border: 1px dashed var(--t-border);
   border-radius: 10px;
-  background: #ffffff;
-  color: #9CA3AF;
+  background: var(--t-surface-0);
+  color: var(--t-text-faint);
   font-size: 14px;
   text-align: center;
 }
@@ -134,9 +134,9 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 11px;
-  background: #ffffff;
+  background: var(--t-surface-0);
 }
 
 .consultation-card-head {
@@ -150,7 +150,7 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: #111827;
+  color: var(--t-text-strong);
   font-size: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -160,37 +160,37 @@
   flex: 0 0 auto;
   padding: 1px 7px;
   border-radius: 999px;
-  background: #F3F4F6;
-  color: #4B5563;
+  background: var(--t-surface-2);
+  color: var(--t-text-3);
   font-size: 12px;
   font-weight: 600;
 }
 
 .consultation-status.open {
-  background: #EEF2F7;
-  color: #2F4868;
+  background: var(--t-accent-soft);
+  color: var(--t-accent-text-hover);
 }
 
 .consultation-status.converted {
-  background: #EEF2F7;
-  color: #2F4868;
+  background: var(--t-accent-soft);
+  color: var(--t-accent-text-hover);
 }
 
 .consultation-status.closed {
-  background: #F3F4F6;
-  color: #6B7280;
+  background: var(--t-surface-2);
+  color: var(--t-text-muted);
 }
 
 .consultation-time {
   flex: 0 0 auto;
-  color: #9CA3AF;
+  color: var(--t-text-faint);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
 .consultation-summary {
   margin: 0;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-size: 14px;
   line-height: 1.7;
   white-space: pre-wrap;
@@ -204,23 +204,23 @@
 }
 
 .consultation-meta {
-  color: #9CA3AF;
+  color: var(--t-text-faint);
   font-size: 13px;
 }
 
 .consultation-convert {
   padding: 4px 11px;
-  border: 1px solid #3D5A80;
+  border: 1px solid var(--t-accent-border);
   border-radius: 8px;
-  background: #ffffff;
-  color: #2F4868;
+  background: var(--t-surface-0);
+  color: var(--t-accent-text-hover);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .consultation-convert:hover:not(:disabled) {
-  background: #EEF2F7;
+  background: var(--t-accent-soft);
 }
 
 .consultation-convert:disabled {

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useState } from 'react';
 import type {
   WorkspaceAgentStructuredResult,
   WorkspaceAgentStructuredSource,
@@ -11,6 +11,12 @@ interface Props {
 interface ActiveSource {
   handle: string;
   source: WorkspaceAgentStructuredSource;
+}
+
+interface TocItem {
+  id: string;
+  label: string;
+  children?: Array<{ id: string; label: string }>;
 }
 
 const CONFIDENCE_LABELS: Record<string, string> = {
@@ -45,6 +51,7 @@ export default function StructuredAgentResult({ result }: Props) {
   const conclusions = Array.isArray(result.conclusions) ? result.conclusions.filter(Boolean) : [];
   const sections = Array.isArray(result.sections) ? result.sections : [];
   const tables = Array.isArray(result.tables) ? result.tables : [];
+  const visibleTables = tables.filter(table => Array.isArray(table.columns) && table.columns.length > 0);
   const contractRisks = Array.isArray(result.contract_risks) ? result.contract_risks : [];
   const timeline = Array.isArray(result.timeline) ? result.timeline : [];
   const sources = Array.isArray(result.sources) ? result.sources : [];
@@ -52,6 +59,51 @@ export default function StructuredAgentResult({ result }: Props) {
   const unresolved = Array.isArray(result.unresolved_questions) ? result.unresolved_questions : [];
   const warnings = Array.isArray(result.warnings) ? result.warnings : [];
   const [activeSource, setActiveSource] = useState<ActiveSource | null>(null);
+  const [tocOpen, setTocOpen] = useState(false);
+  const [activeTocId, setActiveTocId] = useState<string | null>(null);
+  const tocPrefix = useId().replace(/:/g, '');
+  const conclusionsId = `${tocPrefix}-conclusions`;
+  const contractRisksId = `${tocPrefix}-contract-risks`;
+  const timelineId = `${tocPrefix}-timeline`;
+  const sourcesId = `${tocPrefix}-sources`;
+  const actionsId = `${tocPrefix}-actions`;
+  const unresolvedId = `${tocPrefix}-unresolved`;
+  const warningsId = `${tocPrefix}-warnings`;
+  const sectionId = (index: number) => `${tocPrefix}-section-${index}`;
+  const tableId = (index: number) => `${tocPrefix}-table-${index}`;
+
+  const tocItems: TocItem[] = [];
+  if (conclusions.length > 0 || result.overall_risk) {
+    tocItems.push({ id: conclusionsId, label: '核心结论' });
+  }
+  if (contractRisks.length > 0) {
+    tocItems.push({ id: contractRisksId, label: '合同风险与修订意见表' });
+  }
+  if (sections.length > 0) {
+    tocItems.push({
+      id: sectionId(0),
+      label: '详细分析',
+      children: sections.map((section, index) => ({
+        id: sectionId(index),
+        label: section.heading || `章节 ${index + 1}`,
+      })),
+    });
+  }
+  if (visibleTables.length > 0) {
+    tocItems.push({
+      id: tableId(0),
+      label: '表格',
+      children: visibleTables.map((table, index) => ({
+        id: tableId(index),
+        label: table.title || `对比表 ${index + 1}`,
+      })),
+    });
+  }
+  if (timeline.length > 0) tocItems.push({ id: timelineId, label: '时间线' });
+  if (sources.length > 0) tocItems.push({ id: sourcesId, label: `引用来源（${sources.length}）` });
+  if (nextActions.length > 0) tocItems.push({ id: actionsId, label: '下一步建议' });
+  if (unresolved.length > 0) tocItems.push({ id: unresolvedId, label: '待核实事项' });
+  if (warnings.length > 0) tocItems.push({ id: warningsId, label: '执行提示' });
 
   const sourceByHandle = useMemo(() => {
     const map = new Map<string, WorkspaceAgentStructuredSource>();
@@ -123,8 +175,84 @@ export default function StructuredAgentResult({ result }: Props) {
   const sourceLabel = (source: WorkspaceAgentStructuredSource) =>
     SOURCE_LABELS[source.source_type || ''] || source.source_type || '来源';
 
+  const jumpToToc = (id: string) => {
+    setActiveTocId(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <div className="structured-result">
+      {tocItems.length > 0 && (
+        <aside
+          className={`structured-toc ${tocOpen ? 'expanded' : ''}`}
+          aria-label="结果目录"
+        >
+          {!tocOpen ? (
+            <button
+              type="button"
+              className="structured-toc-toggle"
+              onClick={() => setTocOpen(true)}
+              aria-label="展开结果目录"
+              title="展开结果目录"
+            >
+              {tocItems.map(item => (
+                <span className="structured-toc-line" key={item.id} aria-hidden="true" />
+              ))}
+            </button>
+          ) : (
+            <nav className="structured-toc-panel" aria-label="结果目录树">
+              <div className="structured-toc-head">
+                <span>目录</span>
+                <button
+                  type="button"
+                  className="structured-toc-collapse"
+                  onClick={() => setTocOpen(false)}
+                  aria-label="收起结果目录"
+                  title="收起目录"
+                >
+                  ‹
+                </button>
+              </div>
+              <ul className="structured-toc-tree">
+                {tocItems.map(item => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={`structured-toc-item ${item.children ? 'has-children' : ''} ${
+                        activeTocId === item.id ? 'active' : ''
+                      }`}
+                      onClick={() => jumpToToc(item.id)}
+                      title={item.label}
+                    >
+                      {item.label}
+                    </button>
+                    {item.children && item.children.length > 0 && (
+                      <ul className="structured-toc-children">
+                        {item.children.map(child => (
+                          <li key={child.id}>
+                            <button
+                              type="button"
+                              className={`structured-toc-item child ${
+                                activeTocId === child.id ? 'active' : ''
+                              }`}
+                              onClick={() => jumpToToc(child.id)}
+                              title={child.label}
+                            >
+                              {child.label}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+        </aside>
+      )}
+
+      <div className="structured-result-content">
       <header className="structured-result-head">
         <span className="structured-result-kicker">结构化输出</span>
         <h3>{result.title}</h3>
@@ -143,7 +271,7 @@ export default function StructuredAgentResult({ result }: Props) {
       </header>
 
       {(conclusions.length > 0 || result.overall_risk) && (
-        <section className="structured-conclusions" aria-label="核心结论">
+        <section className="structured-conclusions" id={conclusionsId} aria-label="核心结论">
           <div className="structured-conclusions-head">
             <h4>核心结论</h4>
             {result.overall_risk && (
@@ -163,7 +291,10 @@ export default function StructuredAgentResult({ result }: Props) {
       )}
 
       {contractRisks.length > 0 && (
-        <section className="structured-section structured-visual structured-contract-risks">
+        <section
+          className="structured-section structured-visual structured-contract-risks"
+          id={contractRisksId}
+        >
           <h4>合同风险与修订意见表</h4>
           <div className="structured-table-wrap">
             <table className="structured-table structured-risk-table">
@@ -203,7 +334,11 @@ export default function StructuredAgentResult({ result }: Props) {
       )}
 
       {sections.map((section, index) => (
-        <section className="structured-section" key={`${section.heading}-${index}`}>
+        <section
+          className="structured-section"
+          id={sectionId(index)}
+          key={`${section.heading}-${index}`}
+        >
           <h4>{section.heading}</h4>
           {section.content && <p>{renderCitationText(section.content)}</p>}
           {Array.isArray(section.points) && section.points.length > 0 && (
@@ -216,10 +351,12 @@ export default function StructuredAgentResult({ result }: Props) {
         </section>
       ))}
 
-      {tables
-        .filter(table => Array.isArray(table.columns) && table.columns.length > 0)
-        .map((table, index) => (
-          <section className="structured-section structured-visual" key={`table-${index}`}>
+      {visibleTables.map((table, index) => (
+          <section
+            className="structured-section structured-visual"
+            id={tableId(index)}
+            key={`table-${index}`}
+          >
             <h4>{table.title || `对比表 ${index + 1}`}</h4>
             <div className="structured-table-wrap">
               <table className="structured-table">
@@ -250,7 +387,7 @@ export default function StructuredAgentResult({ result }: Props) {
         ))}
 
       {timeline.length > 0 && (
-        <section className="structured-section structured-visual">
+        <section className="structured-section structured-visual" id={timelineId}>
           <h4>时间线</h4>
           <ol className="structured-timeline">
             {timeline.map((item, index) => (
@@ -268,7 +405,7 @@ export default function StructuredAgentResult({ result }: Props) {
       )}
 
       {sources.length > 0 && (
-        <section className="structured-section structured-sources">
+        <section className="structured-section structured-sources" id={sourcesId}>
           <h4>引用来源（{sources.length}）</h4>
           <div className="structured-source-links">
             {sources.map((source, index) => {
@@ -293,7 +430,7 @@ export default function StructuredAgentResult({ result }: Props) {
       )}
 
       {nextActions.length > 0 && (
-        <section className="structured-section structured-actions">
+        <section className="structured-section structured-actions" id={actionsId}>
           <h4>下一步建议</h4>
           <ol>
             {nextActions.map((action, index) => (
@@ -304,7 +441,7 @@ export default function StructuredAgentResult({ result }: Props) {
       )}
 
       {unresolved.length > 0 && (
-        <section className="structured-section structured-unresolved">
+        <section className="structured-section structured-unresolved" id={unresolvedId}>
           <h4>待核实事项</h4>
           <ul>
             {unresolved.map((item, index) => (
@@ -315,7 +452,7 @@ export default function StructuredAgentResult({ result }: Props) {
       )}
 
       {warnings.length > 0 && (
-        <section className="structured-section structured-warnings">
+        <section className="structured-section structured-warnings" id={warningsId}>
           <h4>执行提示</h4>
           <ul>
             {warnings.map((item, index) => (
@@ -324,6 +461,7 @@ export default function StructuredAgentResult({ result }: Props) {
           </ul>
         </section>
       )}
+      </div>
 
       {activeSource && (
         <div

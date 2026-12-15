@@ -287,7 +287,6 @@ export default function App() {
     updateStatus,
     startUpdateCheck,
     installUpdate,
-    openUpdatePanel,
   } = useAppUpdater({
     onOpenSettings: openSettingsView,
     onInboxUnreadCount: setInboxUnread,
@@ -812,10 +811,8 @@ export default function App() {
           services={readiness?.services ?? []}
           checkingHealth={checkingHealth}
           connected={Boolean(readiness)}
-          updateAvailable={updateAvailable}
           onOpenSettings={() => setView('settings')}
           onRecheck={() => void loadReadiness()}
-          onCheckUpdate={openUpdatePanel}
         />
       }
     >

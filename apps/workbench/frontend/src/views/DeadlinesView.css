@@ -18,7 +18,7 @@
 .deadlines-header h1 {
   font-size: 26px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: var(--t-text-strong);
   margin: 0;
 }
 
@@ -29,9 +29,9 @@
   gap: 16px;
   margin-bottom: 16px;
   padding: 13px 16px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 10px;
-  background: #FFFFFF;
+  background: var(--t-surface-0);
 }
 
 .deadline-sync-info {
@@ -48,20 +48,20 @@
   display: grid;
   place-items: center;
   border-radius: 9px;
-  background: #EEF2F7;
-  color: #2F4868;
+  background: var(--t-accent-soft);
+  color: var(--t-accent-text-hover);
 }
 
 .deadline-sync-info h2 {
   margin: 0;
-  color: #111827;
+  color: var(--t-text-strong);
   font-size: 15px;
   font-weight: 650;
 }
 
 .deadline-sync-info p {
   margin: 3px 0 0;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-size: 13px;
 }
 
@@ -90,12 +90,12 @@
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-size: 22px;
   cursor: pointer;
 }
 
-.deadline-sync-close:hover { background: #F3F4F6; color: #111827; }
+.deadline-sync-close:hover { background: var(--t-surface-2); color: var(--t-text-strong); }
 
 .deadlines-filter {
   margin-bottom: 16px;
@@ -103,11 +103,11 @@
 
 .deadlines-filter select {
   padding: 8px 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--t-border);
   border-radius: 6px;
   font-size: 15px;
-  color: #374151;
-  background: white;
+  color: var(--t-text-2);
+  background: var(--t-surface-0);
   cursor: pointer;
 }
 
@@ -121,15 +121,15 @@
   justify-content: space-between;
   align-items: center;
   padding: 16px;
-  background: white;
-  border: 1px solid #e5e7eb;
+  background: var(--t-surface-0);
+  border: 1px solid var(--t-border);
   border-radius: 8px;
   margin-bottom: 12px;
 }
 
 .deadlines-item.completed {
   opacity: 0.6;
-  background: #f9fafb;
+  background: var(--t-surface-1);
 }
 
 .deadlines-item-content {
@@ -143,14 +143,14 @@
   gap: 8px;
   font-size: 17px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--t-text-strong);
   margin-bottom: 4px;
 }
 
 .deadlines-item-title .badge.completed {
   padding: 2px 8px;
   background: #d1fae5;
-  color: #059669;
+  color: var(--t-success-solid);
   border-radius: 4px;
   font-size: 14px;
   font-weight: 500;
@@ -160,16 +160,16 @@
   display: flex;
   gap: 16px;
   font-size: 15px;
-  color: #6b7280;
+  color: var(--t-text-muted);
 }
 
 .deadlines-item-meta .case-name {
-  color: #4b5563;
+  color: var(--t-text-3);
   font-weight: 500;
 }
 
 .deadlines-item-meta .due-date {
-  color: #6b7280;
+  color: var(--t-text-muted);
   white-space: nowrap;
 }
 
@@ -178,7 +178,7 @@
 }
 
 .deadlines-item-meta .due-date.overdue {
-  color: #dc2626;
+  color: var(--t-danger-solid);
   font-weight: 600;
 }
 
@@ -189,18 +189,18 @@
 
 .deadlines-item-actions .btn-secondary {
   padding: 6px 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--t-border-strong);
   border-radius: 6px;
   font-size: 15px;
-  color: #4b5563;
-  background: white;
+  color: var(--t-text-3);
+  background: var(--t-surface-0);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .deadlines-item-actions .btn-secondary:hover {
   border-color: #9ca3af;
-  background: #f3f4f6;
+  background: var(--t-surface-2);
 }
 
 .deadlines-item-actions .btn-danger {
@@ -208,14 +208,14 @@
   border: 1px solid #ef4444;
   border-radius: 6px;
   font-size: 15px;
-  color: #dc2626;
-  background: white;
+  color: var(--t-danger-solid);
+  background: var(--t-surface-0);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .deadlines-item-actions .btn-danger:hover {
-  background: #fef2f2;
+  background: var(--t-danger-bg);
 }
 
 .deadlines-empty {
@@ -223,7 +223,7 @@
   justify-content: center;
   align-items: center;
   height: 200px;
-  color: #9ca3af;
+  color: var(--t-text-faint);
   font-size: 15px;
 }
 
@@ -232,7 +232,7 @@
   justify-content: center;
   align-items: center;
   height: 200px;
-  color: #6b7280;
+  color: var(--t-text-muted);
   font-size: 15px;
 }
 
@@ -251,7 +251,7 @@
 }
 
 .modal {
-  background: white;
+  background: var(--t-surface-0);
   border-radius: 12px;
   padding: 24px;
   width: 400px;
@@ -261,7 +261,7 @@
 .modal h2 {
   margin: 0 0 20px;
   font-size: 20px;
-  color: #1a1a1a;
+  color: var(--t-text-strong);
 }
 
 .form-group {
@@ -272,7 +272,7 @@
   display: block;
   margin-bottom: 6px;
   font-size: 15px;
-  color: #374151;
+  color: var(--t-text-2);
   font-weight: 500;
 }
 
@@ -280,10 +280,10 @@
 .form-group input {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--t-border-strong);
   border-radius: 6px;
   font-size: 15px;
-  color: #1a1a1a;
+  color: var(--t-text-strong);
 }
 
 .form-group select:focus,
@@ -302,16 +302,16 @@
 
 .modal-actions .btn-secondary {
   padding: 8px 16px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--t-border-strong);
   border-radius: 6px;
   font-size: 15px;
-  color: #4b5563;
-  background: white;
+  color: var(--t-text-3);
+  background: var(--t-surface-0);
   cursor: pointer;
 }
 
 .modal-actions .btn-secondary:hover {
-  background: #f3f4f6;
+  background: var(--t-surface-2);
 }
 
 .modal-actions .btn-primary {
@@ -325,5 +325,5 @@
 }
 
 .modal-actions .btn-primary:hover {
-  background: #3D5A80;
+  background: var(--t-accent-surface);
 }

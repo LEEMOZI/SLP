@@ -23,7 +23,7 @@
 
 .stat-detail-head p {
   margin: 6px 0 0;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-size: 14px;
 }
 
@@ -31,7 +31,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: #3D5A80;
+  color: var(--t-accent-text);
   font-family: inherit;
   font-size: 14px;
   cursor: pointer;
@@ -44,8 +44,8 @@
 .stat-detail-count {
   padding: 4px 10px;
   border-radius: 999px;
-  background: #F3F4F6;
-  color: #4B5563;
+  background: var(--t-surface-2);
+  color: var(--t-text-3);
   font-size: 13px;
   font-weight: 600;
 }
@@ -55,9 +55,9 @@
   align-items: center;
   gap: 4px;
   padding: 4px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 10px;
-  background: #F7F8FA;
+  background: var(--t-surface-1);
   align-self: flex-start;
 }
 
@@ -66,7 +66,7 @@
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #6B7280;
+  color: var(--t-text-muted);
   font-family: inherit;
   font-size: 14px;
   cursor: pointer;
@@ -74,21 +74,21 @@
 }
 
 .stat-detail-tab:hover {
-  color: #111827;
+  color: var(--t-text-strong);
 }
 
 .stat-detail-tab.active {
-  background: #FFFFFF;
-  color: #2F4868;
+  background: var(--t-surface-0);
+  color: var(--t-accent-text-hover);
   font-weight: 600;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
 .stat-detail-table-wrap {
   overflow-x: auto;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: var(--t-surface-0);
 }
 
 .stat-detail-table {
@@ -100,9 +100,9 @@
 
 .stat-detail-table th {
   padding: 10px 12px;
-  border-bottom: 1px solid #E5E7EB;
-  background: #F7F8FA;
-  color: #6B7280;
+  border-bottom: 1px solid var(--t-border);
+  background: var(--t-surface-1);
+  color: var(--t-text-muted);
   font-size: 13px;
   font-weight: 600;
   text-align: left;
@@ -112,7 +112,7 @@
 .stat-detail-table td {
   padding: 11px 12px;
   border-bottom: 1px solid #F3F4F6;
-  color: #374151;
+  color: var(--t-text-2);
   vertical-align: middle;
 }
 
@@ -121,11 +121,11 @@
 }
 
 .stat-detail-table tbody tr:hover {
-  background: #FAFBFC;
+  background: var(--t-surface-1);
 }
 
 .stat-detail-name {
-  color: #111827 !important;
+  color: var(--t-text-strong) !important;
   font-weight: 600;
   max-width: 320px;
 }
@@ -134,8 +134,8 @@
   display: inline-flex;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #F3F4F6;
-  color: #6B7280;
+  background: var(--t-surface-2);
+  color: var(--t-text-muted);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -143,27 +143,27 @@
 
 .stat-detail-status.已逾期,
 .stat-detail-status.解析失败 {
-  background: #FEF2F2;
-  color: #B91C1C;
+  background: var(--t-danger-bg);
+  color: var(--t-danger-text-strong);
 }
 
 .stat-detail-status.执行中,
 .stat-detail-status.排队中 {
-  background: #ECFDF5;
-  color: #047857;
+  background: var(--t-success-bg);
+  color: var(--t-success-text);
 }
 
 .stat-detail-status.待审核 {
-  background: #FFF7ED;
-  color: #C2410C;
+  background: var(--t-warning-bg);
+  color: var(--t-warning-text);
 }
 
 .stat-detail-empty {
   padding: 48px 20px;
-  border: 1px dashed #D1D5DB;
+  border: 1px dashed var(--t-border-strong);
   border-radius: 12px;
-  background: #FAFBFC;
-  color: #6B7280;
+  background: var(--t-surface-1);
+  color: var(--t-text-muted);
   text-align: center;
   font-size: 15px;
 }
@@ -173,15 +173,15 @@
   align-items: flex-start;
   gap: 8px;
   padding: 11px 13px;
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--t-border);
   border-radius: 10px;
-  background: #F7F8FA;
-  color: #6B7280;
+  background: var(--t-surface-1);
+  color: var(--t-text-muted);
   font-size: 14px;
   line-height: 1.6;
 }
 
 .stat-detail-tip strong {
   flex: 0 0 auto;
-  color: #374151;
+  color: var(--t-text-2);
 }
