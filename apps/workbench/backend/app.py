@@ -215,6 +215,8 @@ from .review_decisions import (
     RiskDecisionList,
     RiskDecisionUpsert,
 )
+from .routers.audit import create_audit_router
+from .routers.deadlines import create_deadlines_router
 from .routers.health import create_health_router
 from .routers.home import create_home_router
 from .routers.storage_settings import create_storage_settings_router
@@ -2241,114 +2243,17 @@ def create_app(
     # R2 第一刀：客户 / 联系人 / 咨询（最小模型，单用户）
     # ------------------------------------------------------------------
 
-    # ---------------- 期限中心 ----------------
-    @app.get("/api/cases/{case_id}/deadlines", response_model=list[dict])
-    def list_deadlines(case_id: str):
-        return [d.to_dict() for d in deadline_repository.list_by_case(case_id)]
-
-    @app.post("/api/cases/{case_id}/deadlines", response_model=dict, status_code=201)
-    def create_deadline(case_id: str, payload: dict):
-        title = (payload.get("title") or "").strip()
-        due_date = (payload.get("due_date") or "").strip()
-        if not title or not due_date:
-            raise HTTPException(status_code=422, detail="title 与 due_date 为必填字段")
-        deadline = deadline_repository.create(
-            case_id=case_id,
-            source_material_id=payload.get("source_material_id"),
-            title=title,
-            deadline_type=payload.get("deadline_type", "CONTRACTUAL"),
-            due_date=due_date,
-            reminder_rules=payload.get("reminder_rules"),
-            assignee=payload.get("assignee"),
-            task_id=payload.get("task_id"),
+    # ---------------- 期限中心 / 提醒 ----------------
+    app.include_router(
+        create_deadlines_router(
+            deadline_repository=deadline_repository,
+            task_service=task_service,
+            inbox_item_repository=inbox_item_repository,
         )
-        return deadline.to_dict()
-
-    @app.patch("/api/cases/{case_id}/deadlines/{deadline_id}", response_model=dict)
-    def update_deadline(case_id: str, deadline_id: str, payload: dict):
-        if deadline_repository.get(deadline_id) is None:
-            raise HTTPException(status_code=404, detail="期限不存在")
-        task_id = payload.get("task_id")
-        if task_id:
-            try:
-                linked = task_service.repository.get(task_id)
-            except Exception:
-                linked = None
-            if linked is None or linked.case_id != case_id:
-                raise HTTPException(status_code=422, detail="关联任务不存在或不属于该案件")
-
-        deadline = deadline_repository.update(
-            deadline_id=deadline_id,
-            title=payload.get("title"),
-            deadline_type=payload.get("deadline_type"),
-            due_date=payload.get("due_date"),
-            reminder_rules=payload.get("reminder_rules"),
-            is_completed=payload.get("is_completed"),
-            assignee=payload.get("assignee"),
-            task_id=task_id,
-        )
-        return deadline.to_dict()
-
-    @app.delete("/api/cases/{case_id}/deadlines/{deadline_id}", status_code=204)
-    def delete_deadline(case_id: str, deadline_id: str):
-        if not deadline_repository.delete(deadline_id):
-            raise HTTPException(status_code=404, detail="期限不存在")
-        return None
-
-    # ---------------- 提醒 ----------------
-    @app.get("/api/reminders/unread-count")
-    def reminders_unread_count():
-        return {"count": deadline_repository.count_unread()}
-
-    @app.get("/api/reminders/reminders", response_model=list[dict])
-    def reminders_list():
-        return [d.to_dict() for d in deadline_repository.list_all()]
-
-    @app.post("/api/reminders/check-and-notify")
-    def reminders_check_and_notify():
-        result = inbox_item_repository.refresh()
-        created = int(result.get("created") or 0)
-        return {
-            "status": "ok",
-            "message": f"已同步期限与任务提醒，新增 {created} 条通知",
-            "created": created,
-        }
+    )
 
     # ---------------- 审计日志 ----------------
-    @app.get("/api/audit-logs", response_model=list[dict])
-    def list_audit_logs(
-        case_id: str | None = Query(default=None),
-        action_type: str | None = Query(default=None),
-        limit: int = Query(default=50, ge=1, le=200),
-        offset: int = Query(default=0, ge=0),
-    ):
-        if case_id:
-            logs = audit_repository.list_by_case(case_id, limit=limit, offset=offset)
-        else:
-            logs = audit_repository.list_recent(limit=limit, offset=offset)
-        if action_type:
-            logs = [log for log in logs if log.action_type == action_type]
-        return [log.to_dict() for log in logs]
-
-    @app.post("/api/audit-logs", response_model=dict, status_code=201)
-    def create_audit_log(payload: dict):
-        action_type = payload.get("action_type")
-        target_entity = payload.get("target_entity")
-        target_id = payload.get("target_id")
-        if not action_type or not target_entity or not target_id:
-            raise HTTPException(
-                status_code=422,
-                detail="action_type、target_entity 与 target_id 为必填字段",
-            )
-        log = audit_repository.insert(
-            actor=payload.get("actor", "system"),
-            action_type=action_type,
-            target_entity=target_entity,
-            target_id=target_id,
-            case_id=payload.get("case_id"),
-            diff_snapshot=payload.get("diff_snapshot"),
-        )
-        return log.to_dict()
+    app.include_router(create_audit_router(audit_repository=audit_repository))
 
     # ---------------- 审查表（Review Tables） ----------------
     @app.get("/api/cases/{case_id}/extraction-tables", response_model=list[dict])
