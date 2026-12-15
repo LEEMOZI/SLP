@@ -47,7 +47,7 @@ from .summarizer import (
     SummarySettings,
 )
 
-APP_VERSION = "0.5.0"
+APP_VERSION = "0.5.1"
 
 
 def _default_material_root() -> str:
