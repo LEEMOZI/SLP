@@ -175,6 +175,40 @@ def test_backup_requires_remote_dir_when_enabled(client, tmp_path):
     assert response.status_code == 400
 
 
+def test_update_backup_rejects_backup_inside_data_dir(client, tmp_path):
+    settings = storage_settings.load_settings()
+    settings["data_dir"] = str(tmp_path)
+    storage_settings.save_settings(settings)
+
+    for candidate in (tmp_path, tmp_path / "backups", tmp_path / "files" / "backup"):
+        response = client.put(
+            "/api/settings/storage/backup",
+            json={"local_dir": str(candidate), "auto_enabled": False, "remote_enabled": False},
+        )
+        assert response.status_code == 400
+        assert "本地备份目录不能位于数据目录内" in response.json()["detail"]
+
+
+def test_update_backup_rejects_remote_equal_data_dir(client, tmp_path):
+    settings = storage_settings.load_settings()
+    settings["data_dir"] = str(tmp_path)
+    storage_settings.save_settings(settings)
+    local = tmp_path.parent / f"{tmp_path.name}-backups"
+
+    response = client.put(
+        "/api/settings/storage/backup",
+        json={
+            "local_dir": str(local),
+            "auto_enabled": False,
+            "remote_enabled": True,
+            "remote_kind": "nas",
+            "remote_dir": str(tmp_path),
+        },
+    )
+    assert response.status_code == 400
+    assert "远程备份目录不能位于数据目录内" in response.json()["detail"]
+
+
 def test_change_data_dir_copies_data(client, tmp_path):
     sample = tmp_path / "files" / "cases" / "sample.txt"
     sample.parent.mkdir(parents=True)

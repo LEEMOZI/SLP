@@ -110,11 +110,21 @@ def _ensure_directory(raw: str, label: str) -> Path:
     return path.resolve()
 
 
+def _reject_inside_data_dir(path: Path, data_dir: Path, label: str) -> None:
+    resolved = path.expanduser().resolve()
+    if resolved == data_dir or resolved.is_relative_to(data_dir):
+        raise ValueError(f"{label}不能位于数据目录内")
+
+
 def update_backup(payload: dict) -> dict:
     settings = load_settings()
+    data_dir = resolve_data_dir().resolve()
     current = settings["backup"]
 
     local_raw = payload.get("local_dir", current["local_dir"])
+    local_candidate = Path(str(local_raw)).expanduser()
+    if local_candidate.is_absolute():
+        _reject_inside_data_dir(local_candidate, data_dir, "本地备份目录")
     local_dir = _ensure_directory(str(local_raw), "本地备份目录")
     auto_enabled = bool(payload.get("auto_enabled", current["auto_enabled"]))
 
@@ -124,6 +134,10 @@ def update_backup(payload: dict) -> dict:
         raise ValueError("远程设备类型无效")
 
     remote_raw = str(payload.get("remote_dir", current["remote_dir"]) or "").strip()
+    if remote_raw:
+        remote_candidate = Path(remote_raw).expanduser()
+        if remote_candidate.is_absolute():
+            _reject_inside_data_dir(remote_candidate, data_dir, "远程备份目录")
     if remote_enabled:
         if not remote_raw:
             raise ValueError("启用远程备份时请选择远程目录")
