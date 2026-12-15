@@ -148,3 +148,29 @@ def test_auto_mode_falls_back_when_server_rejects_json_schema():
     assert body["data"] == {"summary": "fallback"}
     assert body["mode"] == "json_object"
     assert len(calls) == 2
+
+
+def test_local_model_disables_reasoning_for_structured_output():
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": '{"summary": "ok"}'}}]},
+        )
+
+    local_settings = SummarySettings(
+        provider="openai-compatible",
+        openai_base_url="http://127.0.0.1:1235/v1",
+        openai_model="qwen4-35b-a3b",
+        openai_api_key="lm-studio",
+    )
+    generator = StructuredGenerator(local_settings, transport=httpx.MockTransport(handler))
+    response = TestClient(create_app(structured_generator=generator)).post(
+        "/v1/agent/structured",
+        json=PAYLOAD,
+    )
+
+    assert response.status_code == 200, response.text
+    assert calls[0]["reasoning_effort"] == "none"

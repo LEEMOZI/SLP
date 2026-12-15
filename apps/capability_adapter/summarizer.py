@@ -245,6 +245,7 @@ class SummaryGenerator:
                         "model": self.settings.openai_model,
                         "messages": messages,
                         "temperature": 0.1,
+                        **local_reasoning_options(self.settings.openai_base_url),
                     },
                 )
                 response.raise_for_status()

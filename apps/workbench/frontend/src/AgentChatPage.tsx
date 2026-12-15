@@ -195,7 +195,7 @@ export default function AgentChatPage({ session, onBack }: Props) {
         knowledge: session.config.knowledge,
         skills: session.config.skills,
         mcp_servers: session.config.mcpServers,
-        max_tokens: 8000,
+        max_tokens: 12000,
       });
       const runId = started.run_id;
       patchAssistant({ runId, meta: '执行中…' });

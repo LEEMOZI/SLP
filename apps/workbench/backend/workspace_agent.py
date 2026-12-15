@@ -156,7 +156,7 @@ class WorkspaceAgentRunRequest(BaseModel):
     knowledge: Literal["none", "case", "all"] = "case"
     skills: list[str] = Field(default_factory=list, max_length=50)
     mcp_servers: list[str] = Field(default_factory=list, max_length=50)
-    max_tokens: int = Field(default=8000, ge=1024, le=16000)
+    max_tokens: int = Field(default=12000, ge=1024, le=16000)
 
     @field_validator("agent_id")
     @classmethod
@@ -351,7 +351,7 @@ class WorkspaceAgentExecutor:
                 schema=WorkspaceAgentOutput,
                 messages=self._messages(payload, query, sources),
                 model_role="default",
-                max_tokens=payload.max_tokens,
+                max_tokens=max(payload.max_tokens, 12000),
                 temperature=0.2,
                 model=payload.model or None,
             )

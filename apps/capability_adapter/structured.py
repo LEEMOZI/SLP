@@ -17,7 +17,7 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel, Field
 
-from .summarizer import SummarySettings
+from .summarizer import local_reasoning_options, SummarySettings
 
 StructuredMode = Literal["auto", "json_schema", "json_object", "prompt"]
 SUPPORTED_MODES = ("auto", "json_schema", "json_object", "prompt")
@@ -172,6 +172,7 @@ class StructuredGenerator:
             "messages": messages,
             "temperature": payload.temperature,
             "max_tokens": payload.max_tokens,
+            **local_reasoning_options(self.settings.openai_base_url),
         }
         if mode == "json_schema":
             name = re.sub(r"[^A-Za-z0-9_-]+", "_", payload.task).strip("_")[:64] or "slp_structured_output"
