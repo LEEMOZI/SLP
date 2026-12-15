@@ -65,6 +65,7 @@ import type {
   TaskTemplateList,
   TemplateCreatePayload,
   TemplateDetail,
+  TemplateRenderResult,
   TemplateVersionItem,
   TemplateVersionPayload,
   TemplateTaskCreate,
@@ -418,6 +419,15 @@ export const api = {
   approveDocumentTemplate: (templateId: string) =>
     request<TemplateVersionItem>(`/api/templates/${templateId}/approve`, {
       method: "POST",
+    }),
+  renderDocumentTemplate: (
+    templateId: string,
+    variables: Record<string, string>,
+    versionId: string | null = null,
+  ) =>
+    request<TemplateRenderResult>(`/api/templates/${templateId}/render`, {
+      method: "POST",
+      body: JSON.stringify({ variables, version_id: versionId }),
     }),
   generateReview: (reviewId: string, clientRequestId?: string) =>
     request<TaskDetail>(`/api/reviews/${reviewId}/generate`, {

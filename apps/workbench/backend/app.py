@@ -262,6 +262,7 @@ from .tasks import (
     TaskStateError,
 )
 from .template_exports import build_export
+from .template_variables import render_template, TemplateRenderPayload, TemplateRenderResponse
 from .templates import (
     get_template,
     LITIGATION_TITLES,
@@ -2101,6 +2102,27 @@ def create_app(
             return document_template_repository.get(template_id)
         except TemplateNotFoundError as error:
             raise HTTPException(status_code=404, detail="模板不存在") from error
+
+    @app.post("/api/templates/{template_id}/render", response_model=TemplateRenderResponse)
+    def render_document_template(template_id: str, payload: TemplateRenderPayload):
+        try:
+            detail = document_template_repository.get(template_id)
+        except TemplateNotFoundError as error:
+            raise HTTPException(status_code=404, detail="模板不存在") from error
+
+        if payload.version_id:
+            version = next((item for item in detail.versions if item.id == payload.version_id), None)
+            if version is None:
+                raise HTTPException(status_code=404, detail="模板版本不存在")
+        else:
+            version = detail.template.current_version or (detail.versions[0] if detail.versions else None)
+            if version is None:
+                raise HTTPException(status_code=404, detail="模板版本不存在")
+
+        try:
+            return render_template(version.body, payload.variables)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
 
     @app.post(
         "/api/templates/{template_id}/versions",

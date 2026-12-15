@@ -873,6 +873,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/templates/{template_id}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render Document Template */
+        post: operations["render_document_template_api_templates__template_id__render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/templates/{template_id}/versions": {
         parameters: {
             query?: never;
@@ -2384,12 +2401,18 @@ export interface components {
         };
         /** Body_help_attachment_api_help_attachments_post */
         Body_help_attachment_api_help_attachments_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_material_api_cases__case_id__materials_post */
         Body_upload_material_api_cases__case_id__materials_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /**
              * Confirm Duplicate
@@ -4248,6 +4271,40 @@ export interface components {
             /** Updated At */
             updated_at: string;
             current_version?: components["schemas"]["TemplateVersion"] | null;
+        };
+        /**
+         * TemplateRenderPayload
+         * @description 按模板 ID 渲染的请求体
+         */
+        TemplateRenderPayload: {
+            /**
+             * Variables
+             * @description 变量名到值的映射
+             */
+            variables?: {
+                [key: string]: string;
+            };
+            /**
+             * Version Id
+             * @description 指定版本；为空使用当前版本
+             */
+            version_id?: string | null;
+        };
+        /**
+         * TemplateRenderResponse
+         * @description 模板变量渲染响应
+         */
+        TemplateRenderResponse: {
+            /**
+             * Rendered Content
+             * @description 渲染后的内容
+             */
+            rendered_content: string;
+            /**
+             * Missing Variables
+             * @description 缺失的变量
+             */
+            missing_variables?: string[];
         };
         /** TemplateTaskCreate */
         TemplateTaskCreate: {
@@ -6192,6 +6249,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    render_document_template_api_templates__template_id__render_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateRenderPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateRenderResponse"];
                 };
             };
             /** @description Validation Error */

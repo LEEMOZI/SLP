@@ -2522,6 +2522,55 @@
         }
       }
     },
+    "/api/templates/{template_id}/render": {
+      "post": {
+        "summary": "Render Document Template",
+        "operationId": "render_document_template_api_templates__template_id__render_post",
+        "parameters": [
+          {
+            "name": "template_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Template Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateRenderPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateRenderResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/templates/{template_id}/versions": {
       "post": {
         "summary": "Add Document Template Version",
@@ -11687,6 +11736,56 @@
           "updated_at"
         ],
         "title": "TemplateItem"
+      },
+      "TemplateRenderPayload": {
+        "properties": {
+          "variables": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Variables",
+            "description": "变量名到值的映射"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id",
+            "description": "指定版本；为空使用当前版本"
+          }
+        },
+        "type": "object",
+        "title": "TemplateRenderPayload",
+        "description": "按模板 ID 渲染的请求体"
+      },
+      "TemplateRenderResponse": {
+        "properties": {
+          "rendered_content": {
+            "type": "string",
+            "title": "Rendered Content",
+            "description": "渲染后的内容"
+          },
+          "missing_variables": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Variables",
+            "description": "缺失的变量"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rendered_content"
+        ],
+        "title": "TemplateRenderResponse",
+        "description": "模板变量渲染响应"
       },
       "TemplateTaskCreate": {
         "properties": {

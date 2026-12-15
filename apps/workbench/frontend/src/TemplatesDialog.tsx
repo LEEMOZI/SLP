@@ -25,6 +25,21 @@ function parseVariables(text: string): TemplateVariable[] {
     });
 }
 
+function collectRenderVariables(variables: TemplateVariable[], body: string): TemplateVariable[] {
+  const result = variables.map(variable => ({ ...variable, label: variable.label || variable.key }));
+  const seen = new Set(result.map(variable => variable.key));
+  const pattern = /\{\{?(\w+)\}\}?/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(body)) !== null) {
+    const key = match[1];
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push({ key, label: key, required: false });
+    }
+  }
+  return result;
+}
+
 const EMPTY_VARIABLES = '客户名称|客户名称|true\n合同名称|合同名称|true';
 
 export default function TemplatesDialog({
@@ -53,6 +68,16 @@ export default function TemplatesDialog({
   const [versionMaintainer, setVersionMaintainer] = useState('');
   const [versionConditions, setVersionConditions] = useState('');
   const [versionVariables, setVersionVariables] = useState(EMPTY_VARIABLES);
+  const [renderValues, setRenderValues] = useState<Record<string, string>>({});
+  const [renderedContent, setRenderedContent] = useState('');
+  const [renderError, setRenderError] = useState('');
+  const [rendering, setRendering] = useState(false);
+
+  function clearRenderState() {
+    setRenderValues({});
+    setRenderedContent('');
+    setRenderError('');
+  }
 
   async function loadList(preferId?: string | null) {
     try {
@@ -65,6 +90,7 @@ export default function TemplatesDialog({
       } else {
         setDetail(null);
       }
+      clearRenderState();
       setError('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '模板列表加载失败');
@@ -80,6 +106,7 @@ export default function TemplatesDialog({
     try {
       setDetail(await api.getDocumentTemplate(templateId));
       setShowVersion(false);
+      clearRenderState();
       setError('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '模板详情加载失败');
@@ -155,6 +182,22 @@ export default function TemplatesDialog({
   }
 
   const current = detail?.template.current_version ?? null;
+  const renderVariables = current ? collectRenderVariables(current.variables, current.body) : [];
+
+  async function handleRender() {
+    if (!detail || !current) return;
+    setRendering(true);
+    setRenderError('');
+    try {
+      const result = await api.renderDocumentTemplate(detail.template.id, renderValues, current.id);
+      setRenderedContent(result.rendered_content);
+    } catch (cause) {
+      setRenderedContent('');
+      setRenderError(cause instanceof Error ? cause.message : '试渲染失败');
+    } finally {
+      setRendering(false);
+    }
+  }
 
   const panel = (
       <section
@@ -315,6 +358,55 @@ export default function TemplatesDialog({
                       ))}
                     </div>
                     <pre className="template-body">{current.body}</pre>
+                  </div>
+                )}
+
+                {current && (
+                  <div className="template-render-panel">
+                    <div className="template-render-head">
+                      <strong>试渲染</strong>
+                      <span className="field-help">填入变量值预览渲染结果</span>
+                    </div>
+                    {renderVariables.length > 0 && (
+                      <div className="template-render-fields">
+                        {renderVariables.map(variable => (
+                          <label key={variable.key} className="template-render-field">
+                            <span>
+                              {variable.label || variable.key}
+                              {variable.required ? ' *' : ''}
+                            </span>
+                            <input
+                              className="text-input"
+                              value={renderValues[variable.key] ?? ''}
+                              placeholder={variable.key}
+                              onChange={event =>
+                                setRenderValues(currentValues => ({
+                                  ...currentValues,
+                                  [variable.key]: event.target.value,
+                                }))
+                              }
+                              disabled={rendering || busy !== null}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    <button
+                      className="button secondary"
+                      type="button"
+                      onClick={() => void handleRender()}
+                      disabled={rendering || busy !== null}
+                    >
+                      {rendering ? '渲染中…' : '试渲染'}
+                    </button>
+                    {renderError && (
+                      <div className="message error" role="alert">
+                        <span>{renderError}</span>
+                      </div>
+                    )}
+                    {renderedContent && (
+                      <pre className="template-body template-rendered">{renderedContent}</pre>
+                    )}
                   </div>
                 )}
 

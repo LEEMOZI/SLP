@@ -12,6 +12,13 @@ class TemplateRenderRequest(BaseModel):
     variables: dict[str, str] = Field(..., description="变量名到值的映射")
 
 
+class TemplateRenderPayload(BaseModel):
+    """按模板 ID 渲染的请求体"""
+
+    variables: dict[str, str] = Field(default_factory=dict, description="变量名到值的映射")
+    version_id: str | None = Field(default=None, description="指定版本；为空使用当前版本")
+
+
 class TemplateRenderResponse(BaseModel):
     """模板变量渲染响应"""
 

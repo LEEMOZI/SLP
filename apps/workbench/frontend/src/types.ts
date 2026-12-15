@@ -290,6 +290,11 @@ export interface TemplateVersionPayload {
   maintainer: string;
 }
 
+export interface TemplateRenderResult {
+  rendered_content: string;
+  missing_variables: string[];
+}
+
 export interface TemplateTaskCreate {
   title?: string;
   question?: string;
