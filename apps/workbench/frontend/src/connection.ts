@@ -36,8 +36,31 @@ export function loadConnection(): ConnectionConfig {
   return { mode: 'local', remoteBase: '', token: '' };
 }
 
+export function normalizeRemoteBase(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+}
+
+function normalizeConnection(config: ConnectionConfig): ConnectionConfig {
+  return { ...config, remoteBase: normalizeRemoteBase(config.remoteBase) };
+}
+
 export function saveConnection(config: ConnectionConfig): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeConnection(config)));
+}
+
+/** 同步保存到 localStorage，并在 Tauri 桌面端写入 ~/.slp-workbench/connection.json。 */
+export async function persistConnection(config: ConnectionConfig): Promise<void> {
+  const normalized = normalizeConnection(config);
+  saveConnection(normalized);
+  if (!isTauri()) return;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('save_connection_config', { config: normalized });
+  } catch {
+    // 兼容旧版桌面端：没有持久化命令时继续使用 localStorage
+  }
 }
 
 export interface ConnectionInfo {
@@ -79,9 +102,19 @@ export async function inspectConnection(config: ConnectionConfig): Promise<Conne
 
   const base = isTauri()
     ? config.mode === 'remote'
-      ? config.remoteBase.trim().replace(/\/+$/, '')
+      ? normalizeRemoteBase(config.remoteBase)
       : LOCAL_BASE
     : '';
+  if (base) {
+    try {
+      const parsed = new URL(base);
+      if (!/^https?:$/.test(parsed.protocol)) {
+        return failed('后端地址格式无效：请填写 http:// 或 https:// 开头的地址');
+      }
+    } catch {
+      return failed('后端地址格式无效：请填写完整地址，例如 http://100.96.210.55:8780');
+    }
+  }
   const headers: HeadersInit = {};
   const token = config.mode === 'remote' ? config.token.trim() : internalToken();
   if (token) {
@@ -145,7 +178,7 @@ export function apiBase(): string {
   if (!isTauri()) return '';
   const config = loadConnection();
   if (config.mode === 'remote') {
-    return config.remoteBase.replace(/\/+$/, '');
+    return normalizeRemoteBase(config.remoteBase);
   }
   return LOCAL_BASE;
 }

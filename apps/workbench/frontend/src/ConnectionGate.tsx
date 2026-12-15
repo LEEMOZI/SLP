@@ -1,7 +1,7 @@
 /** 启动连接自检：连不上后端时给出可操作的连接设置，而不是白屏。 */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { apiBase, isTauri, loadConnection, probeConnection, saveConnection } from './connection';
+import { apiBase, isTauri, loadConnection, persistConnection, probeConnection } from './connection';
 import './ConnectionGate.css';
 
 interface Props {
@@ -43,7 +43,7 @@ export default function ConnectionGate({ children }: Props) {
       setStatus('failed');
       return;
     }
-    saveConnection(config);
+    await persistConnection(config);
     setStatus('ready');
   }
 

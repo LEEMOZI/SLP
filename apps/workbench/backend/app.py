@@ -463,7 +463,7 @@ def create_app(
                     logging.getLogger(__name__).exception("Agent checkpoint 清理失败")
             await asyncio.sleep(3600)
 
-    app = FastAPI(title="SLP 法律工作台", version="0.5.1", lifespan=lifespan)
+    app = FastAPI(title="SLP 法律工作台", version="0.5.2", lifespan=lifespan)
     app.state.data_dir = str(data_dir)
     app.state.task_service = task_service
     app.state.material_repository = material_repository
