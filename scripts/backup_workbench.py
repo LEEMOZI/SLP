@@ -30,8 +30,9 @@ from pathlib import Path
 DEFAULT_DB = Path.home() / ".slp-workbench" / "dev" / "workbench.db"
 DEFAULT_BACKUP_DIR = Path.home() / ".slp-workbench" / "backups"
 STORAGE_CONFIG = Path(os.getenv("SLP_STORAGE_CONFIG_FILE", "~/.slp-workbench/storage.json")).expanduser()
-# NAS 副本目录（可通过环境变量覆盖；NAS 未挂载时自动跳过）
-NAS_BACKUP_DIR = Path(os.getenv("SLP_BACKUP_NAS_DIR", "/Volumes/sata11-138XXXX2122/Simon/Backup/00-备份/slp-workbench"))
+# NAS 副本目录只来自环境变量或 storage.json；未配置时跳过远程副本
+_NAS_ENV = os.getenv("SLP_BACKUP_NAS_DIR", "").strip()
+NAS_BACKUP_DIR = Path(_NAS_ENV).expanduser() if _NAS_ENV else None
 DEFAULT_KEEP = 7
 AGENT_DATABASES = ("agent_runtime.db", "agent_checkpoints.db")
 

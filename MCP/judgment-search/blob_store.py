@@ -85,7 +85,7 @@ class BlobStore:
                 self._local.files = f
             fh = f.get(pack)
             if fh is None:
-                fh = open(path, "rb")
+                fh = open(path, "rb")  # noqa: SIM115 - 线程本地缓存句柄，需跨调用复用
                 f[pack] = fh
             fh.seek(off)
             data = fh.read(plen)
@@ -113,10 +113,7 @@ class BlobStore:
 
 
 def open_blob_store(root: str | None = None) -> BlobStore:
-    return BlobStore(
-        root
-        or os.environ.get(
-            "JUDGMENT_BLOB_DIR",
-            "/Volumes/sata11-138XXXX2122/Simon/judgment_blobs",
-        )
-    )
+    configured = (root or os.environ.get("SLP_JUDGMENT_BLOB_DIR") or os.environ.get("JUDGMENT_BLOB_DIR") or "").strip()
+    if not configured:
+        raise RuntimeError("未配置裁判文书 blob 根目录（SLP_JUDGMENT_BLOB_DIR 或 JUDGMENT_BLOB_DIR）")
+    return BlobStore(configured)

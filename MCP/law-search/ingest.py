@@ -45,18 +45,18 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 # 路径与集合配置统一走 config/（唯一配置真相源）
-from config import (
+from config import (  # noqa: E402
     CHROMA_PATH as CONFIG_CHROMA_PATH,
 )
-from config import (
+from config import (  # noqa: E402
     EMBEDDING_MODEL,
     PATHS_YAML,
 )
-from config import (
+from config import (  # noqa: E402
     HASH_INDEX_FILE as CONFIG_HASH_INDEX_FILE,
 )
-from core.chroma_lock import chroma_write_lock, snapshot_after_write
-from core.doc_classifier import classify_document
+from core.chroma_lock import chroma_write_lock, snapshot_after_write  # noqa: E402
+from core.doc_classifier import classify_document  # noqa: E402
 
 PATH_CONFIG = PATHS_YAML
 
@@ -149,7 +149,7 @@ print("\n加载 embedding 模型...")
 
 # 统一走 config.EMBEDDING_MODEL + 本地 snapshot（禁止联网下载、
 # 保证重建库与检索层用的是同一个模型）
-from huggingface_hub import snapshot_download
+from huggingface_hub import snapshot_download  # noqa: E402
 
 _EMBEDDING_LOCAL_PATH = snapshot_download(
     repo_id=EMBEDDING_MODEL,
@@ -321,7 +321,7 @@ def read_pdf(path):
             try:
                 text = page.extract_text()
 
-            except:
+            except Exception:
                 text = ""
 
             clean_text = clean_document_text(text)
@@ -503,11 +503,18 @@ def read_document(path):
 # 非禁区路径（Laws&Rules / 公众号 / 专业研究等公开语料）不受影响。
 # =====================================================
 
-CONFIDENTIAL_DENY_ROOTS = [
-    "/Users/simon/Documents/1-Work/1-5 工作资料",
-    # NAS MacBook Pro 备份副本（MAC Studio 经 SMB 挂载，1-5 目录名带空格）
-    "/Volumes/sata11-138XXXX2122/文档同步/电脑备份/MacBook Pro/1-Work/1-5 工作资料",
-]
+
+def _load_confidential_deny_roots() -> list[str]:
+    roots = [os.path.expanduser("~/Documents/1-Work/1-5 工作资料")]
+    # 额外禁区（如 NAS 备份副本）通过环境变量配置，多个路径用 os.pathsep 分隔
+    extra = os.environ.get("SLP_LAW_SEARCH_CONFIDENTIAL_DENY_ROOTS", "")
+    for raw in extra.split(os.pathsep):
+        if raw.strip():
+            roots.append(os.path.expanduser(raw.strip()))
+    return roots
+
+
+CONFIDENTIAL_DENY_ROOTS = _load_confidential_deny_roots()
 
 CONFIDENTIAL_ALLOW_SUBDIRS = [
     # "01-文书模板与工作底稿",  # ← 目录分拣完成后取消注释启用
@@ -610,7 +617,7 @@ def scan_source(path):
 # =====================================================
 
 
-def clean_document_text(text):
+def clean_document_text(text):  # noqa: F811
 
     if not text:
         return ""
@@ -856,7 +863,7 @@ def extract_citation(chunk_text, filename):
         },
     }
 
-    for part, name in part_patterns.items():
+    for part, _name in part_patterns.items():
         if part in text:
             citation["document_part"] = part
 

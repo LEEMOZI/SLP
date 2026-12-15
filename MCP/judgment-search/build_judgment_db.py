@@ -19,6 +19,7 @@ import contextlib
 import csv
 import hashlib
 import io
+import os
 import re
 import sqlite3
 import sys
@@ -29,8 +30,16 @@ from pathlib import Path
 import zstandard
 
 # ---------- 常量 ----------
-NAS_DIR = Path("/Volumes/sata11-138XXXX2122/Simon/裁判文书全量数据")
 DB_DIR = Path(__file__).parent / "data" / "judgments"
+
+
+def resolve_source_dir() -> Path:
+    raw = (os.environ.get("SLP_JUDGMENT_CSV_DIR") or os.environ.get("JUDGMENT_CSV_DIR") or "").strip()
+    if not raw:
+        raise RuntimeError("未配置裁判文书源数据目录（SLP_JUDGMENT_CSV_DIR 或 JUDGMENT_CSV_DIR）")
+    return Path(raw).expanduser()
+
+
 FULLTEXT_CAP = 20000  # 全文截断（字符）
 FIELD_CAP = 5000  # 单字段截断（当事人/法律依据等）
 BATCH = 20000  # 每事务行数
@@ -179,7 +188,7 @@ def build_year(zip_path: Path, db_path: Path, rebuild: bool = False) -> dict:
                 for row in reader:
                     total += 1
 
-                    def get(k):
+                    def get(k, row=row, cols=cols):
                         return clean(row[cols[k]])[:FIELD_CAP] if 0 <= cols[k] < len(row) else ""
 
                     nr = clean(row[cols["全文"]]) if 0 <= cols["全文"] < len(row) else ""
@@ -280,12 +289,17 @@ def main():
     ap.add_argument("--rebuild", action="store_true", help="强制重建")
     args = ap.parse_args()
 
-    if not NAS_DIR.exists():
-        print(f"❌ NAS 未挂载: {NAS_DIR}")
+    try:
+        source_dir = resolve_source_dir()
+    except RuntimeError as exc:
+        print(f"❌ {exc}")
+        sys.exit(1)
+    if not source_dir.exists():
+        print(f"❌ 源数据目录不存在或 NAS 未挂载: {source_dir}")
         sys.exit(1)
 
     # 2021 年包名带时间戳后缀（2021年裁判文书数据_20240114221318.zip），glob 需兼容
-    zips = sorted(NAS_DIR.glob("*年裁判文书数据*.zip"))
+    zips = sorted(source_dir.glob("*年裁判文书数据*.zip"))
     if args.year:
         zips = [z for z in zips if args.year in z.stem]
     print(f"共 {len(zips)} 个年度包待处理", flush=True)

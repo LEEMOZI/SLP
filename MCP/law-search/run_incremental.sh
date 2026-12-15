@@ -8,6 +8,7 @@ VENV_PY="/Users/simon/Documents/1-SLP/venv/bin/python"
 LOG_DIR="$BASE/logs"
 NAS="/Volumes/sata11-138XXXX2122"
 TS="$(date '+%F %T')"
+export SLP_LAW_SEARCH_CONFIDENTIAL_DENY_ROOTS="$NAS/文档同步/电脑备份/MacBook Pro/1-Work/1-5 工作资料"
 
 mkdir -p "$LOG_DIR"
 

@@ -27,6 +27,7 @@ import argparse
 import contextlib
 import hashlib
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -37,7 +38,15 @@ from pathlib import Path
 import zstandard
 
 DB_DIR = Path(__file__).parent / "data" / "judgments"
-BLOB_ROOT = Path("/Volumes/sata11-138XXXX2122/Simon/judgment_blobs")
+
+
+def blob_root() -> Path:
+    raw = (os.environ.get("SLP_JUDGMENT_BLOB_DIR") or os.environ.get("JUDGMENT_BLOB_DIR") or "").strip()
+    if not raw:
+        raise RuntimeError("未配置裁判文书 blob 根目录（SLP_JUDGMENT_BLOB_DIR 或 JUDGMENT_BLOB_DIR）")
+    return Path(raw).expanduser()
+
+
 PACK_MAX_BYTES = 2 * 1024 * 1024 * 1024  # 单 pack 2GB 上限
 BATCH = 5000  # 每批行数（blob ~10MB/批）
 FTS_SHADOW_TABLES = ("docs_fts_data", "docs_fts_docsize", "docs_fts_idx", "docs_fts_config")
@@ -122,7 +131,7 @@ class PackWriter:
             self.name = resume["pack_name"]
             self.seq = resume["seq"]
             self.size = resume["pack_size"]
-            self.fh = open(year_dir / self.name, "r+b")
+            self.fh = open(year_dir / self.name, "r+b")  # noqa: SIM115 - 持久 pack 写入句柄
             self.fh.seek(self.size)
             self.fh.truncate()
         else:
@@ -133,7 +142,7 @@ class PackWriter:
     def _open_next(self):
         self._close()
         self.name = f"blobs_{self.year}_{self.seq:04d}.pack"
-        self.fh = open(self.year_dir / self.name, "wb")
+        self.fh = open(self.year_dir / self.name, "wb")  # noqa: SIM115 - 持久 pack 写入句柄
         self.size = 0
         self.seq += 1
 
@@ -163,6 +172,7 @@ class PackWriter:
 
 def verify(new_db: Path, old_db: Path, year: str) -> list[str]:
     """迁移校验。返回问题清单（空 = 通过）。"""
+    root = blob_root()
     problems = []
     ncon = sqlite3.connect(f"file:{new_db}?mode=ro", uri=True)
     ocon = sqlite3.connect(f"file:{old_db}?mode=ro", uri=True)
@@ -205,7 +215,7 @@ def verify(new_db: Path, old_db: Path, year: str) -> list[str]:
                 "SELECT nr_pack, nr_off, nr_plen, md5 FROM docs WHERE id=?", (rid,)
             ).fetchone()
             o_nr = ocon.execute("SELECT nr_zst FROM docs WHERE id=?", (rid,)).fetchone()[0]
-            pack_path = BLOB_ROOT / year / nr_pack
+            pack_path = root / year / nr_pack
             with open(pack_path, "rb") as f:
                 f.seek(nr_off)
                 data = f.read(nr_plen)
@@ -224,10 +234,11 @@ def migrate_year(db_path: Path, keep_fullbak: bool, throttle: bool = True) -> di
     """迁移单个年份库。"""
     year = year_of(db_path)
     new_db = db_path.with_suffix(".db.new")
-    year_dir = BLOB_ROOT / year
+    root = blob_root()
+    year_dir = root / year
 
-    if not BLOB_ROOT.parent.exists():
-        raise RuntimeError(f"NAS 未挂载: {BLOB_ROOT.parent}")
+    if not root.parent.exists():
+        raise RuntimeError(f"NAS 未挂载: {root.parent}")
 
     # 断点续跑（2026-12-08 三次 NAS 半死 + NAS 端莫名清理隐藏文件后定型）：
     # 断点放本地（new_db 同目录 .progress），绝不放 NAS——NAS 端存在未知清理
@@ -367,7 +378,7 @@ def migrate_year(db_path: Path, keep_fullbak: bool, throttle: bool = True) -> di
             ncon.execute("INSERT OR REPLACE INTO progress VALUES('done',?)", (o_done[0],))
         ncon.execute(
             "INSERT OR REPLACE INTO progress VALUES('blob_migrated',?)",
-            (f"{blob_bytes}|{BLOB_ROOT}|{time.strftime('%Y-%m-%d %H:%M:%S')}",),
+            (f"{blob_bytes}|{root}|{time.strftime('%Y-%m-%d %H:%M:%S')}",),
         )
         ncon.commit()
         ncon.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -428,8 +439,13 @@ def main():
     if not DB_DIR.exists():
         print(f"❌ 库目录不存在: {DB_DIR}")
         sys.exit(1)
-    if not BLOB_ROOT.parent.exists():
-        print(f"❌ NAS 未挂载: {BLOB_ROOT.parent}")
+    try:
+        root = blob_root()
+    except RuntimeError as exc:
+        print(f"❌ {exc}")
+        sys.exit(1)
+    if not root.parent.exists():
+        print(f"❌ NAS 未挂载: {root.parent}")
         sys.exit(1)
 
     dbs = sorted(DB_DIR.glob("judgments_*.db"))
