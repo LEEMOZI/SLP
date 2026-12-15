@@ -1,4 +1,16 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  IconBookMarked,
+  IconCheck,
+  IconClock,
+  IconFileText,
+  IconHelp,
+  IconInfo,
+  IconScale,
+  IconShield,
+  IconSparkles,
+  IconTable,
+} from './icons';
 import type {
   WorkspaceAgentStructuredResult,
   WorkspaceAgentStructuredSource,
@@ -40,6 +52,33 @@ function sourceTitle(source: WorkspaceAgentStructuredSource): string {
     [source.law_name, source.article].filter(Boolean).join(' ') ||
     '未命名来源'
   );
+}
+
+type HeadingTone = 'accent' | 'danger' | 'warning' | 'success' | 'muted';
+
+function HeadingIcon({ icon, tone = 'accent' }: { icon: ReactNode; tone?: HeadingTone }) {
+  return (
+    <span className={`structured-heading-icon tone-${tone}`} aria-hidden="true">
+      {icon}
+    </span>
+  );
+}
+
+function sectionHeadingIcon(heading: string): { icon: ReactNode; tone: HeadingTone } {
+  const text = heading || '';
+  if (/结论|总结|概述|摘要|立场|总评/.test(text)) {
+    return { icon: <IconSparkles size={14} />, tone: 'accent' };
+  }
+  if (/风险|违约|责任|赔偿|解除|终止|合规/.test(text)) {
+    return { icon: <IconShield size={14} />, tone: 'warning' };
+  }
+  if (/争议|管辖|诉讼|仲裁|法律|效力/.test(text)) {
+    return { icon: <IconScale size={14} />, tone: 'accent' };
+  }
+  if (/付款|结算|金额|费用|价款|发票|税务|资金/.test(text)) {
+    return { icon: <IconFileText size={14} />, tone: 'accent' };
+  }
+  return { icon: <IconFileText size={14} />, tone: 'muted' };
 }
 
 export default function StructuredAgentResult({ result, idPrefix }: Props) {
@@ -153,7 +192,10 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
       {resultOpen && (
       <div className="structured-result-content">
       <header className="structured-result-head">
-        <h3>{result.title}</h3>
+        <div className="structured-result-title-row">
+          <HeadingIcon icon={<IconFileText size={15} />} />
+          <h3>{result.title}</h3>
+        </div>
         <p>{renderCitationText(result.summary)}</p>
         <div className="structured-result-badges">
           {result.confidence && (
@@ -171,7 +213,10 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
       {(conclusions.length > 0 || result.overall_risk) && (
         <section className="structured-conclusions" id={conclusionsId} aria-label="核心结论">
           <div className="structured-conclusions-head">
-            <h4>核心结论</h4>
+            <h4>
+              <HeadingIcon icon={<IconSparkles size={14} />} />
+              <span>核心结论</span>
+            </h4>
             {result.overall_risk && (
               <span className={`structured-risk-badge risk-${riskTone(result.overall_risk)}`}>
                 总体风险：{result.overall_risk}
@@ -193,7 +238,10 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
           className="structured-section structured-visual structured-contract-risks"
           id={contractRisksId}
         >
-          <h4>合同风险与修订意见表</h4>
+          <h4>
+            <HeadingIcon icon={<IconShield size={14} />} tone="danger" />
+            <span>合同风险与修订意见表</span>
+          </h4>
           <div className="structured-table-wrap">
             <table className="structured-table structured-risk-table">
               <thead>
@@ -231,13 +279,18 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
         </section>
       )}
 
-      {sections.map((section, index) => (
+      {sections.map((section, index) => {
+        const headingIcon = sectionHeadingIcon(section.heading);
+        return (
         <section
           className="structured-section"
           id={sectionId(index)}
           key={`${section.heading}-${index}`}
         >
-          <h4>{section.heading}</h4>
+          <h4>
+            <HeadingIcon icon={headingIcon.icon} tone={headingIcon.tone} />
+            <span>{section.heading}</span>
+          </h4>
           {section.content && (
             <div className="structured-paragraphs">
               {section.content
@@ -259,7 +312,8 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
             </ul>
           )}
         </section>
-      ))}
+        );
+      })}
 
       {visibleTables.map((table, index) => (
           <section
@@ -267,7 +321,10 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
             id={tableId(index)}
             key={`table-${index}`}
           >
-            <h4>{table.title || `对比表 ${index + 1}`}</h4>
+            <h4>
+              <HeadingIcon icon={<IconTable size={14} />} />
+              <span>{table.title || `对比表 ${index + 1}`}</span>
+            </h4>
             <div className="structured-table-wrap">
               <table className="structured-table">
                 <thead>
@@ -298,7 +355,10 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
 
       {timeline.length > 0 && (
         <section className="structured-section structured-visual" id={timelineId}>
-          <h4>时间线</h4>
+          <h4>
+            <HeadingIcon icon={<IconClock size={14} />} />
+            <span>时间线</span>
+          </h4>
           <ol className="structured-timeline">
             {timeline.map((item, index) => (
               <li key={`${item.title}-${index}`}>
@@ -316,7 +376,10 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
 
       {sources.length > 0 && (
         <section className="structured-section structured-sources" id={sourcesId}>
-          <h4>引用来源（{sources.length}）</h4>
+          <h4>
+            <HeadingIcon icon={<IconBookMarked size={14} />} tone="muted" />
+            <span>引用来源（{sources.length}）</span>
+          </h4>
           <div className="structured-source-links">
             {sources.map((source, index) => {
               const handle = (source.handle || `S${index + 1}`).trim();
@@ -341,7 +404,10 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
 
       {nextActions.length > 0 && (
         <section className="structured-section structured-actions" id={actionsId}>
-          <h4>下一步建议</h4>
+          <h4>
+            <HeadingIcon icon={<IconCheck size={14} />} tone="success" />
+            <span>下一步建议</span>
+          </h4>
           <ol>
             {nextActions.map((action, index) => (
               <li key={`${action}-${index}`}>{action}</li>
@@ -352,7 +418,10 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
 
       {unresolved.length > 0 && (
         <section className="structured-section structured-unresolved" id={unresolvedId}>
-          <h4>待核实事项</h4>
+          <h4>
+            <HeadingIcon icon={<IconHelp size={14} />} tone="warning" />
+            <span>待核实事项</span>
+          </h4>
           <ul>
             {unresolved.map((item, index) => (
               <li key={`${item}-${index}`}>{item}</li>
@@ -363,7 +432,10 @@ export default function StructuredAgentResult({ result, idPrefix }: Props) {
 
       {warnings.length > 0 && (
         <section className="structured-section structured-warnings" id={warningsId}>
-          <h4>执行提示</h4>
+          <h4>
+            <HeadingIcon icon={<IconInfo size={14} />} tone="warning" />
+            <span>执行提示</span>
+          </h4>
           <ul>
             {warnings.map((item, index) => (
               <li key={`${item}-${index}`}>{item}</li>
