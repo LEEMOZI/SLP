@@ -152,6 +152,32 @@ def test_attachment_upload_notes_unsupported_type(client):
     assert "暂不支持" in response.json()["text"]
 
 
+def test_attachment_upload_extracts_legacy_doc(client, monkeypatch):
+    captured = {}
+
+    class _Result:
+        returncode = 0
+        stdout = "合同正文".encode()
+        stderr = b""
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["input"] = kwargs["input"]
+        return _Result()
+
+    monkeypatch.setattr(module.shutil, "which", lambda _name: "/usr/bin/textutil")
+    monkeypatch.setattr(module.subprocess, "run", fake_run)
+
+    response = client.post(
+        "/api/help/attachments",
+        files={"file": ("contract.doc", b"\xd0\xcf\x11\xe0legacy", "application/msword")},
+    )
+    assert response.status_code == 200
+    assert response.json()["text"] == "合同正文"
+    assert "-stdin" in captured["command"]
+    assert captured["input"] == b"\xd0\xcf\x11\xe0legacy"
+
+
 def test_model_failure_returns_503(client, monkeypatch):
     class _Client:
         async def __aenter__(self):

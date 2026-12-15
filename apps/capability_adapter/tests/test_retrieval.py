@@ -126,3 +126,14 @@ def test_retrieval_failure_is_structured_and_does_not_leak_exception_details():
     assert body["error"]["code"] == "retrieval_failed"
     assert "/private" not in json.dumps(body)
     assert "secret" not in json.dumps(body)
+
+
+def test_default_retriever_falls_back_to_http_when_local_source_missing(monkeypatch, tmp_path):
+    from apps.capability_adapter import retrieval
+
+    monkeypatch.delenv("SLP_LAW_SEARCH_URL", raising=False)
+    monkeypatch.setattr(retrieval, "_DEFAULT_RETRIEVER", None)
+    monkeypatch.setattr(retrieval, "_local_law_root", lambda: tmp_path)
+
+    retriever = retrieval.get_default_retriever()
+    assert type(retriever).__name__ == "HTTPRetriever"

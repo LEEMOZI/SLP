@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import io
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +56,45 @@ class HelpAssistantError(Exception):
         self.status_code = status_code
 
 
+def _extract_docx_text(content: bytes) -> str:
+    try:
+        import docx
+
+        document = docx.Document(io.BytesIO(content))
+        parts = [paragraph.text for paragraph in document.paragraphs]
+        for table in document.tables:
+            for row in table.rows:
+                parts.append(" | ".join(cell.text for cell in row.cells))
+        return "\n".join(parts)
+    except Exception as error:  # noqa: BLE001
+        raise HelpAssistantError(f"DOCX 读取失败：{error}", status_code=400) from error
+
+
+def _extract_legacy_doc_text(filename: str, content: bytes) -> str:
+    textutil = shutil.which("textutil")
+    if not textutil and Path("/usr/bin/textutil").exists():
+        textutil = "/usr/bin/textutil"
+    if not textutil:
+        raise HelpAssistantError(
+            f"{filename}：当前系统无法解析旧版 .doc，请另存为 .docx 或 PDF 后重新上传",
+            status_code=400,
+        )
+    try:
+        result = subprocess.run(
+            [textutil, "-convert", "txt", "-stdout", "-stdin"],
+            input=content,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise HelpAssistantError(f"DOC 读取失败：{error}", status_code=400) from error
+    if result.returncode != 0:
+        detail = result.stderr.decode("utf-8", errors="replace").strip() or "textutil 转换失败"
+        raise HelpAssistantError(f"DOC 读取失败：{detail}", status_code=400)
+    return result.stdout.decode("utf-8", errors="replace")
+
+
 def extract_attachment_text(filename: str, content: bytes) -> str:
     """从上传文件提取可读文本；不支持的类型只保留文件名说明。"""
     suffix = Path(filename).suffix.lower()
@@ -68,18 +109,10 @@ def extract_attachment_text(filename: str, content: bytes) -> str:
             text = "\n".join((document[index].get_textpage().get_text_range() or "") for index in range(len(document)))
         except Exception as error:  # noqa: BLE001 - 第三方解析异常统一转为可读错误
             raise HelpAssistantError(f"PDF 读取失败：{error}", status_code=400) from error
-    elif suffix == ".docx":
-        try:
-            import docx
-
-            document = docx.Document(io.BytesIO(content))
-            parts = [paragraph.text for paragraph in document.paragraphs]
-            for table in document.tables:
-                for row in table.rows:
-                    parts.append(" | ".join(cell.text for cell in row.cells))
-            text = "\n".join(parts)
-        except Exception as error:  # noqa: BLE001
-            raise HelpAssistantError(f"DOCX 读取失败：{error}", status_code=400) from error
+    elif suffix == ".docx" or (suffix == ".doc" and content.startswith(b"PK")):
+        text = _extract_docx_text(content)
+    elif suffix == ".doc":
+        text = _extract_legacy_doc_text(filename, content)
     else:
         return f"（{filename}：该格式暂不支持文本提取，仅记录文件名）"
 

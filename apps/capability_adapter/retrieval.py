@@ -26,14 +26,19 @@ def _load_token(token_file: str) -> str | None:
         return None
 
 
+def _local_law_root() -> Path:
+    return Path(__file__).resolve().parents[2] / "MCP" / "law-search"
+
+
 def get_default_retriever() -> Any:
     global _DEFAULT_RETRIEVER
     if _DEFAULT_RETRIEVER is None:
         with _RETRIEVER_LOCK:
             if _DEFAULT_RETRIEVER is None:
-                # 检查是否使用 HTTP 模式（通过环境变量）
+                # 显式配置 HTTP 地址，或打包后本地源码目录不存在时，走 HTTP 模式
                 law_url = os.environ.get("SLP_LAW_SEARCH_URL")
-                if law_url:
+                law_root_path = _local_law_root()
+                if law_url or not (law_root_path / "core").exists():
                     # HTTP 模式：返回 HTTP retriever
                     try:
                         from .http_retriever import HTTPRetriever
@@ -49,7 +54,7 @@ def get_default_retriever() -> Any:
                     _DEFAULT_RETRIEVER = HTTPRetriever()
                 else:
                     # 本地模式：进程内 import
-                    law_root = str(Path(__file__).resolve().parents[2] / "MCP" / "law-search")
+                    law_root = str(law_root_path)
                     if law_root not in sys.path:
                         sys.path.insert(0, law_root)
                     from core.retrieval_service import get_retriever
