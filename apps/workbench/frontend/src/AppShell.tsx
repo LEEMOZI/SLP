@@ -22,10 +22,10 @@ export default function AppShell({
 }: AppShellProps) {
   return (
     <div className={`app-shell ${className}`}>
+      {topbar}
       <div className="app-shell-body">
         {sidebar}
         <div className="app-shell-main">
-          {topbar}
           <div className="app-body">
             <main className="app-shell-content">{children}</main>
             {rightPane}

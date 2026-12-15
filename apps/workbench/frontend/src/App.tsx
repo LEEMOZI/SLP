@@ -47,6 +47,8 @@ import type {
 } from './types';
 import type { AgentId } from './agents';
 
+let newTabSequence = 0;
+
 export default function App() {
   const [cases, setCases] = useState<CaseItem[]>([]);
   const [selectedCase, setSelectedCase] = useState<CaseItem | null>(null);
@@ -118,13 +120,27 @@ export default function App() {
   }, [view]);
 
   useEffect(() => {
-    const active = tabs.find(tab => tab.view === view);
-    if (active && active.id !== activeTabId) setActiveTabId(active.id);
+    const active = tabs.find(tab => tab.id === activeTabId);
+    if (active && active.view === view) return;
+    const matching = tabs.find(tab => tab.view === view);
+    if (matching && matching.id !== activeTabId) setActiveTabId(matching.id);
   }, [view, tabs, activeTabId]);
 
   function activateTab(tab: WorkspaceTab) {
     setActiveTabId(tab.id);
     if (tab.view !== view) setView(tab.view);
+  }
+
+  function addTab() {
+    newTabSequence += 1;
+    const tab: WorkspaceTab = {
+      id: `tab-${Date.now()}-${newTabSequence}`,
+      view: 'overview',
+      title: viewTitle('overview'),
+    };
+    setTabs(current => [...current, tab]);
+    setActiveTabId(tab.id);
+    setView('overview');
   }
 
   function closeTab(tabId: string) {
@@ -788,6 +804,7 @@ export default function App() {
           activeTabId={activeTabId}
           onActivate={activateTab}
           onClose={closeTab}
+          onAdd={addTab}
         />
       }
       statusbar={

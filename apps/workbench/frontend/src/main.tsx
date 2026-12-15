@@ -10,6 +10,7 @@ import './theme.css';
 
 async function bootstrap() {
   if (isTauri()) {
+    document.documentElement.classList.add('is-tauri');
     try {
       const saved = await invoke<{ mode?: string; remoteBase?: string; token?: string } | null>(
         'read_connection_config',

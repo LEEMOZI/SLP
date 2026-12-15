@@ -91,7 +91,7 @@ test.describe('最近案件', () => {
     await row.locator('.case-pin-btn').click();
     await expect(row.locator('.case-pin-btn')).toHaveClass(/active/);
 
-    await page.getByRole('button', { name: '返回概览' }).click();
+    await page.locator('.window-tab', { hasText: '概览' }).click();
     await expect(page.locator('.home-pinned-chip', { hasText: name })).toBeVisible();
   });
 });

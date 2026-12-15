@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import appIcon from '../src-tauri/icons/icon-128x128@2x.png';
 import './SidebarV2.css';
 
 export interface NavItem {
@@ -154,17 +153,6 @@ export default function SidebarV2({
         className={`sidebar-v2-primary ${primaryExpanded ? 'expanded' : ''}`}
         style={{ width: primaryWidth, flexBasis: primaryWidth }}
       >
-        <button
-          className="sidebar-v2-brand"
-          type="button"
-          onClick={() => onNavigate('overview')}
-          title="返回概览"
-          aria-label="返回概览"
-        >
-          <img src={appIcon} alt="SLP" className="sidebar-v2-logo" />
-          <span className="sidebar-v2-brand-name">SLP</span>
-        </button>
-
         <nav className="sidebar-v2-nav">
           {primaryItems.filter(item => !item.pinned).map(item => (
             <div

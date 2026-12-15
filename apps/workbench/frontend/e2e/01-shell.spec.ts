@@ -71,14 +71,20 @@ test.describe('应用外壳', () => {
     await expect(page.locator('.sidebar-v2-secondary-icon')).toHaveCount(8);
   });
 
-  test('左上角应用图标点击回到概览', async ({ page }) => {
+  test('去掉左上角 APP 图标，顶栏横跨侧栏上方', async ({ page }) => {
     await page.goto('/');
-    await page.locator('.sidebar-v2-nav-item[data-label="工具"]').click();
-    await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(1);
+    await expect(page.locator('.sidebar-v2-brand')).toHaveCount(0);
+    await expect(page.locator('.sidebar-v2-logo')).toHaveCount(0);
 
-    await page.getByRole('button', { name: '返回概览' }).click();
-    await expect(page.locator('.home-overview')).toBeVisible();
-    await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
+    const tabs = await page.locator('.window-tabs').boundingBox();
+    const primary = await page.locator('.sidebar-v2-primary').boundingBox();
+    const viewport = page.viewportSize();
+    expect(tabs).not.toBeNull();
+    expect(primary).not.toBeNull();
+    expect(viewport).not.toBeNull();
+    expect(Math.abs(tabs!.x)).toBeLessThanOrEqual(1);
+    expect(Math.round(tabs!.width)).toBe(viewport!.width);
+    expect(primary!.y).toBeGreaterThanOrEqual(tabs!.y + tabs!.height - 1);
   });
 
   test('未选案件时仍可进入 Agent 工作区', async ({ page }) => {
@@ -139,6 +145,28 @@ test.describe('布局细节', () => {
     await expect(page.locator('.files-main')).toBeVisible();
     await expect(page.locator('.window-tab')).toHaveCount(2);
     await expect(page.locator('.window-tab.active')).toContainText('文件');
+
+    await page.locator('.window-tab.active .window-tab-close').click();
+    await expect(page.locator('.window-tab')).toHaveCount(1);
+    await expect(page.locator('.window-tab.active')).toContainText('概览');
+    await expect(page.locator('.home-overview')).toBeVisible();
+  });
+
+  test('标签栏 + 按钮紧跟标签页，点击新增概览标签页', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.window-tab')).toHaveCount(1);
+    await expect(page.locator('.window-tab-add')).toBeVisible();
+
+    const firstTab = await page.locator('.window-tab').last().boundingBox();
+    const addButton = await page.locator('.window-tab-add').boundingBox();
+    expect(firstTab).not.toBeNull();
+    expect(addButton).not.toBeNull();
+    expect(addButton!.x).toBeGreaterThan(firstTab!.x + firstTab!.width - 1);
+
+    await page.locator('.window-tab-add').click();
+    await expect(page.locator('.window-tab')).toHaveCount(2);
+    await expect(page.locator('.window-tab.active')).toContainText('概览');
+    await expect(page.locator('.home-overview')).toBeVisible();
 
     await page.locator('.window-tab.active .window-tab-close').click();
     await expect(page.locator('.window-tab')).toHaveCount(1);

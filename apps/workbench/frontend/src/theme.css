@@ -53,11 +53,6 @@ body {
   border-right-color: #e8eaee;
 }
 
-.sidebar-v2-logo {
-  filter: none;
-  border-radius: 10px;
-}
-
 .sidebar-v2-nav-item {
   border-radius: 10px;
   color: #6b7280;

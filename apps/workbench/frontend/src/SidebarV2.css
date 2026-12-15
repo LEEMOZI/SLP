@@ -24,38 +24,6 @@
   border-right: 1px solid #E8EAEE;
 }
 
-.sidebar-v2-brand {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  align-self: center;
-  gap: 5px;
-  padding: 0 6px 20px;
-  border: none;
-  background: transparent;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.sidebar-v2-brand:hover {
-  opacity: 0.88;
-}
-
-.sidebar-v2-brand:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px #C7D2FE;
-}
-
-.sidebar-v2-logo {
-  width: 38px;
-  height: 38px;
-  display: block;
-  border-radius: 9px;
-  background: #FFFFFF;
-  object-fit: cover;
-  filter: contrast(1.22) saturate(1.18);
-}
-
 .sidebar-v2-nav {
   display: flex;
   flex-direction: column;
@@ -472,23 +440,6 @@
 .sidebar-v2-primary.expanded .sidebar-v2-badge {
   position: static;
   margin-left: auto;
-}
-
-.sidebar-v2-primary.expanded .sidebar-v2-brand {
-  align-self: flex-start;
-  padding: 0 6px 16px;
-}
-
-.sidebar-v2-brand-name {
-  display: none;
-  color: #111827;
-  font-size: 15px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.sidebar-v2-primary.expanded .sidebar-v2-brand-name {
-  display: block;
 }
 
 .sidebar-v2-resizer {
