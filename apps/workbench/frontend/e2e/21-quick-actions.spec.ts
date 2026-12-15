@@ -415,7 +415,24 @@ test.describe('常用功能', () => {
     await mockAgentChat(page, {
       conclusions: ['付款条款存在资金风险', '违约责任需要调整'],
       overall_risk: '高危',
-      sections: [{ heading: '结论', content: '模拟 Agent 回复 [S1]', points: [] }],
+      sections: [
+        { heading: '结论', content: '模拟 Agent 回复 [S1]', points: ['重点核对付款节点', '统一三方表述'] },
+        {
+          heading: '付款与结算条款',
+          content: '预付款比例过高，建议改为分期支付并绑定验收节点，同时明确发票开具与结算周期。',
+          points: ['签约后支付 30%', '验收合格后支付 70%'],
+        },
+        {
+          heading: '违约责任与解除条款',
+          content: '违约金比例偏高，建议设置累计上限并明确解除通知程序及异议期限。',
+          points: ['违约金累计不超过合同总额的 20%', '解除通知应书面送达'],
+        },
+        {
+          heading: '争议解决与签署建议',
+          content: '建议补充管辖法院约定、通知送达地址条款，并统一三方签署主体名称。',
+          points: [],
+        },
+      ],
       sources: [
         {
           handle: 'S1',
@@ -465,6 +482,25 @@ test.describe('常用功能', () => {
     await expect(page.locator('.structured-toc-tree')).toContainText('详细分析');
     await expect(page.locator('.structured-toc-tree')).toContainText('结论');
     await expect(page.locator('.structured-toc-tree')).toContainText('引用来源（1）');
+
+    // 滚动右侧内容时目录树自动高亮对应条目
+    await page
+      .locator('.agent-chat-scroll')
+      .evaluate(element => {
+        element.scrollTop = element.scrollHeight;
+      });
+    await expect(
+      page.locator('.structured-toc-item.active', { hasText: '引用来源（1）' }),
+    ).toBeVisible();
+    await page
+      .locator('.agent-chat-scroll')
+      .evaluate(element => {
+        element.scrollTop = 0;
+      });
+    await expect(
+      page.locator('.structured-toc-item.active', { hasText: '核心结论' }),
+    ).toBeVisible();
+
     await page.locator('.structured-toc-item', { hasText: '合同风险与修订意见表' }).click();
     await expect(
       page.locator('.structured-toc-item.active', { hasText: '合同风险与修订意见表' }),

@@ -112,6 +112,8 @@ export default function AgentChatPage({ session, onBack }: Props) {
   const started = useRef(false);
   const mounted = useRef(true);
   const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const spyLockRef = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -138,8 +140,65 @@ export default function AgentChatPage({ session, onBack }: Props) {
         latestStructuredEntry?.message.structured,
         latestStructuredEntry ? `agent-result-${latestStructuredEntry.index}` : '',
       );
+  const outlineIds: string[] = [];
+  const seenOutlineIds = new Set<string>();
+  for (const item of outlineItems) {
+    for (const id of [item.id, ...(item.children || []).map(child => child.id)]) {
+      if (seenOutlineIds.has(id)) continue;
+      seenOutlineIds.add(id);
+      outlineIds.push(id);
+    }
+  }
+  const outlineIdsKey = outlineIds.join('|');
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container || !outlineIdsKey) return;
+    const ids = outlineIdsKey.split('|');
+    let raf = 0;
+    const updateActive = () => {
+      if (Date.now() < spyLockRef.current) return;
+      if (
+        container.scrollHeight > container.clientHeight + 4 &&
+        container.scrollTop + container.clientHeight >= container.scrollHeight - 6
+      ) {
+        setActiveOutlineId(prev => (prev === ids[ids.length - 1] ? prev : ids[ids.length - 1]));
+        return;
+      }
+      const containerRect = container.getBoundingClientRect();
+      const threshold = containerRect.top + Math.min(120, containerRect.height * 0.25);
+      let current = ids[0];
+      let matched = false;
+      for (const id of ids) {
+        const element = document.getElementById(id);
+        if (!element || !container.contains(element)) continue;
+        const rect = element.getBoundingClientRect();
+        if (rect.top <= threshold) {
+          current = id;
+          matched = true;
+        } else if (matched) {
+          break;
+        }
+      }
+      setActiveOutlineId(prev => (prev === current ? prev : current));
+    };
+    const onScroll = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        updateActive();
+      });
+    };
+    updateActive();
+    container.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      container.removeEventListener('scroll', onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [outlineIdsKey]);
 
   function jumpToOutline(id: string) {
+    spyLockRef.current = Date.now() + 700;
     setActiveOutlineId(id);
     const target = document.getElementById(id);
     if (target) {
@@ -432,7 +491,7 @@ export default function AgentChatPage({ session, onBack }: Props) {
             )}
           </aside>
         )}
-      <div className="agent-chat-scroll">
+      <div className="agent-chat-scroll" ref={scrollRef}>
         {messages.length === 0 && (
           <div className="agent-chat-empty">
             <strong>Agent 已就绪</strong>

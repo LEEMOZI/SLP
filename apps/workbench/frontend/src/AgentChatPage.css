@@ -87,7 +87,7 @@
 }
 
 .agent-chat-body.has-outline.outline-expanded .agent-chat-scroll {
-  padding-left: 232px;
+  padding-left: 220px;
 }
 
 .agent-chat-scroll {
@@ -480,27 +480,31 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 9px;
-  padding: 10px 4px;
-  border: 1px solid var(--t-border-soft);
-  border-radius: 999px;
-  background: var(--t-surface-0);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+  gap: 8px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .structured-toc-line-button {
-  width: 26px;
+  width: 28px;
   height: 18px;
   display: grid;
   place-items: center;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: 999px;
   background: transparent;
+  opacity: 0.58;
   cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
-.structured-toc-line-button:hover {
+.structured-toc-line-button:hover,
+.structured-toc-line-button.active {
+  opacity: 1;
   background: var(--t-accent-soft);
 }
 
@@ -509,34 +513,35 @@
   width: 12px;
   height: 2px;
   border-radius: 2px;
-  background: var(--t-border-strong);
+  background: var(--t-text-muted);
   transition: width 0.15s ease, background-color 0.15s ease;
 }
 
 .structured-toc-line-button:hover .structured-toc-line,
 .structured-toc-line-button.active .structured-toc-line {
-  width: 15px;
+  width: 16px;
   background: var(--t-accent-text);
 }
 
 .structured-toc.expanded {
-  width: 196px;
+  width: 184px;
   overflow-y: auto;
-  padding: 8px;
-  border: 1px solid var(--t-border);
-  border-radius: 10px;
+  padding: 6px;
+  border: 1px solid var(--t-border-soft);
+  border-radius: 9px;
   background: var(--t-surface-0);
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
 }
 
 .structured-toc-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 4px 6px;
+  padding: 2px 4px 4px;
   color: var(--t-text-muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .structured-toc-collapse {
@@ -632,7 +637,7 @@
   }
 
   .agent-chat-body.has-outline.outline-expanded .agent-chat-scroll {
-    padding-left: 204px;
+    padding-left: 194px;
   }
 }
 
