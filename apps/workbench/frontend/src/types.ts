@@ -929,13 +929,26 @@ export interface WorkspaceAgentTimelineItem {
   description?: string;
 }
 
+export interface WorkspaceAgentContractRisk {
+  clause: string;
+  original?: string;
+  risk_level?: '高危' | '中等' | '提示' | string;
+  risk: string;
+  suggestion: string;
+  replacement?: string;
+  basis?: string;
+}
+
 export interface WorkspaceAgentStructuredResult {
   schema_version?: string;
   agent_id?: string;
   title: string;
   summary: string;
+  conclusions?: string[];
+  overall_risk?: string | null;
   sections?: WorkspaceAgentStructuredSection[];
   tables?: WorkspaceAgentStructuredTable[];
+  contract_risks?: WorkspaceAgentContractRisk[];
   timeline?: WorkspaceAgentTimelineItem[];
   sources?: WorkspaceAgentStructuredSource[];
   used_sources?: string[];

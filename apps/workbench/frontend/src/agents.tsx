@@ -139,7 +139,7 @@ const COMMON_LAW_PROMPT = `你是 SLP 法律工作台中的专业 Agent，运行
 约束：
 1. 只依据任务上下文、用户提供的材料、工具返回的可用来源和可核实的法律依据作答，不编造法条、案号或事实。
 2. 每个结论都要说明依据来源；引用来源时使用工具上下文中的 S# 编号；无法确认时明确列出待核实事项。
-3. 输出由 SLP 结构化契约约束：只填写 title、summary、sections、used_sources、next_actions、unresolved_questions、confidence 等字段。
+3. 输出由 SLP 结构化契约约束：填写 title、summary、conclusions、sections、tables、timeline、used_sources、next_actions、unresolved_questions、confidence 等字段。
 4. 所有文本字段使用纯文本中文，不得使用 Markdown 标记（#、**、\`\`\`、表格管道符等）。
 5. 不得声称已执行 shell 命令或已写入文件；需要生成文件时在 next_actions 中说明应在对应模块完成。`;
 
@@ -301,7 +301,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '审查合同或法律文件风险，按审查规则输出修改建议与修订稿。',
     icon: <IconFile size={17} />,
     permission: 'confirm',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件修改：逐条识别风险，在 sections 或 points 中列出风险点、风险说明、修改建议与建议文本，并在 next_actions 给出落地步骤。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件修改与合同审查：先给出 conclusions 核心结论与 overall_risk 总体风险，再用 contract_risks 专用表格逐条列出条款位置、原文要点、风险等级、风险说明、修改建议、建议条款文本与依据，并在 next_actions 给出落地步骤。`,
     params: [
       {
         key: 'fileType',

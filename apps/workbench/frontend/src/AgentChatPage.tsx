@@ -63,6 +63,15 @@ function extractStructuredResult(
 function historyContent(message: AgentMessage): string {
   if (!message.structured) return message.content;
   const lines = [message.structured.title, message.structured.summary];
+  for (const conclusion of message.structured.conclusions || []) {
+    lines.push(`核心结论：${conclusion}`);
+  }
+  if (message.structured.overall_risk) lines.push(`总体风险：${message.structured.overall_risk}`);
+  for (const risk of message.structured.contract_risks || []) {
+    lines.push(
+      `合同风险（${risk.risk_level || '提示'}）${risk.clause}：${risk.risk}；修改建议：${risk.suggestion}`,
+    );
+  }
   for (const section of message.structured.sections || []) {
     lines.push(section.heading);
     if (section.content) lines.push(section.content);

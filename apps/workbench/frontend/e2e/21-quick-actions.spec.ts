@@ -16,7 +16,7 @@ async function selectQuick(page: Page, label: string) {
   await expect(page.locator('.quick-folder-body h4')).toHaveText(label);
 }
 
-async function mockAgentChat(page: Page) {
+async function mockAgentChat(page: Page, resultOverrides: Record<string, unknown> = {}) {
   let sequence = 0;
   await page.route('**/api/agent-workspace/run', async route => {
     sequence += 1;
@@ -45,6 +45,7 @@ async function mockAgentChat(page: Page) {
             confidence: 'medium',
             actual_model: 'test-model',
             structured_mode: 'prompt',
+            ...resultOverrides,
           },
         },
         events: [{ id: 1, sequence: 1, type: 'run_completed', message: '任务完成', payload: {} }],
@@ -410,8 +411,22 @@ test.describe('常用功能', () => {
     await expect(userMessage).not.toContainText('咨询问题：');
   });
 
-  test('文件修改：执行后进入文件修改 Agent 会话', async ({ page }) => {
-    await mockAgentChat(page);
+  test('文件修改：展示核心结论卡与合同审查专用风险表', async ({ page }) => {
+    await mockAgentChat(page, {
+      conclusions: ['付款条款存在资金风险', '违约责任需要调整'],
+      overall_risk: '高危',
+      contract_risks: [
+        {
+          clause: '第4.1条 付款',
+          original: '签约后支付全部合同款',
+          risk_level: '高危',
+          risk: '预付款比例过高',
+          suggestion: '改为分期支付',
+          replacement: '签约后支付30%，验收后支付70%',
+          basis: 'S1',
+        },
+      ],
+    });
     await page.goto('/');
     await runQuick(page, '文件修改', '违约责任与解除条件');
 
@@ -419,6 +434,14 @@ test.describe('常用功能', () => {
     const userMessage = page.locator('.agent-chat-message.user .agent-chat-bubble').first();
     await expect(userMessage).toContainText('违约责任与解除条件');
     await expect(userMessage).not.toContainText('审查重点：');
+    await expect(page.locator('.structured-conclusions')).toContainText('核心结论');
+    await expect(page.locator('.structured-conclusions')).toContainText('总体风险：高危');
+    await expect(page.locator('.structured-conclusions')).toContainText('付款条款存在资金风险');
+    await expect(page.locator('.structured-contract-risks h4')).toHaveText('合同风险与修订意见表');
+    await expect(page.locator('.structured-risk-table')).toContainText('第4.1条 付款');
+    await expect(page.locator('.structured-risk-table')).toContainText('修改建议');
+    await expect(page.locator('.structured-risk-table')).toContainText('建议条款文本');
+    await expect(page.locator('.structured-risk-table .structured-risk-badge')).toHaveText('高危');
   });
 
   test('材料分析：执行后进入材料分析 Agent 会话', async ({ page }) => {

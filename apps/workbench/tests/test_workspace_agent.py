@@ -20,6 +20,7 @@ def structured_payload():
         "schema_version": "2026-12-15.1",
         "title": "违法解除劳动合同赔偿标准检索报告",
         "summary": "依据检索到的法律依据形成结构化结论。",
+        "conclusions": ["违法解除劳动合同应支付二倍赔偿金 [S1]"],
         "sections": [
             {
                 "heading": "核心结论",
@@ -43,9 +44,10 @@ def structured_payload():
 
 
 class WorkspaceGateway:
-    def __init__(self):
+    def __init__(self, structured_data=None):
         self.search_calls = []
         self.structured_calls = []
+        self.structured_data = structured_data
 
     async def search(self, source, payload):
         self.search_calls.append((source, payload))
@@ -82,7 +84,7 @@ class WorkspaceGateway:
         self.structured_calls.append(payload)
         return {
             "ok": True,
-            "data": structured_payload(),
+            "data": self.structured_data or structured_payload(),
             "mode": payload.get("mode", "prompt"),
             "actual_model": payload.get("model") or "fake-model",
         }
@@ -183,9 +185,11 @@ def test_workspace_agent_runs_tools_and_structured_output(tmp_path):
         assert "S2｜law" in structured_call["messages"][-1]["content"]
         assert "tables" in structured_call["messages"][0]["content"]
         assert "flowchart" not in structured_call["messages"][0]["content"]
+        assert "合同审查专用表格与核心结论要求" not in structured_call["messages"][0]["content"]
 
         result = run.result or {}
         assert result["title"] == "违法解除劳动合同赔偿标准检索报告"
+        assert result["conclusions"] == ["违法解除劳动合同应支付二倍赔偿金 [S1]"]
         assert result["sections"][0]["heading"] == "核心结论"
         assert result["tables"][0]["columns"] == ["情形", "赔偿倍数"]
         assert result["tables"][0]["rows"] == [["违法解除", "2 倍"]]
@@ -197,6 +201,67 @@ def test_workspace_agent_runs_tools_and_structured_output(tmp_path):
         assert result["sources"][0]["source_type"] == "material"
         assert result["actual_model"] == "qwen4-35b-a3b"
         assert run.state["section_count"] == 1
+
+    asyncio.run(scenario())
+
+
+def test_contract_revision_agent_uses_core_conclusions_and_contract_risk_table(tmp_path):
+    async def scenario():
+        payload = structured_payload()
+        payload.update(
+            {
+                "title": "合同审查报告",
+                "summary": "合同存在重大风险条款，建议修订后签署。",
+                "conclusions": ["付款条款存在资金安全风险", "违约金约定需调整", "建议补全争议解决条款"],
+                "overall_risk": "高危",
+                "contract_risks": [
+                    {
+                        "clause": "第4.1条 付款",
+                        "original": "签约后支付100%合同款",
+                        "risk_level": "中等",
+                        "risk": "预付款比例过高",
+                        "suggestion": "改为分期支付",
+                        "replacement": "签约后支付30%，验收后支付70%",
+                        "basis": "S1",
+                    },
+                    {
+                        "clause": "第8.2条 违约金",
+                        "original": "违约金为合同金额的50%",
+                        "risk_level": "高风险",
+                        "risk": "违约金过高，可能被调减",
+                        "suggestion": "降低违约金比例设置上限",
+                        "replacement": "违约金累计不超过合同总额的20%",
+                        "basis": "待核实",
+                    },
+                ],
+            }
+        )
+        gateway = WorkspaceGateway(structured_data=payload)
+        executor = _executor(tmp_path, gateway)
+        run_id = executor.start(
+            WorkspaceAgentRunRequest(
+                agent_id="revision",
+                agent_name="文件修改",
+                question="请执行「文件修改」Agent 任务。\n补充要求：审核这份合同并给出修订意见",
+                params={"fileType": "合同", "output": "修订稿+修订意见"},
+                knowledge="none",
+            )
+        )
+        run = await _wait_terminal(executor.store, run_id)
+        assert run.status == "completed", run.error
+        system_prompt = gateway.structured_calls[0]["messages"][0]["content"]
+        assert "合同审查专用表格与核心结论要求" in system_prompt
+        assert "contract_risks" in system_prompt
+        assert "overall_risk" in system_prompt
+
+        result = run.result or {}
+        assert result["conclusions"] == ["付款条款存在资金安全风险", "违约金约定需调整", "建议补全争议解决条款"]
+        assert result["overall_risk"] == "高危"
+        assert [item["risk_level"] for item in result["contract_risks"]] == ["高危", "中等"]
+        assert result["contract_risks"][0]["clause"] == "第8.2条 违约金"
+        assert result["contract_risks"][0]["replacement"] == "违约金累计不超过合同总额的20%"
+        assert run.state["contract_risk_count"] == 2
+        assert run.state["conclusion_count"] == 3
 
     asyncio.run(scenario())
 

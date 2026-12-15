@@ -17,9 +17,18 @@ const SOURCE_LABELS: Record<string, string> = {
   evidence: '证据',
 };
 
+function riskTone(level?: string | null): 'high' | 'medium' | 'low' {
+  const value = (level || '').trim();
+  if (value.includes('高')) return 'high';
+  if (value.includes('中')) return 'medium';
+  return 'low';
+}
+
 export default function StructuredAgentResult({ result }: Props) {
+  const conclusions = Array.isArray(result.conclusions) ? result.conclusions.filter(Boolean) : [];
   const sections = Array.isArray(result.sections) ? result.sections : [];
   const tables = Array.isArray(result.tables) ? result.tables : [];
+  const contractRisks = Array.isArray(result.contract_risks) ? result.contract_risks : [];
   const timeline = Array.isArray(result.timeline) ? result.timeline : [];
   const sources = Array.isArray(result.sources) ? result.sources : [];
   const nextActions = Array.isArray(result.next_actions) ? result.next_actions : [];
@@ -44,6 +53,66 @@ export default function StructuredAgentResult({ result }: Props) {
           )}
         </div>
       </header>
+
+      {(conclusions.length > 0 || result.overall_risk) && (
+        <section className="structured-conclusions" aria-label="核心结论">
+          <div className="structured-conclusions-head">
+            <h4>核心结论</h4>
+            {result.overall_risk && (
+              <span className={`structured-risk-badge risk-${riskTone(result.overall_risk)}`}>
+                总体风险：{result.overall_risk}
+              </span>
+            )}
+          </div>
+          {conclusions.length > 0 && (
+            <ol>
+              {conclusions.map((conclusion, index) => (
+                <li key={`${conclusion}-${index}`}>{conclusion}</li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
+
+      {contractRisks.length > 0 && (
+        <section className="structured-section structured-visual structured-contract-risks">
+          <h4>合同风险与修订意见表</h4>
+          <div className="structured-table-wrap">
+            <table className="structured-table structured-risk-table">
+              <thead>
+                <tr>
+                  <th>序号</th>
+                  <th>条款位置</th>
+                  <th>原文要点</th>
+                  <th>风险等级</th>
+                  <th>风险说明</th>
+                  <th>修改建议</th>
+                  <th>建议条款文本</th>
+                  <th>依据</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contractRisks.map((item, index) => (
+                  <tr key={`${item.clause}-${index}`}>
+                    <td className="structured-risk-index">{index + 1}</td>
+                    <td>{item.clause || '—'}</td>
+                    <td>{item.original || '—'}</td>
+                    <td>
+                      <span className={`structured-risk-badge risk-${riskTone(item.risk_level)}`}>
+                        {item.risk_level || '提示'}
+                      </span>
+                    </td>
+                    <td>{item.risk || '—'}</td>
+                    <td>{item.suggestion || '—'}</td>
+                    <td>{item.replacement || '—'}</td>
+                    <td>{item.basis || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {sections.map((section, index) => (
         <section className="structured-section" key={`${section.heading}-${index}`}>

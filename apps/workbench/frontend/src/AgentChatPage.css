@@ -441,6 +441,90 @@
 .structured-badge.confidence-medium { background: #fef3c7; color: #92400e; }
 .structured-badge.confidence-low { background: #fee2e2; color: #991b1b; }
 
+.structured-conclusions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #DCE5F0;
+  border-left: 3px solid #3D5A80;
+  border-radius: 10px;
+  background: #F8FAFC;
+}
+
+.structured-conclusions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.structured-conclusions-head h4 {
+  margin: 0;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.structured-conclusions ol {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #1F2937;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.structured-risk-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.structured-risk-badge.risk-high { background: #FEE2E2; color: #991B1B; }
+.structured-risk-badge.risk-medium { background: #FEF3C7; color: #92400E; }
+.structured-risk-badge.risk-low { background: #EFF6FF; color: #1E40AF; }
+
+.structured-risk-table {
+  min-width: 1040px;
+}
+
+.structured-risk-table th,
+.structured-risk-table td {
+  min-width: 92px;
+}
+
+.structured-risk-table th:nth-child(1),
+.structured-risk-table td:nth-child(1) {
+  width: 48px;
+  min-width: 48px;
+  text-align: center;
+}
+
+.structured-risk-table th:nth-child(4),
+.structured-risk-table td:nth-child(4) {
+  width: 86px;
+  min-width: 86px;
+  white-space: nowrap;
+}
+
+.structured-risk-table th:nth-child(3),
+.structured-risk-table td:nth-child(3),
+.structured-risk-table th:nth-child(5),
+.structured-risk-table td:nth-child(5),
+.structured-risk-table th:nth-child(6),
+.structured-risk-table td:nth-child(6),
+.structured-risk-table th:nth-child(7),
+.structured-risk-table td:nth-child(7) {
+  min-width: 150px;
+}
+
 .structured-section {
   display: flex;
   flex-direction: column;

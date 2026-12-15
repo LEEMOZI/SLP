@@ -49,15 +49,54 @@ DEFAULT_SYSTEM_PROMPT = """你是 SLP 法律工作台中的专业 Agent。
 3. 输出使用简体中文，表述专业、简洁，避免空泛表述。"""
 
 STRUCTURED_OUTPUT_RULES = """【结构化输出要求】
-1. 你必须把结论填入 SLP 规定的结构化字段：title、summary、sections、used_sources、next_actions、unresolved_questions、confidence。
+1. 你必须把结论填入 SLP 规定的结构化字段：title、summary、conclusions、sections、tables、timeline、used_sources、next_actions、unresolved_questions、confidence；合同审查任务还须填写 overall_risk、contract_risks。
 2. 所有文本字段使用纯文本中文，不得使用 Markdown 语法（不要出现 #、**、```、表格管道符等标记）。
-3. 只能引用【可用来源】中出现的编号（如 S1、S2），并写入 used_sources；不得编造法条、案号、材料或来源。
-4. 每个 sections[].heading 表达一个主题，content 写分析正文，points 写可核对的要点列表（每条一句）。
-5. 没有来源支持的结论必须降低 confidence，并在 unresolved_questions 说明。
-6. 不得声称已执行 shell 命令、已访问文件系统或已写入文件；如任务需要生成或修改文件，请在 next_actions 说明应到对应模块完成或需要人工确认。
-7. 若结果包含多对象对比、条款清单、期限/金额/责任或修订建议，优先用 tables 直观呈现核心要点：columns 为表头，rows 为字符串二维数组，单元格内容简洁准确。
-8. 若结果包含事件经过、期限节点或办理时间顺序，填写 timeline：每项包含 date、title、description。
-9. tables、timeline 没有合适内容时保持为空数组，不要为凑字段编造。"""
+3. 始终填写 conclusions：3-5 条核心结论，每条一句话，用于顶部核心结论卡展示。
+4. 只能引用【可用来源】中出现的编号（如 S1、S2），并写入 used_sources；不得编造法条、案号、材料或来源。
+5. 每个 sections[].heading 表达一个主题，content 写分析正文，points 写可核对的要点列表（每条一句）。
+6. 没有来源支持的结论必须降低 confidence，并在 unresolved_questions 说明。
+7. 不得声称已执行 shell 命令、已访问文件系统或已写入文件；如任务需要生成或修改文件，请在 next_actions 说明应到对应模块完成或需要人工确认。
+8. 若结果包含多对象对比、期限/金额/责任或一般清单，优先用 tables 直观呈现核心要点：columns 为表头，rows 为字符串二维数组，单元格内容简洁准确。
+9. 若结果包含事件经过、期限节点或办理时间顺序，填写 timeline：每项包含 date、title、description。
+10. tables、timeline 没有合适内容时保持为空数组，不要为凑字段编造。"""
+
+CONTRACT_REVISION_RULES = """【合同审查专用表格与核心结论要求】
+1. 本任务为合同审查/修改：必须填写 overall_risk（只能是 高危、中等 或 提示）、conclusions（3-5 条核心结论）与 contract_risks。
+2. contract_risks 是合同审查专用表格，必须逐条列出重大风险条款，按风险从高到低排序；每项包含：
+   - clause：条款位置（例如 第4.1条 发票）
+   - original：原文关键句，不得编造
+   - risk_level：高危 / 中等 / 提示
+   - risk：风险分析，说明法律或商业后果
+   - suggestion：明确、可执行的修改建议
+   - replacement：可直接替换的建议条款文本；无法确定时写明需补充的信息
+   - basis：依据来源编号（如 S1）或法律依据；无来源依据时填写 待核实
+3. 风险条目禁止放入通用 tables 字段；其他对比或汇总内容可放入 tables。
+4. conclusions 应概括整体审查结论、最高风险点和建议动作。
+5. 未发现明显风险时 contract_risks 为空数组，并在 conclusions 中说明；不得为了凑表格编造风险。"""
+
+_RISK_LEVEL_ALIASES = {
+    "高危": "高危",
+    "高风险": "高危",
+    "高": "高危",
+    "HIGH": "高危",
+    "中等": "中等",
+    "中风险": "中等",
+    "中": "中等",
+    "MEDIUM": "中等",
+    "提示": "提示",
+    "低风险": "提示",
+    "低": "提示",
+    "LOW": "提示",
+}
+
+
+def _normalize_risk_level(value: Any) -> Any:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    return _RISK_LEVEL_ALIASES.get(text) or _RISK_LEVEL_ALIASES.get(text.upper()) or text
 
 
 class WorkspaceAgentSection(BaseModel):
@@ -95,21 +134,47 @@ class WorkspaceAgentTimelineItem(BaseModel):
     description: str = Field(default="", max_length=1000)
 
 
+class WorkspaceAgentContractRisk(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    clause: str = Field(min_length=1, max_length=160)
+    original: str = Field(default="", max_length=1200)
+    risk_level: Literal["高危", "中等", "提示"] = "提示"
+    risk: str = Field(min_length=1, max_length=2000)
+    suggestion: str = Field(min_length=1, max_length=2000)
+    replacement: str = Field(default="", max_length=4000)
+    basis: str = Field(default="", max_length=1000)
+
+    @field_validator("risk_level", mode="before")
+    @classmethod
+    def clean_risk_level(cls, value: Any) -> Any:
+        normalized = _normalize_risk_level(value)
+        return normalized if normalized is not None else "提示"
+
+
 class WorkspaceAgentOutput(BaseModel):
     """七个助手 Agent 共用的结构化输出契约。"""
 
     model_config = ConfigDict(extra="ignore")
 
-    schema_version: str = "2026-12-15.3"
+    schema_version: str = "2026-12-15.4"
     title: str = Field(min_length=1, max_length=200)
     summary: str = Field(min_length=1, max_length=4000)
+    conclusions: list[str] = Field(default_factory=list, max_length=8)
+    overall_risk: Literal["高危", "中等", "提示"] | None = None
     sections: list[WorkspaceAgentSection] = Field(min_length=1, max_length=20)
     tables: list[WorkspaceAgentTable] = Field(default_factory=list, max_length=8)
+    contract_risks: list[WorkspaceAgentContractRisk] = Field(default_factory=list, max_length=30)
     timeline: list[WorkspaceAgentTimelineItem] = Field(default_factory=list, max_length=40)
     used_sources: list[str] = Field(default_factory=list, max_length=30)
     next_actions: list[str] = Field(default_factory=list, max_length=20)
     unresolved_questions: list[str] = Field(default_factory=list, max_length=30)
     confidence: Literal["high", "medium", "low"] = "medium"
+
+    @field_validator("overall_risk", mode="before")
+    @classmethod
+    def clean_overall_risk(cls, value: Any) -> Any:
+        return _normalize_risk_level(value)
 
 
 class WorkspaceAgentRunRequest(BaseModel):
@@ -336,14 +401,22 @@ class WorkspaceAgentExecutor:
             if not used_sources and sources:
                 used_sources = [source["handle"] for source in sources]
             selected_sources = [source for source in sources if source["handle"] in used_sources]
+            risk_order = {"高危": 0, "中等": 1, "提示": 2}
+            contract_risks = [
+                risk.model_dump(mode="json")
+                for risk in sorted(output.contract_risks, key=lambda item: risk_order.get(item.risk_level, 3))
+            ]
 
             result = {
                 "schema_version": output.schema_version,
                 "agent_id": payload.agent_id,
                 "title": output.title,
                 "summary": output.summary,
+                "conclusions": output.conclusions,
+                "overall_risk": output.overall_risk,
                 "sections": [section.model_dump(mode="json") for section in output.sections],
                 "tables": [table.model_dump(mode="json") for table in output.tables],
+                "contract_risks": contract_risks,
                 "timeline": [item.model_dump(mode="json") for item in output.timeline],
                 "sources": selected_sources,
                 "used_sources": used_sources,
@@ -354,17 +427,22 @@ class WorkspaceAgentExecutor:
                 "structured_mode": meta.get("mode"),
                 "actual_model": meta.get("actual_model"),
             }
+            risk_summary = f"{len(contract_risks)} 条合同风险、" if contract_risks else ""
             self._event(
                 run_id,
                 "model_result",
                 (
-                    f"结构化输出完成：{len(output.sections)} 个章节、{len(output.tables)} 个表格、"
-                    f"{len(output.timeline)} 条时间线、{len(selected_sources)} 条引用来源"
+                    f"结构化输出完成：{len(output.conclusions)} 条核心结论、{len(output.sections)} 个章节、"
+                    f"{len(output.tables)} 个表格、{risk_summary}{len(output.timeline)} 条时间线、"
+                    f"{len(selected_sources)} 条引用来源"
                 ),
                 node="structured_output",
                 payload={
+                    "conclusion_count": len(output.conclusions),
+                    "overall_risk": output.overall_risk,
                     "section_count": len(output.sections),
                     "table_count": len(output.tables),
+                    "contract_risk_count": len(contract_risks),
                     "timeline_count": len(output.timeline),
                     "source_count": len(selected_sources),
                     "actual_model": meta.get("actual_model"),
@@ -377,8 +455,11 @@ class WorkspaceAgentExecutor:
                 status="completed",
                 state={
                     "schema_version": output.schema_version,
+                    "conclusion_count": len(output.conclusions),
+                    "overall_risk": output.overall_risk,
                     "section_count": len(output.sections),
                     "table_count": len(output.tables),
+                    "contract_risk_count": len(contract_risks),
                     "timeline_count": len(output.timeline),
                     "source_count": len(selected_sources),
                     "warning_count": len(warnings),
@@ -565,6 +646,8 @@ class WorkspaceAgentExecutor:
     ) -> list[dict[str, str]]:
         system_prompt = payload.system_prompt.strip() or DEFAULT_SYSTEM_PROMPT
         system_content = f"{system_prompt}\n\n{STRUCTURED_OUTPUT_RULES}"
+        if payload.agent_id == "revision":
+            system_content += f"\n\n{CONTRACT_REVISION_RULES}"
         if payload.skills:
             system_content += f"\n\n启用的 Skills：{'、'.join(payload.skills[:20])}"
 
