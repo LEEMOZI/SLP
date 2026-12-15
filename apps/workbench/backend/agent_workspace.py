@@ -56,12 +56,15 @@ class AgentWorkspaceConfig(BaseModel):
 
 
 class AgentWorkspaceMessage(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     role: Literal["user", "assistant"]
     content: str = Field(default="", max_length=200000)
     meta: str | None = Field(default=None, max_length=500)
     error: bool = False
+    run_id: str | None = Field(default=None, alias="runId", max_length=120)
+    events: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    structured: dict[str, Any] | None = None
 
 
 class AgentWorkspaceTask(BaseModel):

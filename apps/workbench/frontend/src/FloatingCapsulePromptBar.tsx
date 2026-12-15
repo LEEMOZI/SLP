@@ -70,7 +70,7 @@ export default function FloatingCapsulePromptBar({
         style={{
           background: 'rgba(255, 255, 255, 0.95)',
           backdropFilter: 'blur(4px)',
-          border: '1px solid #E2E8F0',
+          border: '1px solid #E5E7EB',
           borderRadius: '16px',
           padding: '10px 12px',
           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
@@ -90,11 +90,11 @@ export default function FloatingCapsulePromptBar({
               <span
                 style={{
                   padding: '4px 8px',
-                  background: '#EFF6FF',
-                  border: '1px solid #BFDBFE',
+                  background: '#EEF2F7',
+                  border: '1px solid #C5D2E0',
                   borderRadius: '6px',
-                  fontSize: '11px',
-                  color: '#1E40AF',
+                  fontSize: '13px',
+                  color: '#2F4868',
                 }}
               >
                 定位: {context.currentClause}
@@ -107,7 +107,7 @@ export default function FloatingCapsulePromptBar({
                   background: '#F0FDF4',
                   border: '1px solid #BBF7D0',
                   borderRadius: '6px',
-                  fontSize: '11px',
+                  fontSize: '13px',
                   color: '#166534',
                 }}
               >
@@ -121,7 +121,7 @@ export default function FloatingCapsulePromptBar({
                   background: '#FEF3C7',
                   border: '1px solid #FDE68A',
                   borderRadius: '6px',
-                  fontSize: '11px',
+                  fontSize: '13px',
                   color: '#92400E',
                 }}
               >
@@ -150,14 +150,14 @@ export default function FloatingCapsulePromptBar({
             style={{
               flex: 1,
               padding: '10px 12px',
-              border: '1px solid #E2E8F0',
+              border: '1px solid #E5E7EB',
               borderRadius: '10px',
-              fontSize: '14px',
+              fontSize: '15px',
               lineHeight: '1.5',
               resize: 'none',
               maxHeight: '120px',
               background: '#FFFFFF',
-              color: '#1E3A8A',
+              color: '#3D5A80',
             }}
           />
 
@@ -168,13 +168,13 @@ export default function FloatingCapsulePromptBar({
             style={{
               padding: '10px 16px',
               background: disabled || isSending || !inputValue.trim()
-                ? '#E2E8F0'
-                : '#1E3A8A',
+                ? '#E5E7EB'
+                : '#3D5A80',
               border: 'none',
               borderRadius: '10px',
-              fontSize: '14px',
+              fontSize: '15px',
               fontWeight: 500,
-              color: disabled || isSending || !inputValue.trim() ? '#94A3B8' : '#FFFFFF',
+              color: disabled || isSending || !inputValue.trim() ? '#9CA3AF' : '#FFFFFF',
               cursor: disabled || isSending || !inputValue.trim() ? 'not-allowed' : 'pointer',
               transition: 'all 0.2s ease',
             }}
@@ -192,7 +192,7 @@ export default function FloatingCapsulePromptBar({
               background: '#FEF2F2',
               border: '1px solid #FECACA',
               borderRadius: '8px',
-              fontSize: '12px',
+              fontSize: '14px',
               color: '#991B1B',
             }}
           >

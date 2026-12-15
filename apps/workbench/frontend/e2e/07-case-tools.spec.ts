@@ -49,7 +49,7 @@ test.describe('选中案件后的工具面板', () => {
     await expect(caseBind).toBeVisible();
     await expect(caseBind).toContainText('关联案件');
     await expect(caseBind.locator('svg')).toBeVisible();
-    await expect(caseBind.locator('span')).toHaveCSS('font-size', '11px');
+    await expect(caseBind.locator('span')).toHaveCSS('font-size', '13px');
     await expect(caseBind.locator('select')).toHaveCount(0);
     const bindBox = await caseBind.boundingBox();
     const settingsBox = await page.locator('.agent-settings-btn').boundingBox();
@@ -83,20 +83,46 @@ test.describe('选中案件后的工具面板', () => {
 
     await page.locator('.agent-param-grid textarea').fill('试用期解除劳动合同');
     await page.locator('.agent-composer textarea').fill('重点关注赔偿标准');
-    await page.route('**/api/help/chat', route =>
+    await page.route('**/api/agent-workspace/run', route =>
+      route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ run_id: 'e2e-run-1' }),
+      }),
+    );
+    await page.route('**/api/agent-runs/*', route =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ answer: 'Agent 已执行', mode: '本地模型', model: 'test-model' }),
+        body: JSON.stringify({
+          run: {
+            id: 'e2e-run-1',
+            status: 'completed',
+            error: null,
+            result: {
+              title: '模拟结果',
+              summary: 'Agent 已执行',
+              sections: [{ heading: '结论', content: 'Agent 已执行', points: [] }],
+              sources: [],
+              next_actions: [],
+              unresolved_questions: [],
+              confidence: 'medium',
+              actual_model: 'test-model',
+              structured_mode: 'prompt',
+            },
+          },
+          events: [{ id: 1, sequence: 1, type: 'run_completed', message: '任务完成', payload: {} }],
+        }),
       }),
     );
     await page.locator('.agent-composer-send').click();
 
     await expect(page.locator('.agent-chat-page')).toBeVisible();
     await expect(page.locator('.agent-chat-title h2')).toHaveText('智能检索');
-    await expect(page.locator('.agent-chat-message.user .agent-chat-bubble').first()).toContainText(
-      '补充要求：重点关注赔偿标准',
-    );
+    const userMessage = page.locator('.agent-chat-message.user .agent-chat-bubble').first();
+    await expect(userMessage).toContainText('试用期解除劳动合同');
+    await expect(userMessage).toContainText('重点关注赔偿标准');
+    await expect(userMessage).not.toContainText('补充要求：');
     await expect(page.locator('.agent-chat-message.assistant').last()).toContainText('Agent 已执行');
     await page.locator('.agent-chat-back').click();
 

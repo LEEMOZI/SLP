@@ -21,12 +21,13 @@ test.describe('应用外壳', () => {
     await expect(page.locator('aside.sidebar')).toHaveCount(0);
   });
 
-  test('一级栏 6 个域，帮助/设置固定在底部，二级栏随视图切换', async ({ page }) => {
+  test('一级栏 6 个域，通知/帮助/设置固定在底部，二级栏随视图切换', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.sidebar-v2-nav .sidebar-v2-nav-item')).toHaveCount(6);
-    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item')).toHaveCount(2);
-    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(0)).toHaveAttribute('data-label', '帮助');
-    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(1)).toHaveAttribute('data-label', '设置');
+    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item')).toHaveCount(3);
+    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(0)).toHaveAttribute('data-label', '通知');
+    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(1)).toHaveAttribute('data-label', '帮助');
+    await expect(page.locator('.sidebar-v2-footer .sidebar-v2-nav-item').nth(2)).toHaveAttribute('data-label', '设置');
 
     // 概览、文件为单入口页面：不渲染第二列
     await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
@@ -52,7 +53,7 @@ test.describe('应用外壳', () => {
     await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
     const secondary = await page.locator('.sidebar-v2-secondary').boundingBox();
     expect(secondary).not.toBeNull();
-    expect(secondary!.width).toBeLessThanOrEqual(180);
+    expect(secondary!.width).toBeLessThanOrEqual(200);
     await expect(
       page.locator('.sidebar-v2-secondary-item', { hasText: '法律咨询' }),
     ).toBeVisible();
@@ -102,59 +103,52 @@ test.describe('布局不重叠', () => {
 });
 
 test.describe('布局细节', () => {
-  test('通知在顶栏，帮助/设置固定在左侧栏底部展开按钮上方', async ({ page }) => {
+  test('通知/帮助/设置固定在左侧栏底部，通知在帮助上方', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.topbar-icon-action[aria-label="通知"]')).toHaveCount(1);
-    await expect(page.locator('.topbar-icon-action[aria-label="帮助"]')).toHaveCount(0);
-    await expect(page.locator('.topbar-icon-action[aria-label="设置"]')).toHaveCount(0);
+    await expect(page.locator('.topbar-action')).toHaveCount(0);
+    await expect(page.locator('.topbar-icon-action')).toHaveCount(0);
 
-    const create = await page.locator('.topbar-action', { hasText: '新建案件' }).boundingBox();
-    const inbox = await page.locator('.topbar-icon-action[aria-label="通知"]').boundingBox();
-    expect(create).not.toBeNull();
-    expect(inbox).not.toBeNull();
-    expect(inbox!.x).toBeGreaterThanOrEqual(create!.x + create!.width - 1);
-    const viewport = page.viewportSize();
-    expect(viewport).not.toBeNull();
-    expect(
-      Math.abs(inbox!.x + inbox!.width - (viewport!.width - 12)),
-    ).toBeLessThanOrEqual(2);
+    const footer = page.locator('.sidebar-v2-footer .sidebar-v2-nav-item');
+    await expect(footer).toHaveCount(3);
+    await expect(footer.nth(0)).toHaveAttribute('data-label', '通知');
+    await expect(footer.nth(1)).toHaveAttribute('data-label', '帮助');
+    await expect(footer.nth(2)).toHaveAttribute('data-label', '设置');
 
-    // 帮助在上、设置在下，都位于展开按钮上方
-    const help = page.locator('.sidebar-v2-footer .sidebar-v2-nav-item[data-label="帮助"]');
-    const settings = page.locator('.sidebar-v2-footer .sidebar-v2-nav-item[data-label="设置"]');
-    await expect(help).toHaveCount(1);
-    await expect(settings).toHaveCount(1);
-    const helpBox = await help.boundingBox();
-    const settingsBox = await settings.boundingBox();
+    const boxes = await footer.evaluateAll(nodes =>
+      nodes.map(node => {
+        const rect = node.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom };
+      }),
+    );
+    expect(boxes[0].top).toBeLessThan(boxes[1].top);
+    expect(boxes[1].top).toBeLessThan(boxes[2].top);
     const expandBox = await page.locator('.sidebar-v2-expand').boundingBox();
-    expect(helpBox).not.toBeNull();
-    expect(settingsBox).not.toBeNull();
     expect(expandBox).not.toBeNull();
-    expect(helpBox!.y).toBeLessThan(settingsBox!.y);
-    expect(settingsBox!.y + settingsBox!.height).toBeLessThanOrEqual(expandBox!.y + 1);
+    expect(boxes[2].bottom).toBeLessThanOrEqual(expandBox!.y + 1);
   });
 
-  test('顶栏只在概览显示，进入其他模块后隐藏', async ({ page }) => {
+  test('顶部为窗口标签栏，打开页面新增标签并可关闭返回', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.topbar')).toHaveCount(1);
-    await expect(page.locator('.topbar-quote')).toHaveCount(1);
-    await expect(page.locator('.topbar-action', { hasText: '新建案件' })).toHaveCount(1);
-    await expect(page.locator('.topbar-icon-action[aria-label="通知"]')).toHaveCount(1);
+    await expect(page.locator('.window-tabs')).toHaveCount(1);
+    await expect(page.locator('.topbar-quote')).toHaveCount(0);
+    await expect(page.locator('.topbar-action')).toHaveCount(0);
+    await expect(page.locator('.window-tab')).toHaveCount(1);
+    await expect(page.locator('.window-tab.active')).toContainText('概览');
 
     await page.locator('.sidebar-v2-nav-item[data-label="文件"]').click();
     await expect(page.locator('.files-main')).toBeVisible();
-    await expect(page.locator('.topbar')).toHaveCount(0);
-    await expect(page.locator('.topbar-quote')).toHaveCount(0);
-    await expect(page.locator('.topbar-action')).toHaveCount(0);
-    await expect(page.locator('.topbar-icon-action[aria-label="通知"]')).toHaveCount(0);
+    await expect(page.locator('.window-tab')).toHaveCount(2);
+    await expect(page.locator('.window-tab.active')).toContainText('文件');
 
-    await page.getByRole('button', { name: '返回概览' }).click();
+    await page.locator('.window-tab.active .window-tab-close').click();
+    await expect(page.locator('.window-tab')).toHaveCount(1);
+    await expect(page.locator('.window-tab.active')).toContainText('概览');
     await expect(page.locator('.home-overview')).toBeVisible();
-    await expect(page.locator('.topbar')).toHaveCount(1);
   });
 
-  test('右上角不显示日期时间与服务指示灯', async ({ page }) => {
+  test('顶栏旧日期时间与服务指示灯已移除', async ({ page }) => {
     await page.goto('/');
+    await expect(page.locator('.topbar')).toHaveCount(0);
     await expect(page.locator('.topbar-clock')).toHaveCount(0);
     await expect(page.locator('.topbar-service-dot')).toHaveCount(0);
   });
@@ -176,62 +170,31 @@ test.describe('布局细节', () => {
   });
 });
 
-test.describe('顶栏案件信息', () => {
-  test('案号跟案件名同一行且不显示编号', async ({ page }) => {
-    const name = `顶栏验收-${Date.now()}`;
+test.describe('窗口标签页', () => {
+  test('打开案件后新增「我的案件」标签并可关闭返回概览', async ({ page }) => {
+    const name = `标签页验收-${Date.now()}`;
     const created = await page.request.post('/api/cases', {
-      data: { name, case_no: '2026-TOP-001' },
+      data: { name, case_no: '2026-TAB-001' },
     });
     expect(created.ok()).toBeTruthy();
     const body = await created.json();
 
     await page.goto('/');
-    await page.locator('.home-recent-open', { hasText: name }).first().click();
+    await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
 
-    const title = page.locator('.topbar-title');
-    await expect(title).toContainText(name);
-    await expect(title).toContainText('案号：2026-TOP-001');
-    // 顶栏不再显示案件编号
-    await expect(title).not.toContainText('编号：');
+    await expect(page.locator('.window-tab.active')).toContainText('我的案件');
+    await expect(page.locator('.case-list-item', { hasText: name })).toBeVisible();
 
-    // 同一行：标题、案号、编号的 y 坐标一致
-    const centers = await title.locator('.topbar-title-text, .topbar-meta-item').evaluateAll(nodes =>
-      nodes.map(node => {
-        const rect = node.getBoundingClientRect();
-        return rect.top + rect.height / 2;
-      }),
-    );
-    const spread = Math.max(...centers) - Math.min(...centers);
-    expect(spread).toBeLessThanOrEqual(2);
-
-    // 不再有独立的副标题行
-    await expect(page.locator('.topbar-subtitle')).toHaveCount(0);
+    await page.locator('.window-tab.active .window-tab-close').click();
+    await expect(page.locator('.window-tab.active')).toContainText('概览');
+    await expect(page.locator('.home-overview')).toBeVisible();
 
     await page.request.post(`/api/cases/${body.id}/archive`);
   });
-});
 
-test.describe('顶栏空状态', () => {
-  test('未选案件时顶栏不显示「无案件选中」', async ({ page }) => {
+  test('标签标题前显示对应图标', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.topbar-title')).toHaveCount(0);
-    await expect(page.locator('.topbar')).not.toContainText('无案件选中');
-    await expect(page.locator('.topbar')).not.toContainText('案号：');
-  });
-
-  test('选中案件后才显示名称与案号', async ({ page }) => {
-    const name = `顶栏空态-${Date.now()}`;
-    const created = await page.request.post('/api/cases', {
-      data: { name, case_no: '2026-EMPTY-01' },
-    });
-    const body = await created.json();
-
-    await page.goto('/');
-    await page.locator('.home-recent-open', { hasText: name }).first().click();
-
-    await expect(page.locator('.topbar-title')).toContainText(name);
-    await expect(page.locator('.topbar-title')).toContainText('案号：2026-EMPTY-01');
-
-    await page.request.post(`/api/cases/${body.id}/archive`);
+    await page.locator('.sidebar-v2-nav-item[data-label="文件"]').click();
+    await expect(page.locator('.window-tab.active .window-tab-icon svg')).toHaveCount(1);
   });
 });

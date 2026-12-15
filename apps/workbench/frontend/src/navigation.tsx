@@ -328,3 +328,54 @@ export function findDomainId(view: View): string {
   const hit = NAV_DOMAINS.find(domain => domain.entries.some(entry => entry.id === view));
   return hit?.id ?? NAV_DOMAINS[0].id;
 }
+
+const VIEW_TITLES: Record<View, string> = {
+  overview: '概览',
+  'my-cases': '我的案件',
+  materials: '材料管理',
+  search: '智能检索',
+  'law-search': '法规检索',
+  'case-search': '案例检索',
+  research: '材料分析',
+  contract: '文件修改',
+  litigation: '文件起草',
+  facts: '案件事实',
+  'template-tasks': '模板任务',
+  'extraction-tables': '审查表',
+  tasks: '任务中心',
+  clients: '联系人',
+  templates: '模板库',
+  'file-templates': '文件模板',
+  deadlines: '期限中心',
+  'audit-logs': '审计日志',
+  playbook: '审查规则',
+  consultations: '法律咨询',
+  knowledge: '知识库',
+  workflow: '工作流',
+  'case-package': '案件包',
+  files: '文件',
+  inbox: '通知',
+  help: '帮助',
+  settings: '设置',
+  'model-config': '模型',
+  'agent-runs': 'Agent 运行',
+  mcp: 'MCP',
+  skill: 'SKILL',
+  'stat-detail': '统计详情',
+};
+
+export function viewTitle(view: View): string {
+  return VIEW_TITLES[view] ?? view;
+}
+
+export function viewIcon(view: View): ReactNode {
+  if (SECONDARY_ICONS[view]) return SECONDARY_ICONS[view];
+  if (view === 'overview') return <IconGrid size={14} />;
+  if (view === 'files') return <IconFile size={14} />;
+  if (view === 'inbox') return <IconBell size={14} />;
+  if (view === 'help') return <IconHelp size={14} />;
+  if (view === 'settings') return <IconGear size={14} />;
+  if (view === 'stat-detail') return <IconActivity size={14} />;
+  if (view === 'file-templates') return <IconFileText size={14} />;
+  return <IconLayers size={14} />;
+}

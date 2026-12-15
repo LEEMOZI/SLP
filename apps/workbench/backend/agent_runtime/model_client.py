@@ -50,6 +50,7 @@ class AgentModelClient:
         model_role: str = "default",
         max_tokens: int | None = None,
         temperature: float = 0.1,
+        model: str | None = None,
     ) -> tuple[BaseModel, dict[str, Any]]:
         """调用模型并返回通过 schema 校验的对象；失败时最多做有限次修复重试。"""
         if not messages:
@@ -68,6 +69,7 @@ class AgentModelClient:
                     "json_schema": schema_json,
                     "mode": mode,
                     "model_role": model_role,
+                    "model": model,
                     "max_tokens": max_tokens or self.max_tokens,
                     "temperature": temperature,
                 }

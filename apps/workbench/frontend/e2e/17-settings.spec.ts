@@ -78,8 +78,8 @@ test.describe('设置页', () => {
 
     const serverTitle = params.nth(0).locator('em');
     await expect(serverTitle).toHaveCSS('font-weight', '600');
-    await expect(serverTitle).toHaveCSS('font-size', '11px');
-    await expect(params.nth(0)).toHaveCSS('font-size', '11px');
+    await expect(serverTitle).toHaveCSS('font-size', '13px');
+    await expect(params.nth(0)).toHaveCSS('font-size', '13px');
     await expect(row).not.toContainText(/v\d+\.\d+\.\d+/);
     await expect(row.locator('.connection-latency')).toHaveClass(/ok/);
 

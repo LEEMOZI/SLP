@@ -8,7 +8,7 @@ test.describe('侧栏悬浮提示', () => {
     const labels = await page
       .locator('.sidebar-v2-nav-item')
       .evaluateAll(nodes => nodes.map(node => node.getAttribute('data-label')));
-    expect(labels).toEqual(['概览', '案件', '助手', '工具', '文件', '联系人', '帮助', '设置']);
+    expect(labels).toEqual(['概览', '案件', '助手', '工具', '文件', '联系人', '通知', '帮助', '设置']);
 
     // 悬停后提示层可见（::after 由 data-label 生成）
     const first = page.locator('.sidebar-v2-nav-item').first();
@@ -29,7 +29,7 @@ test.describe('通知', () => {
     expect(created.ok()).toBeTruthy();
 
     await page.goto('/');
-    await page.locator('.topbar-icon-action[aria-label="通知"]').click();
+    await page.locator('.sidebar-v2-footer .sidebar-v2-nav-item[data-label="通知"]').click();
     await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
 
     const item = page.locator('.inbox-item', { hasText: title });
@@ -66,7 +66,7 @@ test.describe('通知', () => {
 
     // 界面：进入后未读徽标不再显示
     await page.goto('/');
-    await page.locator('.topbar-icon-action[aria-label="通知"]').click();
+    await page.locator('.sidebar-v2-footer .sidebar-v2-nav-item[data-label="通知"]').click();
     await expect(page.locator('.sidebar-v2-secondary')).toHaveCount(0);
     await expect(page.locator('.inbox-unread-badge')).toHaveCount(0);
   });
@@ -164,10 +164,10 @@ test.describe('帮助', () => {
     await expect(page.locator('.help-recent-question').nth(0)).toHaveText('历史问题1');
     await expect(page.locator('.help-recent-question').first()).toHaveCSS('white-space', 'nowrap');
     await expect(page.locator('.help-recent-question').first()).toHaveCSS('text-overflow', 'ellipsis');
-    await expect(page.locator('.help-recent-title')).toHaveCSS('font-size', '14px');
+    await expect(page.locator('.help-recent-title')).toHaveCSS('font-size', '15px');
     await expect(page.locator('.help-recent-title svg')).toHaveCount(1);
-    await expect(page.locator('.help-recent-item').first()).toHaveCSS('font-size', '12px');
-    await expect(page.locator('.help-recent-question').first()).toHaveCSS('font-size', '12px');
+    await expect(page.locator('.help-recent-item').first()).toHaveCSS('font-size', '14px');
+    await expect(page.locator('.help-recent-question').first()).toHaveCSS('font-size', '14px');
 
     await page.locator('.help-recent-head').getByRole('button', { name: '更多' }).click();
     const dialog = page.getByRole('dialog', { name: '全部咨询记录' });

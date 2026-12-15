@@ -5,7 +5,7 @@ import {
   inspectConnection,
   isTauri,
   loadConnection,
-  saveConnection,
+  persistConnection,
   type ConnectionConfig,
   type ConnectionInfo,
   type ConnectionMode,
@@ -111,10 +111,10 @@ export default function ConnectionSettingsCard() {
     setTesting(false);
   }
 
-  function apply() {
+  async function apply() {
     if (!tested) return;
     setApplying(true);
-    saveConnection(config);
+    await persistConnection(config);
     setResult({
       ok: true,
       message: config.mode === 'remote' ? '远程连接已应用，正在重新加载…' : '本地连接已应用，正在重新加载…',
@@ -211,7 +211,7 @@ export default function ConnectionSettingsCard() {
             <button
               type="button"
               className="connection-action primary"
-              onClick={apply}
+              onClick={() => void apply()}
               disabled={!tested || applying}
               title={!tested ? '请先测试连接' : '应用连接配置'}
             >

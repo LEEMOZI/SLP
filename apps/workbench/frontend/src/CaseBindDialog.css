@@ -13,8 +13,8 @@
 
 .case-bind-dialog .dialog-heading p {
   margin: 5px 0 0;
-  color: #64748b;
-  font-size: 11px;
+  color: #6B7280;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -27,9 +27,9 @@
   flex-direction: column;
   gap: 6px;
   padding: 4px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 10px;
-  background: #f8fafc;
+  background: #F7F8FA;
 }
 
 .case-bind-option {
@@ -37,19 +37,19 @@
   align-items: center;
   gap: 9px;
   padding: 9px 11px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 8px;
   background: #ffffff;
   cursor: pointer;
 }
 
 .case-bind-option:hover {
-  border-color: #b7d4cb;
+  border-color: #C5D2E0;
 }
 
 .case-bind-option.selected {
-  border-color: #176b5d;
-  background: #eef5f3;
+  border-color: #3D5A80;
+  background: #EEF2F7;
 }
 
 .case-bind-option.archived {
@@ -58,7 +58,7 @@
 }
 
 .case-bind-option input {
-  accent-color: #176b5d;
+  accent-color: #3D5A80;
   flex: 0 0 auto;
 }
 
@@ -70,16 +70,16 @@
 }
 
 .case-bind-main strong {
-  color: #0f172a;
-  font-size: 12px;
+  color: #111827;
+  font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .case-bind-main small {
-  color: #94a3b8;
-  font-size: 9px;
+  color: #9CA3AF;
+  font-size: 11px;
 }
 
 .case-bind-footer {
@@ -96,8 +96,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  color: #64748b;
-  font-size: 10px;
+  color: #6B7280;
+  font-size: 12px;
 }
 
 .case-bind-page-size {
@@ -110,12 +110,12 @@
 .case-bind-page-size select {
   height: 26px;
   padding: 0 6px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 6px;
   background: #ffffff;
-  color: #64748b;
+  color: #6B7280;
   font-family: inherit;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .case-bind-pager {
@@ -130,19 +130,19 @@
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 6px;
   background: #ffffff;
-  color: #64748b;
+  color: #6B7280;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
 }
 
 .case-bind-page-btn:hover:not(:disabled) {
-  border-color: #b7d4cb;
-  background: #eef5f3;
-  color: #12604f;
+  border-color: #C5D2E0;
+  background: #EEF2F7;
+  color: #2F4868;
 }
 
 .case-bind-page-btn:disabled {
@@ -152,8 +152,8 @@
 
 .case-bind-page-info {
   min-width: 46px;
-  color: #64748b;
-  font-size: 10px;
+  color: #6B7280;
+  font-size: 12px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }

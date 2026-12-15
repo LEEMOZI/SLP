@@ -129,6 +129,7 @@ export function useAppUpdater({
   }, [onOpenSettings, startUpdateCheck]);
 
   useEffect(() => {
+    if (!isTauri()) return;
     let unlisten: (() => void) | undefined;
     void listen('slp-check-update', () => {
       openUpdatePanel();
@@ -142,7 +143,7 @@ export function useAppUpdater({
 
   // 定时静默检查更新，供关于卡片与状态栏显示可更新提示
   const refreshUpdateAvailability = useCallback(async () => {
-    if (pendingUpdate.current) return;
+    if (!isTauri() || pendingUpdate.current) return;
     try {
       const update = await check();
       if (update) {
@@ -160,6 +161,7 @@ export function useAppUpdater({
   }, [notifyUpdateAvailable]);
 
   useEffect(() => {
+    if (!isTauri()) return;
     void refreshUpdateAvailability();
     const timer = window.setInterval(
       () => void refreshUpdateAvailability(),

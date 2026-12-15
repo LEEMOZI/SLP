@@ -64,6 +64,61 @@ fn port_open(addr: &str) -> bool {
     TcpStream::connect(addr).is_ok()
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default)]
+struct SavedConnection {
+    #[serde(default)]
+    mode: String,
+    #[serde(default, rename = "remoteBase", alias = "base")]
+    remote_base: String,
+    #[serde(default)]
+    token: String,
+}
+
+fn connection_config_path() -> PathBuf {
+    std::env::var("HOME")
+        .map(|home| PathBuf::from(home).join(".slp-workbench").join("connection.json"))
+        .unwrap_or_else(|_| std::env::temp_dir().join("slp-connection.json"))
+}
+
+fn read_saved_connection() -> Option<SavedConnection> {
+    let raw = std::fs::read_to_string(connection_config_path()).ok()?;
+    let parsed: SavedConnection = serde_json::from_str(&raw).ok()?;
+    if parsed.mode.trim().is_empty() {
+        return None;
+    }
+    Some(parsed)
+}
+
+fn remote_connection_configured() -> bool {
+    let Some(config) = read_saved_connection() else {
+        return false;
+    };
+    config.mode.trim().eq_ignore_ascii_case("remote")
+        && !config.remote_base.trim().is_empty()
+        && !config.token.trim().is_empty()
+}
+
+#[tauri::command]
+fn read_connection_config() -> Option<SavedConnection> {
+    read_saved_connection()
+}
+
+#[tauri::command]
+fn save_connection_config(config: SavedConnection) -> Result<(), String> {
+    let path = connection_config_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let payload = serde_json::to_string_pretty(&config).map_err(|error| error.to_string())?;
+    std::fs::write(&path, payload).map_err(|error| error.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
 /// 探测本机后端状态码，用于区分「可复用的后端」和「占着端口但不兼容的实例」。
 /// 只发最小 HTTP/1.1 请求，避免为了一个探针引入 HTTP 依赖。
 fn probe_http_status(addr: &str, path: &str) -> Option<u16> {
@@ -201,15 +256,27 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .invoke_handler(tauri::generate_handler![
+            read_connection_config,
+            save_connection_config
+        ])
         .manage(Services(Mutex::new(Vec::new())))
         .setup(|app| {
             let app_handle = app.handle().clone();
+
+            // 远程模式：完全跳过本地 sidecar，只把窗口作为 Studio 后端客户端。
+            let remote_mode = remote_connection_configured();
+            if remote_mode {
+                eprintln!("[SLP] Remote mode configured in connection.json; skipping local sidecars");
+            }
 
             // 启动后端服务：已在跑且可访问则复用；占着端口却拒绝访问（另有内部 token）
             // 时不能静默复用，否则前端每个 /api 都会 401，看起来就是「后端起不来」。
             let resource_dir = app.path().resource_dir().unwrap_or_default();
             let mut conflict: Option<String> = None;
-            let services = if port_open("127.0.0.1:8780") {
+            let services = if remote_mode {
+                Vec::new()
+            } else if port_open("127.0.0.1:8780") {
                 match probe_http_status("127.0.0.1:8780", "/api/meta") {
                     Some(200) => {
                         eprintln!("[SLP] Existing backend on :8780, attaching without spawning sidecars");
@@ -258,6 +325,11 @@ pub fn run() {
                     return;
                 };
                 let _ = window.show();
+
+                if remote_mode {
+                    let _ = window.set_focus();
+                    return;
+                }
 
                 if let Some(reason) = conflict {
                     let page = format!(
@@ -312,6 +384,7 @@ pub fn run() {
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .icon_as_template(false)
+                .tooltip("SLP")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {

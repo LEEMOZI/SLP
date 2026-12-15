@@ -52,7 +52,7 @@ test.describe('客户与联系人页', () => {
     await expect(page.locator('.client-info-grid')).toContainText('立案庭常用');
     const editInfo = page.locator('.client-name-row button', { hasText: '编辑信息' });
     await expect(editInfo).toBeVisible();
-    await expect(editInfo).toHaveCSS('font-size', '11px');
+    await expect(editInfo).toHaveCSS('font-size', '13px');
     const nameBox = await page.locator('.client-name-row h1').boundingBox();
     const editBox = await editInfo.boundingBox();
     expect(nameBox).not.toBeNull();
@@ -64,10 +64,10 @@ test.describe('客户与联系人页', () => {
     await expect(page.locator('.client-section-divider')).toBeVisible();
     await expect(
       page.locator('.client-related-head h3', { hasText: '关联案件' }),
-    ).toHaveCSS('font-size', '14px');
+    ).toHaveCSS('font-size', '15px');
     await expect(
       page.locator('.client-related-head h3', { hasText: '附加联系人' }),
-    ).toHaveCSS('font-size', '14px');
+    ).toHaveCSS('font-size', '15px');
 
     await page.locator('.client-contact-form input').first().fill('李书记员');
     await page.locator('.client-contact-form input').nth(1).fill('书记员');
@@ -75,7 +75,7 @@ test.describe('客户与联系人页', () => {
     const addContact = contactHead.locator('button', { hasText: '添加联系人' });
     await expect(addContact).toBeVisible();
     await expect(addContact).toHaveClass(/btn-secondary/);
-    await expect(addContact).toHaveCSS('font-size', '11px');
+    await expect(addContact).toHaveCSS('font-size', '13px');
     const contactTitleBox = await contactHead.locator('h3').boundingBox();
     const addBox = await addContact.boundingBox();
     expect(contactTitleBox).not.toBeNull();
@@ -167,7 +167,7 @@ test.describe('客户与联系人页', () => {
     await openClientCategory(page, '工作客户');
     await page.locator('.clients-list-item', { hasText: clientName }).click();
     const pickCase = page.locator('.client-related-head button', { hasText: '选择案件' });
-    await expect(pickCase).toHaveCSS('font-size', '11px');
+    await expect(pickCase).toHaveCSS('font-size', '13px');
     await pickCase.click();
 
     const option = page.locator('.client-case-option', { hasText: caseName });

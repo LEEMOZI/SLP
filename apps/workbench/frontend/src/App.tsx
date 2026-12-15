@@ -7,9 +7,15 @@ import ContextPane from './ContextPane';
 import LegalCommandPalette from './LegalCommandPalette';
 import SidebarV2, { type SecondaryItem } from './SidebarV2';
 import StatusBar from './StatusBar';
-import TopBar from './TopBar';
-import TopBarQuote from './TopBarQuote';
-import { AGENTS, QUICK_ACTION_AGENT, buildAgentQuestion, loadAgentConfig } from './agents';
+import WorkspaceTabs, { type WorkspaceTab } from './WorkspaceTabs';
+import {
+  AGENTS,
+  QUICK_ACTION_AGENT,
+  buildAgentDisplayQuestion,
+  buildAgentQuestion,
+  loadAgentConfig,
+  type AgentAttachment,
+} from './agents';
 import type { AgentChatSession } from './AgentChatPage';
 import { CASE_CATEGORIES } from './caseTaxonomy';
 import { CLIENT_CATEGORIES } from './clientCategories';
@@ -17,12 +23,12 @@ import { useAppUpdater } from './hooks/useAppUpdater';
 import { useContextPane } from './hooks/useContextPane';
 import { usePinnedCases } from './hooks/usePinnedCases';
 import { useReminders } from './hooks/useReminders';
-import { IconBell } from './icons';
 import {
   CASE_CONTEXT_VIEWS,
   findDomainId,
   NAV_DOMAINS,
   SECONDARY_ICONS,
+  viewTitle,
   type View,
 } from './navigation';
 import type { AssociationChoice } from './QuickActions';
@@ -58,6 +64,10 @@ export default function App() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [view, setView] = useState<View>('overview');
+  const [tabs, setTabs] = useState<WorkspaceTab[]>([
+    { id: 'tab-overview', view: 'overview', title: viewTitle('overview') },
+  ]);
+  const [activeTabId, setActiveTabId] = useState('tab-overview');
   const [contractTab, setContractTab] = useState<'review' | 'playbook'>('review');
   const [activeAgentChat, setActiveAgentChat] = useState<AgentChatSession | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -99,6 +109,46 @@ export default function App() {
   const { pinnedCaseIds, togglePinnedCase } = usePinnedCases();
   const { contextPaneCollapsed, setContextPaneCollapsed, toggleContextPane } = useContextPane();
   const { remindersCount } = useReminders();
+
+  useEffect(() => {
+    setTabs(current => {
+      if (current.some(tab => tab.view === view)) return current;
+      return [...current, { id: `tab-${view}`, view, title: viewTitle(view) }];
+    });
+  }, [view]);
+
+  useEffect(() => {
+    const active = tabs.find(tab => tab.view === view);
+    if (active && active.id !== activeTabId) setActiveTabId(active.id);
+  }, [view, tabs, activeTabId]);
+
+  function activateTab(tab: WorkspaceTab) {
+    setActiveTabId(tab.id);
+    if (tab.view !== view) setView(tab.view);
+  }
+
+  function closeTab(tabId: string) {
+    const index = tabs.findIndex(tab => tab.id === tabId);
+    if (index === -1) return;
+    const remaining = tabs.filter(tab => tab.id !== tabId);
+    if (remaining.length === 0) {
+      const fallback: WorkspaceTab = {
+        id: 'tab-overview',
+        view: 'overview',
+        title: viewTitle('overview'),
+      };
+      setTabs([fallback]);
+      setActiveTabId(fallback.id);
+      setView('overview');
+      return;
+    }
+    setTabs(remaining);
+    if (tabId === activeTabId) {
+      const next = remaining[Math.min(index, remaining.length - 1)];
+      setActiveTabId(next.id);
+      setView(next.view);
+    }
+  }
 
   useEffect(() => {
     if (!activeAgentChat) return;
@@ -265,17 +315,24 @@ export default function App() {
     params: Record<string, string>,
     caseName: string | undefined,
     returnView: View,
+    caseId?: string,
+    displayQuestion?: string,
+    attachments?: AgentAttachment[],
   ) {
     const agent = AGENTS[agentId];
+    const visibleQuestion = displayQuestion?.trim() || question;
     setActiveAgentChat({
       id: crypto.randomUUID(),
       agent,
       config: loadAgentConfig(agent),
       params,
       caseName,
+      caseId,
       messages: [],
       initialQuestion: question,
-      title: question.split('\n')[0].slice(0, 80),
+      initialDisplayQuestion: visibleQuestion,
+      initialAttachments: attachments,
+      title: visibleQuestion.split('\n')[0].slice(0, 80),
       createdAt: new Date().toISOString(),
       returnView,
     });
@@ -352,6 +409,8 @@ export default function App() {
       params,
       picked?.name,
       'overview',
+      picked?.id,
+      buildAgentDisplayQuestion(agent, params),
     );
   }
 
@@ -547,7 +606,6 @@ export default function App() {
     'domain-settings',
   ];
   const primaryItems = [...NAV_DOMAINS]
-    .filter(domain => domain.id !== 'domain-inbox')
     .sort((left, right) => NAV_ORDER.indexOf(left.id) - NAV_ORDER.indexOf(right.id))
     .map(domain => ({
     id: domain.id,
@@ -555,12 +613,17 @@ export default function App() {
     icon: domain.icon,
     route: domain.entries[0].id,
     tone: domain.tone as 'indigo' | 'blue' | 'teal' | 'violet' | 'amber' | 'slate' | 'rose' | 'sky' | 'emerald' | 'cyan' | undefined,
-    // 帮助、设置固定在左侧栏底部（展开按钮上方），通知仍留在顶栏
-    pinned: domain.id === 'domain-help' || domain.id === 'domain-settings',
+    // 通知、帮助、设置固定在左侧栏底部（展开按钮上方），通知在帮助上方
+    pinned:
+      domain.id === 'domain-inbox' ||
+      domain.id === 'domain-help' ||
+      domain.id === 'domain-settings',
     badge:
-      domain.id === 'domain-manage' && remindersCount > 0
-        ? remindersCount
-        : undefined,
+      domain.id === 'domain-inbox' && inboxUnread > 0
+        ? inboxUnread
+        : domain.id === 'domain-manage' && remindersCount > 0
+          ? remindersCount
+          : undefined,
   }));
 
   // 「案件」域 = 案件分类；「客户」域 = 客户分类
@@ -607,49 +670,6 @@ export default function App() {
         badge: entry.id === 'deadlines' && remindersCount > 0 ? remindersCount : undefined,
       };
     });
-
-  // Render topbar
-  const renderTopBar = () => {
-    const caseTitle = selectedCase ? selectedCase.name : '';
-    const caseMeta = selectedCase ? (
-      <>
-        {selectedCase.archived_at && <span className="topbar-tag">已归档</span>}
-        <span className="topbar-meta-item">案号：{selectedCase.case_no || '无'}</span>
-      </>
-    ) : null;
-
-    return (
-      <TopBar
-        title={caseTitle}
-        meta={caseMeta}
-        subtitle={undefined}
-        center={!selectedCase ? <TopBarQuote /> : undefined}
-        rightActions={
-          <>
-            <button
-              className="topbar-action"
-              onClick={() => setCreateDialogOpen(true)}
-              type="button"
-            >
-              <span aria-hidden="true">＋</span> 新建案件
-            </button>
-            <button
-              className={`topbar-icon-action ${view === 'inbox' ? 'active' : ''}`}
-              type="button"
-              title={inboxUnread > 0 ? `通知（${inboxUnread} 条未读）` : '通知'}
-              aria-label="通知"
-              onClick={() => setView('inbox')}
-            >
-              <IconBell size={18} />
-              {inboxUnread > 0 && (
-                <span className="topbar-icon-badge">{inboxUnread > 99 ? '99+' : inboxUnread}</span>
-              )}
-            </button>
-          </>
-        }
-      />
-    );
-  };
 
   // 引用溯源：材料片段 → 材料管理并定位；检索证据 → 智能检索
   const handleOpenSource = (source: { kind: string; source_id: string }) => {
@@ -762,7 +782,14 @@ export default function App() {
           }}
         />
       }
-      topbar={view === 'overview' ? renderTopBar() : null}
+      topbar={
+        <WorkspaceTabs
+          tabs={tabs}
+          activeTabId={activeTabId}
+          onActivate={activateTab}
+          onClose={closeTab}
+        />
+      }
       statusbar={
         <StatusBar
           services={readiness?.services ?? []}

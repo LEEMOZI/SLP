@@ -277,18 +277,24 @@ jobs:
         run: |
           APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP 法律工作台.app"
           DMG_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/dmg"
+          STAGE="$RUNNER_TEMP/slp-dmg-stage"
           mkdir -p "$DMG_DIR"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          cp -R "$APP_DIR" "$STAGE/"
+          ln -s /Applications "$STAGE/Applications"
           VERSION=$(python3 -c "import json;print(json.load(open('apps/workbench/frontend/src-tauri/tauri.conf.json'))['version'])")
           hdiutil create \
             -volname "SLP 法律工作台" \
-            -srcfolder "$APP_DIR" \
+            -srcfolder "$STAGE" \
             -ov -format UDZO \
             "$DMG_DIR/SLP-Workbench-${VERSION}.dmg"
-          # 门禁：DMG 内的 .app 必须签名自洽（资源密封完整），否则 Gatekeeper 报"已损坏"
+          # 门禁：DMG 内需有 .app（签名自洽）与 Applications 拖拽快捷方式
           MK="$RUNNER_TEMP/slp-dmg-verify"
           rm -rf "$MK"
           hdiutil attach -nobrowse -readonly -mountpoint "$MK" "$DMG_DIR/SLP-Workbench-${VERSION}.dmg"
           codesign --verify --deep --strict --verbose=2 "$MK/SLP 法律工作台.app"
+          test -L "$MK/Applications"
           hdiutil detach "$MK" -quiet
 
       - name: Create updater tarball

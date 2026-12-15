@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "SLP 法律工作台",
-    "version": "0.5.1"
+    "version": "0.6.0"
   },
   "paths": {
     "/api/readiness": {
@@ -4295,6 +4295,42 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent-workspace/run": {
+      "post": {
+        "summary": "Start Agent Workspace Run",
+        "operationId": "start_agent_workspace_run_api_agent_workspace_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceAgentRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -12101,6 +12137,153 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WorkspaceAgentRunRequest": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Agent Id"
+          },
+          "agent_name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Agent Name",
+            "default": ""
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "remote"
+            ],
+            "title": "Mode",
+            "default": "local"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "History"
+          },
+          "attachments": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Attachments"
+          },
+          "system_prompt": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "System Prompt",
+            "default": ""
+          },
+          "context": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Context",
+            "default": ""
+          },
+          "case_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "case_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Name"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Params"
+          },
+          "knowledge": {
+            "type": "string",
+            "enum": [
+              "none",
+              "case",
+              "all"
+            ],
+            "title": "Knowledge",
+            "default": "case"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Skills"
+          },
+          "mcp_servers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Mcp Servers"
+          },
+          "max_tokens": {
+            "type": "integer",
+            "maximum": 16000.0,
+            "minimum": 1024.0,
+            "title": "Max Tokens",
+            "default": 8000
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_id",
+          "question"
+        ],
+        "title": "WorkspaceAgentRunRequest"
       },
       "apps__workbench__backend__document_templates__TemplateList": {
         "properties": {

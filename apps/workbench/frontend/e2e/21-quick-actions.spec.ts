@@ -17,11 +17,38 @@ async function selectQuick(page: Page, label: string) {
 }
 
 async function mockAgentChat(page: Page) {
-  await page.route('**/api/help/chat', route =>
+  let sequence = 0;
+  await page.route('**/api/agent-workspace/run', async route => {
+    sequence += 1;
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({ run_id: `e2e-run-${sequence}` }),
+    });
+  });
+  await page.route('**/api/agent-runs/*', route =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ answer: '模拟 Agent 回复', mode: '本地模型', model: 'test-model' }),
+      body: JSON.stringify({
+        run: {
+          id: 'e2e-run-1',
+          status: 'completed',
+          error: null,
+          result: {
+            title: '模拟结果',
+            summary: '模拟 Agent 回复',
+            sections: [{ heading: '结论', content: '模拟 Agent 回复', points: [] }],
+            sources: [],
+            next_actions: [],
+            unresolved_questions: [],
+            confidence: 'medium',
+            actual_model: 'test-model',
+            structured_mode: 'prompt',
+          },
+        },
+        events: [{ id: 1, sequence: 1, type: 'run_completed', message: '任务完成', payload: {} }],
+      }),
     }),
   );
 }
@@ -41,7 +68,7 @@ test.describe('常用功能', () => {
     const labels = ['法律咨询', '法规检索', '案例检索', '文件起草', '文件修改', '材料分析'];
     await expect(page.locator('.quick-folder-tab')).toHaveCount(6);
     await expect(page.locator('.quick-folder-label')).toHaveText(labels);
-    await expect(page.locator('.quick-folder-label').first()).toHaveCSS('font-size', '14px');
+    await expect(page.locator('.quick-folder-label').first()).toHaveCSS('font-size', '15px');
     await expect(page.locator('.quick-folder-tab.active .quick-folder-label')).toHaveText('法律咨询');
 
     // 六个文件夹头纵向堆叠，右侧卡片与文件夹头同高起点
@@ -92,7 +119,7 @@ test.describe('常用功能', () => {
     expect(Math.abs(descBox!.y - nameBox!.y)).toBeLessThanOrEqual(8);
     expect(caseBox!.x + caseBox!.width).toBeGreaterThan(body!.x + body!.width - 24);
     await expect(page.locator('.quick-folder-case svg')).toBeVisible();
-    await expect(page.locator('.quick-folder-case span')).toHaveCSS('font-size', '11px');
+    await expect(page.locator('.quick-folder-case span')).toHaveCSS('font-size', '13px');
     await expect(page.locator('.quick-folder-case select')).toHaveCount(0);
     await expect(page.locator('.quick-folder-description')).toHaveCSS('text-align', 'left');
 
@@ -123,7 +150,8 @@ test.describe('常用功能', () => {
     await expect(page.locator('.quick-param-label')).toHaveText('分析要求');
 
     await expect(page.locator('.home-count-card')).toHaveCount(3);
-    await expect(page.locator('.topbar-quote')).toContainText('——');
+    await expect(page.locator('.window-tabs')).toBeVisible();
+    await expect(page.locator('.topbar-quote')).toHaveCount(0);
     await expect(page.locator('.home-overview')).not.toContainText('解析失败材料');
     await expect(page.locator('.home-overview')).not.toContainText('进行中咨询');
   });
@@ -313,8 +341,9 @@ test.describe('常用功能', () => {
 
     await expect(page.locator('.agent-chat-title h2')).toHaveText('法规检索');
     const userMessage = page.locator('.agent-chat-message.user .agent-chat-bubble').first();
-    await expect(userMessage).toContainText('法规范围：全部法规');
-    await expect(userMessage).toContainText('检索问题：试用期解除劳动合同');
+    await expect(userMessage).toContainText('试用期解除劳动合同');
+    await expect(userMessage).not.toContainText('法规范围：');
+    await expect(userMessage).not.toContainText('检索问题：');
   });
 
   test('文件起草：执行后进入文件起草 Agent 会话', async ({ page }) => {
@@ -323,9 +352,9 @@ test.describe('常用功能', () => {
     await runQuick(page, '文件起草', '劳动合同纠纷起诉状');
 
     await expect(page.locator('.agent-chat-title h2')).toHaveText('文件起草');
-    await expect(page.locator('.agent-chat-message.user .agent-chat-bubble').first()).toContainText(
-      '写作要求：劳动合同纠纷起诉状',
-    );
+    const userMessage = page.locator('.agent-chat-message.user .agent-chat-bubble').first();
+    await expect(userMessage).toContainText('劳动合同纠纷起诉状');
+    await expect(userMessage).not.toContainText('写作要求：');
   });
 
   test('绑定案件后：Agent 会话带入案件与预设参数', async ({ page }) => {
@@ -343,13 +372,18 @@ test.describe('常用功能', () => {
     await expect(page.locator('.quick-folder-case')).toHaveAttribute('title', `当前：${name}`);
     await page.locator('.quick-param', { hasText: '文件类型' }).locator('select').selectOption('答辩状');
     await page.locator('.quick-action-input').fill('劳动合同纠纷答辩状');
+    const runRequest = page.waitForRequest(request => request.url().endsWith('/api/agent-workspace/run'));
     await page.locator('.quick-action-send').click();
+    const runBody = (await runRequest).postDataJSON();
 
     await expect(page.locator('.agent-chat-page')).toBeVisible();
     await expect(page.locator('.agent-chat-badges')).toContainText(name);
+    expect(runBody.case_name).toBe(name);
+    expect(JSON.stringify(runBody.params)).toContain('答辩状');
     const userMessage = page.locator('.agent-chat-message.user .agent-chat-bubble').first();
-    await expect(userMessage).toContainText(`关联案件：${name}`);
-    await expect(userMessage).toContainText('文件类型：答辩状');
+    await expect(userMessage).toContainText('劳动合同纠纷答辩状');
+    await expect(userMessage).not.toContainText('关联案件：');
+    await expect(userMessage).not.toContainText('文件类型：');
   });
 
   test('法律咨询：参数带入专属问答窗口', async ({ page }) => {
@@ -370,9 +404,10 @@ test.describe('常用功能', () => {
 
     await expect(page.locator('.agent-chat-title h2')).toHaveText('法律咨询');
     const userMessage = page.locator('.agent-chat-message.user .agent-chat-bubble').first();
-    await expect(userMessage).toContainText('业务领域：劳动争议');
-    await expect(userMessage).toContainText('咨询类型：书面咨询');
-    await expect(userMessage).toContainText(`咨询问题：${title}`);
+    await expect(userMessage).toContainText(title);
+    await expect(userMessage).not.toContainText('业务领域：');
+    await expect(userMessage).not.toContainText('咨询类型：');
+    await expect(userMessage).not.toContainText('咨询问题：');
   });
 
   test('文件修改：执行后进入文件修改 Agent 会话', async ({ page }) => {
@@ -381,9 +416,9 @@ test.describe('常用功能', () => {
     await runQuick(page, '文件修改', '违约责任与解除条件');
 
     await expect(page.locator('.agent-chat-title h2')).toHaveText('文件修改');
-    await expect(page.locator('.agent-chat-message.user .agent-chat-bubble').first()).toContainText(
-      '审查重点：违约责任与解除条件',
-    );
+    const userMessage = page.locator('.agent-chat-message.user .agent-chat-bubble').first();
+    await expect(userMessage).toContainText('违约责任与解除条件');
+    await expect(userMessage).not.toContainText('审查重点：');
   });
 
   test('材料分析：执行后进入材料分析 Agent 会话', async ({ page }) => {
@@ -399,7 +434,8 @@ test.describe('常用功能', () => {
 
     await expect(page.locator('.agent-chat-title h2')).toHaveText('材料分析');
     const userMessage = page.locator('.agent-chat-message.user .agent-chat-bubble').first();
-    await expect(userMessage).toContainText('分析维度：争议焦点');
-    await expect(userMessage).toContainText('分析要求：违约金是否过高');
+    await expect(userMessage).toContainText('违约金是否过高');
+    await expect(userMessage).not.toContainText('分析维度：');
+    await expect(userMessage).not.toContainText('分析要求：');
   });
 });

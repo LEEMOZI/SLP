@@ -47,9 +47,9 @@ const PRIMARY_MIN = 52;
 const PRIMARY_EXPANDED = 132;
 const PRIMARY_MAX = 136;
 const PRIMARY_LABEL_MIN = 112;
-const SECONDARY_MIN = 150;
-const SECONDARY_DEFAULT = 168;
-const SECONDARY_MAX = 200;
+const SECONDARY_MIN = 160;
+const SECONDARY_DEFAULT = 184;
+const SECONDARY_MAX = 220;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -285,7 +285,7 @@ export default function SidebarV2({
           role="button"
           tabIndex={0}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2">
             <path d="M15 19L8 12L15 5" strokeLinecap="round" strokeLinejoin="round"/>
             <path d="M20 19H4" strokeLinecap="round" strokeLinejoin="round"/>
             <path d="M20 5H4" strokeLinecap="round" strokeLinejoin="round"/>

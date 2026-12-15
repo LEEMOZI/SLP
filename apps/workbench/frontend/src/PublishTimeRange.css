@@ -14,8 +14,8 @@
 .publish-time-label {
   grid-column: 1;
   grid-row: 1;
-  color: #64748b;
-  font-size: 10px;
+  color: #6B7280;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -26,12 +26,12 @@
   min-width: 0;
   height: 30px;
   padding: 0 7px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 7px;
   background: #ffffff;
-  color: #0f172a;
+  color: #111827;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .publish-time-select {
@@ -47,8 +47,8 @@
 .publish-time-dash {
   grid-column: 3;
   grid-row: 2;
-  color: #94a3b8;
-  font-size: 12px;
+  color: #9CA3AF;
+  font-size: 14px;
   font-style: normal;
 }
 
@@ -58,7 +58,7 @@
 }
 
 .publish-time-range select:focus {
-  border-color: #176b5d;
+  border-color: #3D5A80;
   outline: none;
   box-shadow: 0 0 0 3px rgba(23, 107, 93, 0.08);
 }
@@ -66,7 +66,7 @@
 .publish-time-range select:disabled {
   opacity: 0.46;
   cursor: not-allowed;
-  background: #f8fafc;
+  background: #F7F8FA;
 }
 
 @media (max-width: 760px) {
@@ -76,6 +76,6 @@
 
   .publish-time-range select {
     padding: 0 4px;
-    font-size: 10px;
+    font-size: 12px;
   }
 }

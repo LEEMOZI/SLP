@@ -1,7 +1,7 @@
 .agent-review-card {
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 10px;
-  background: #f8fafc;
+  background: #F7F8FA;
   padding: 12px 14px;
   margin: 12px 0;
 }
@@ -17,8 +17,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #0f172a;
-  font-size: 12px;
+  color: #111827;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -31,14 +31,14 @@
 .agent-review-link {
   border: 0;
   background: transparent;
-  color: #475569;
-  font-size: 11px;
+  color: #4B5563;
+  font-size: 13px;
   cursor: pointer;
   padding: 2px 0;
 }
 
 .agent-review-link:hover {
-  color: #0f172a;
+  color: #111827;
 }
 
 .agent-review-link:disabled {
@@ -49,7 +49,7 @@
 .agent-review-badge {
   border-radius: 999px;
   padding: 1px 7px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.6;
 }
@@ -71,13 +71,13 @@
 
 .agent-review-badge.running {
   background: #dbeafe;
-  color: #1d4ed8;
+  color: #2F4868;
 }
 
 .agent-review-card .notice.compact {
   margin: 8px 0 0;
   padding: 6px 9px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .agent-review-intro {
@@ -86,8 +86,8 @@
 
 .agent-review-intro p {
   margin: 0 0 10px;
-  color: #475569;
-  font-size: 11px;
+  color: #4B5563;
+  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -98,14 +98,14 @@
 .agent-review-running-line {
   display: flex;
   justify-content: space-between;
-  color: #475569;
-  font-size: 11px;
+  color: #4B5563;
+  font-size: 13px;
 }
 
 .agent-review-progress {
   height: 4px;
   border-radius: 2px;
-  background: #e2e8f0;
+  background: #E5E7EB;
   overflow: hidden;
   margin: 6px 0;
 }
@@ -113,14 +113,14 @@
 .agent-review-progress > span {
   display: block;
   height: 100%;
-  background: #2563eb;
+  background: #3D5A80;
   transition: width 0.3s ease;
 }
 
 .agent-review-running p {
   margin: 0;
-  color: #64748b;
-  font-size: 11px;
+  color: #6B7280;
+  font-size: 13px;
 }
 
 .agent-review-body {
@@ -132,15 +132,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: #334155;
-  font-size: 11px;
+  color: #374151;
+  font-size: 13px;
 }
 
 .agent-review-time {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #64748b;
+  color: #6B7280;
   white-space: nowrap;
 }
 
@@ -148,30 +148,30 @@
   margin: 8px 0 0;
   padding-left: 18px;
   color: #92400e;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.7;
 }
 
 .agent-review-approval {
   margin-top: 10px;
-  border-top: 1px dashed #cbd5e1;
+  border-top: 1px dashed #D1D5DB;
   padding-top: 10px;
 }
 
 .agent-review-approval p {
   margin: 0 0 8px;
-  color: #475569;
-  font-size: 11px;
+  color: #4B5563;
+  font-size: 13px;
   line-height: 1.7;
 }
 
 .agent-review-approval textarea {
   width: 100%;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #D1D5DB;
   border-radius: 6px;
   padding: 6px 8px;
-  font-size: 11px;
-  color: #0f172a;
+  font-size: 13px;
+  color: #111827;
   background: #ffffff;
   resize: vertical;
 }
@@ -188,7 +188,7 @@
   align-items: center;
   gap: 6px;
   margin-top: 10px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -208,7 +208,7 @@
   margin: 10px 0 0;
   padding: 8px 10px;
   list-style: none;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 8px;
   background: #ffffff;
   max-height: 180px;
@@ -221,9 +221,9 @@
   gap: 8px;
   align-items: baseline;
   padding: 3px 0;
-  border-bottom: 1px solid #f1f5f9;
-  color: #475569;
-  font-size: 10.5px;
+  border-bottom: 1px solid #F3F4F6;
+  color: #4B5563;
+  font-size: 12px;
 }
 
 .agent-review-events li:last-child {
@@ -231,15 +231,15 @@
 }
 
 .agent-review-event-node {
-  color: #64748b;
+  color: #6B7280;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .agent-review-events time {
-  color: #94a3b8;
+  color: #9CA3AF;
   white-space: nowrap;
 }

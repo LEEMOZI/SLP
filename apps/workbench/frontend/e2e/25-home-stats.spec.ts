@@ -96,18 +96,19 @@ test.describe('最近案件', () => {
   });
 });
 
-test.describe('法律格言显隐', () => {
-  test('未选案件时顶栏居中显示，选中案件后隐藏', async ({ page }) => {
-    const name = `格言验收-${Date.now()}`;
+test.describe('窗口标签栏', () => {
+  test('首页显示标签栏，打开案件后激活我的案件标签', async ({ page }) => {
+    const name = `标签验收-${Date.now()}`;
     const created = await page.request.post('/api/cases', { data: { name } });
     const body = await created.json();
 
     await page.goto('/');
-    await expect(page.locator('.topbar-center')).toHaveCount(1);
+    await expect(page.locator('.window-tabs')).toHaveCount(1);
+    await expect(page.locator('.window-tab.active')).toContainText('概览');
 
-    await page.locator('.home-recent-open', { hasText: name }).first().click();
-    await expect(page.locator('.topbar-title')).toContainText(name);
-    await expect(page.locator('.topbar-center')).toHaveCount(0);
+    await page.locator('.sidebar-v2-nav-item[data-label="案件"]').click();
+    await expect(page.locator('.window-tab.active')).toContainText('我的案件');
+    await expect(page.locator('.case-list-item', { hasText: name })).toBeVisible();
 
     await page.request.post(`/api/cases/${body.id}/archive`);
   });

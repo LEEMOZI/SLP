@@ -2,6 +2,10 @@
 
 import type { ReactNode } from 'react';
 import { api } from './api';
+import type {
+  WorkspaceAgentExecutionEvent,
+  WorkspaceAgentStructuredResult,
+} from './types';
 import {
   IconBook,
   IconBookOpen,
@@ -101,11 +105,20 @@ export interface AgentConfig {
   knowledge: AgentKnowledge;
 }
 
+export interface AgentAttachment {
+  name: string;
+  text: string;
+  size: number;
+}
+
 export interface AgentMessage {
   role: 'user' | 'assistant';
   content: string;
   meta?: string;
   error?: boolean;
+  runId?: string;
+  events?: WorkspaceAgentExecutionEvent[];
+  structured?: WorkspaceAgentStructuredResult;
 }
 
 export interface AgentTaskRecord {
@@ -118,13 +131,17 @@ export interface AgentTaskRecord {
   messages: AgentMessage[];
   params?: Record<string, string>;
   caseName?: string;
+  caseId?: string;
+  attachments?: AgentAttachment[];
 }
 
-const COMMON_LAW_PROMPT = `你是 SLP 法律工作台中的专业 Agent。
+const COMMON_LAW_PROMPT = `你是 SLP 法律工作台中的专业 Agent，运行在 SLP Agent Runtime 中。
 约束：
-1. 只依据任务上下文、用户提供的材料和可核实的法律依据作答，不编造法条、案号或事实。
-2. 每个结论都要说明依据来源；无法确认时明确列出待核实事项。
-3. 输出使用简体中文，结构清晰，避免空泛表述。`;
+1. 只依据任务上下文、用户提供的材料、工具返回的可用来源和可核实的法律依据作答，不编造法条、案号或事实。
+2. 每个结论都要说明依据来源；引用来源时使用工具上下文中的 S# 编号；无法确认时明确列出待核实事项。
+3. 输出由 SLP 结构化契约约束：只填写 title、summary、sections、used_sources、next_actions、unresolved_questions、confidence 等字段。
+4. 所有文本字段使用纯文本中文，不得使用 Markdown 标记（#、**、\`\`\`、表格管道符等）。
+5. 不得声称已执行 shell 命令或已写入文件；需要生成文件时在 next_actions 中说明应在对应模块完成。`;
 
 export const AGENTS: Record<AgentId, AgentDefinition> = {
   'smart-search': {
@@ -134,7 +151,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '自动判断法规或案例来源，统一完成检索并整理可回溯结果。',
     icon: <IconSearch size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责智能检索：自动选择法规或案例来源，列出检索词、命中理由和来源定位。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责智能检索：根据问题自动选择法规或案例来源，在 sections 中列出检索词、核心结论、命中理由与来源定位；所有引用写入 used_sources。`,
     params: [
       {
         key: 'scope',
@@ -158,7 +175,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '检索法律、行政法规与司法解释，形成带条文定位的依据清单。',
     icon: <IconFile size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责法规检索：优先现行有效规范，标明法律名称、条文与效力状态。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责法规检索：在 sections 中按「检索结论 / 法律依据 / 适用说明 / 待核实事项」组织结果，优先现行有效规范，标明法律名称、条文与效力状态。`,
     params: [
       {
         key: 'scope',
@@ -203,7 +220,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '检索裁判文书与指导案例，归纳类案裁判观点与裁判理由。',
     icon: <IconBook size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责案例检索：按案由、法院层级与年份筛选类案，区分裁判要旨与个案事实。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责案例检索：在 sections 中按「类案裁判要旨 / 裁判理由 / 与本案的异同 / 使用建议」组织结果，区分裁判要旨与个案事实。`,
     params: [
       { key: 'cause', label: '案由', type: 'text', placeholder: '如：劳动争议' },
       {
@@ -235,7 +252,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '按文件类型、写作风格与案件事实生成法律文件初稿。',
     icon: <IconPen size={17} />,
     permission: 'confirm',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件起草：先确认事实与请求，再输出结构完整的法律文件初稿，并标注待补充信息。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件起草：在 sections 中按文件结构分节输出标题与正文，先确认事实与请求，标注待补充信息；需要导出 Word 时在 next_actions 说明。`,
     params: [
       {
         key: 'fileType',
@@ -284,7 +301,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '审查合同或法律文件风险，按审查规则输出修改建议与修订稿。',
     icon: <IconFile size={17} />,
     permission: 'confirm',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件修改：逐条识别风险，给出原文、风险说明、修改建议与建议文本。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责文件修改：逐条识别风险，在 sections 或 points 中列出风险点、风险说明、修改建议与建议文本，并在 next_actions 给出落地步骤。`,
     params: [
       {
         key: 'fileType',
@@ -325,7 +342,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '围绕争议焦点、证据与法律适用分析案件材料，形成可回溯结论。',
     icon: <IconBookOpen size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责材料分析：区分已证实事实、争议事实与待补证据，结论必须能回到材料或法律依据。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责材料分析：在 sections 中区分已证实事实、争议事实、证据评估与法律适用；结论必须能回到材料或法律依据，无法确认的写入 unresolved_questions。`,
     params: [
       {
         key: 'dimension',
@@ -350,7 +367,7 @@ export const AGENTS: Record<AgentId, AgentDefinition> = {
     description: '记录咨询问题与背景，形成初步法律分析并判断是否转为案件。',
     icon: <IconUsers size={17} />,
     permission: 'read',
-    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责法律咨询：先厘清事实与诉求，再给出初步法律分析、风险提示和下一步建议；不替代正式法律意见。`,
+    systemPrompt: `${COMMON_LAW_PROMPT}\n你负责法律咨询：在 sections 中按「事实与诉求 / 初步法律分析 / 风险提示 / 下一步建议」组织结果；不替代正式法律意见。`,
     params: [
       {
         key: 'business',
@@ -527,6 +544,63 @@ export function buildAgentQuestion(
     if (value) lines.push(`${field.label}：${value}`);
   }
   return lines.join('\n');
+}
+
+/** 会话气泡只展示用户输入的文字内容，不展示参数设置与任务模板。 */
+export function buildAgentDisplayQuestion(
+  agent: AgentDefinition,
+  params: Record<string, string>,
+  extra?: string,
+): string {
+  const parts: string[] = [];
+  for (const field of agent.params) {
+    if (field.type !== 'text' && field.type !== 'textarea') continue;
+    const value = (params[field.key] ?? '').trim();
+    if (value) parts.push(value);
+  }
+  const tail = (extra ?? '').trim();
+  if (tail) parts.push(tail);
+  return parts.join('\n') || `${agent.name}任务`;
+}
+
+/** 清理旧历史任务中保存的完整任务模板，仅保留用户输入内容。 */
+export function cleanAgentQuestionDisplay(agent: AgentDefinition, content: string): string {
+  if (!content.trimStart().startsWith('请执行「')) return content;
+  const visible: string[] = [];
+  for (const rawLine of content.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (
+      line.startsWith('请执行「') ||
+      line.startsWith('关联案件：') ||
+      line.startsWith('预设参数：') ||
+      line.startsWith('Agent：') ||
+      line.startsWith('运行方式权限：') ||
+      line.startsWith('知识库：') ||
+      line.startsWith('启用的 MCP：') ||
+      line.startsWith('启用的 Skills：')
+    ) {
+      continue;
+    }
+    if (line.startsWith('补充要求：')) {
+      const value = line.slice('补充要求：'.length).trim();
+      if (value) visible.push(value);
+      continue;
+    }
+    let matched = false;
+    for (const field of agent.params) {
+      const prefix = `${field.label}：`;
+      if (!line.startsWith(prefix)) continue;
+      matched = true;
+      if (field.type === 'text' || field.type === 'textarea') {
+        const value = line.slice(prefix.length).trim();
+        if (value) visible.push(value);
+      }
+      break;
+    }
+    if (!matched) visible.push(line);
+  }
+  return visible.join('\n') || content;
 }
 
 export function agentContext(

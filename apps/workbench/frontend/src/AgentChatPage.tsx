@@ -2,15 +2,20 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api } from './api';
+import AgentExecutionTrace from './AgentExecutionTrace';
+import StructuredAgentResult from './StructuredAgentResult';
 import {
   agentContext,
+  cleanAgentQuestionDisplay,
   saveAgentTask,
+  type AgentAttachment,
   type AgentConfig,
   type AgentDefinition,
   type AgentMessage,
   type AgentTaskRecord,
 } from './agents';
 import { IconArrowUp, IconPaperclip } from './icons';
+import type { WorkspaceAgentStructuredResult } from './types';
 import './AgentChatPage.css';
 
 export interface AgentChatSession {
@@ -19,8 +24,11 @@ export interface AgentChatSession {
   config: AgentConfig;
   params: Record<string, string>;
   caseName?: string;
+  caseId?: string;
   messages: AgentMessage[];
   initialQuestion?: string;
+  initialDisplayQuestion?: string;
+  initialAttachments?: AgentAttachment[];
   title?: string;
   createdAt?: string;
   returnView: string;
@@ -29,12 +37,6 @@ export interface AgentChatSession {
 interface Props {
   session: AgentChatSession;
   onBack: () => void;
-}
-
-interface Attachment {
-  name: string;
-  text: string;
-  size: number;
 }
 
 function formatBytes(bytes: number) {
@@ -47,14 +49,47 @@ function describeError(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise(resolve => window.setTimeout(resolve, ms));
+}
+
+function extractStructuredResult(
+  raw: Record<string, unknown> | null | undefined,
+): WorkspaceAgentStructuredResult | undefined {
+  if (!raw || typeof raw.title !== 'string' || typeof raw.summary !== 'string') return undefined;
+  return raw as unknown as WorkspaceAgentStructuredResult;
+}
+
+function historyContent(message: AgentMessage): string {
+  if (!message.structured) return message.content;
+  const lines = [message.structured.title, message.structured.summary];
+  for (const section of message.structured.sections || []) {
+    lines.push(section.heading);
+    if (section.content) lines.push(section.content);
+    for (const point of section.points || []) lines.push(`- ${point}`);
+  }
+  for (const action of message.structured.next_actions || []) lines.push(`下一步：${action}`);
+  for (const item of message.structured.unresolved_questions || []) lines.push(`待核实：${item}`);
+  return lines.filter(Boolean).join('\n');
+}
+
 export default function AgentChatPage({ session, onBack }: Props) {
-  const [messages, setMessages] = useState<AgentMessage[]>(session.messages);
+  const [messages, setMessages] = useState<AgentMessage[]>(() =>
+    session.messages.map(message =>
+      message.role === 'user'
+        ? { ...message, content: cleanAgentQuestionDisplay(session.agent, message.content) }
+        : message,
+    ),
+  );
   const [draft, setDraft] = useState('');
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [attachments, setAttachments] = useState<AgentAttachment[]>(
+    session.initialAttachments ?? [],
+  );
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const started = useRef(false);
+  const mounted = useRef(true);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -67,6 +102,13 @@ export default function AgentChatPage({ session, onBack }: Props) {
   const lastError = messages.some(message => message.error);
 
   useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [messages]);
 
@@ -77,7 +119,7 @@ export default function AgentChatPage({ session, onBack }: Props) {
   useEffect(() => {
     if (started.current || !session.initialQuestion || session.messages.length > 0) return;
     started.current = true;
-    void sendMessage(session.initialQuestion, []);
+    void sendMessage(session.initialQuestion, [], session.initialDisplayQuestion);
     // 首轮仅自动执行一次
   }, []);
 
@@ -93,6 +135,8 @@ export default function AgentChatPage({ session, onBack }: Props) {
       messages,
       params: session.params,
       caseName: session.caseName,
+      caseId: session.caseId,
+      attachments,
     };
     saveAgentTask(task);
   }, [
@@ -105,17 +149,39 @@ export default function AgentChatPage({ session, onBack }: Props) {
     createdAt,
     session.params,
     session.caseName,
+    session.caseId,
+    attachments,
   ]);
 
-  async function sendMessage(question: string, prior: AgentMessage[]) {
+  async function sendMessage(question: string, prior: AgentMessage[], displayQuestion?: string) {
     const trimmed = question.trim();
     if (!trimmed || sending) return;
-    const history = prior.map(message => ({ role: message.role, content: message.content }));
-    setMessages([...prior, { role: 'user', content: trimmed }, { role: 'assistant', content: '', meta: '思考中…' }]);
+    const visibleQuestion = (displayQuestion ?? question).trim() || trimmed;
+    const history = prior.map(message => ({
+      role: message.role,
+      content: historyContent(message),
+    }));
+    const assistantIndex = prior.length + 1;
+    setMessages([
+      ...prior,
+      { role: 'user', content: visibleQuestion },
+      { role: 'assistant', content: '', meta: '执行中…', events: [] },
+    ]);
     setSending(true);
     setError('');
+    const patchAssistant = (patch: Partial<AgentMessage>) => {
+      if (!mounted.current) return;
+      setMessages(current => {
+        const next = [...current];
+        const target = next[assistantIndex];
+        if (target && target.role === 'assistant') next[assistantIndex] = { ...target, ...patch };
+        return next;
+      });
+    };
     try {
-      const result = await api.helpChat({
+      const started = await api.runWorkspaceAgent({
+        agent_id: session.agent.id,
+        agent_name: session.agent.name,
         question: trimmed,
         mode: session.config.mode,
         model: session.config.model || undefined,
@@ -123,26 +189,53 @@ export default function AgentChatPage({ session, onBack }: Props) {
         attachments: attachments.map(item => ({ name: item.name, text: item.text })),
         system_prompt: session.config.systemPrompt,
         context: agentContext(session.agent, session.config, session.params, session.caseName),
-        max_tokens: 4096,
+        case_id: session.caseId,
+        case_name: session.caseName,
+        params: session.params,
+        knowledge: session.config.knowledge,
+        skills: session.config.skills,
+        mcp_servers: session.config.mcpServers,
+        max_tokens: 8000,
       });
-      const answer = result.answer || '模型没有返回内容。';
-      setMessages(current =>
-        current.map(message =>
-          message.role === 'assistant' && message.meta === '思考中…'
-            ? { role: 'assistant', content: answer, meta: `${result.mode} · ${result.model}` }
-            : message,
-        ),
-      );
+      const runId = started.run_id;
+      patchAssistant({ runId, meta: '执行中…' });
+      let detail = await api.getAgentRun(runId);
+      const deadline = Date.now() + 5 * 60 * 1000;
+      while (detail.run.status === 'queued' || detail.run.status === 'running') {
+        patchAssistant({ meta: `执行中… ${detail.events.length} 个事件`, events: detail.events });
+        if (Date.now() > deadline) break;
+        await delay(700);
+        if (!mounted.current) return;
+        detail = await api.getAgentRun(runId);
+      }
+      const events = detail.events;
+      if (detail.run.status === 'completed') {
+        const structured = extractStructuredResult(detail.run.result);
+        patchAssistant({
+          content: structured?.summary || '任务完成',
+          meta: `${structured?.actual_model || (session.config.mode === 'local' ? '本地模型' : '云端模型')} · 结构化输出`,
+          events,
+          structured,
+          error: false,
+        });
+      } else if (detail.run.status === 'failed' || detail.run.status === 'cancelled') {
+        patchAssistant({
+          content: `执行失败：${detail.run.error || '任务未完成'}`,
+          meta: '执行失败',
+          events,
+          error: true,
+        });
+      } else {
+        patchAssistant({
+          content: '任务仍在执行，请稍后重试或查看执行过程。',
+          meta: '执行中',
+          events,
+        });
+      }
     } catch (cause) {
-      setMessages(current =>
-        current.map(message =>
-          message.role === 'assistant' && message.meta === '思考中…'
-            ? { role: 'assistant', content: `执行失败：${describeError(cause)}`, error: true }
-            : message,
-        ),
-      );
+      patchAssistant({ content: `执行失败：${describeError(cause)}`, meta: '执行失败', error: true });
     } finally {
-      setSending(false);
+      if (mounted.current) setSending(false);
     }
   }
 
@@ -206,15 +299,39 @@ export default function AgentChatPage({ session, onBack }: Props) {
             <span>发送任务要求后，将按当前配置与预设参数执行。</span>
           </div>
         )}
-        {messages.map((message, index) => (
-          <article
-            key={`${message.role}-${index}`}
-            className={`agent-chat-message ${message.role} ${message.error ? 'error' : ''}`}
-          >
-            <div className="agent-chat-bubble">{message.content || '…'}</div>
-            {message.meta && <small>{message.meta}</small>}
-          </article>
-        ))}
+        {messages.map((message, index) => {
+          const runningMessage =
+            sending && index === messages.length - 1 && message.role === 'assistant';
+          const combined =
+            message.role === 'assistant' &&
+            Boolean(message.structured || runningMessage || (message.events?.length || 0) > 0);
+          return (
+            <article
+              key={`${message.role}-${index}`}
+              className={`agent-chat-message ${message.role} ${message.error ? 'error' : ''} ${combined ? 'has-structured' : ''}`}
+            >
+              <div className={`agent-chat-bubble ${combined ? 'combined' : ''}`}>
+                {combined ? (
+                  <>
+                    {(message.events?.length || runningMessage) && (
+                      <AgentExecutionTrace events={message.events || []} running={runningMessage} />
+                    )}
+                    {message.structured ? (
+                      <StructuredAgentResult result={message.structured} />
+                    ) : (
+                      <div className="agent-chat-running-text">
+                        {message.content || (runningMessage ? '正在执行任务并生成结构化结果…' : '…')}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  message.content || '…'
+                )}
+              </div>
+              {message.meta && <small>{message.meta}</small>}
+            </article>
+          );
+        })}
         <div ref={endRef} />
       </div>
 

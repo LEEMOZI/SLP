@@ -24,7 +24,7 @@ test.describe('模板库页', () => {
     await expect(taskBlock.locator('.task-templates-main h1')).toContainText('任务模板');
     await expect(taskBlock.locator('.panel-section-heading h4')).toHaveCount(0);
 
-    await expect(documentBlock.locator('#templates-title')).toHaveCSS('font-size', '16px');
-    await expect(taskBlock.locator('.task-templates-main h1')).toHaveCSS('font-size', '16px');
+    await expect(documentBlock.locator('#templates-title')).toHaveCSS('font-size', '17px');
+    await expect(taskBlock.locator('.task-templates-main h1')).toHaveCSS('font-size', '17px');
   });
 });

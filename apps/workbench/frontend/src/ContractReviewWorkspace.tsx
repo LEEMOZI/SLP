@@ -327,7 +327,7 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
     <div className="contract-review-workspace">
       {/* 左侧大纲 - G1 CSS 已实现 */}
       <div className="outline-rail">
-        <h3 style={{ fontSize: '13px', fontWeight: 600, marginBottom: '12px', color: 'var(--text-primary)' }}>
+        <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '12px', color: 'var(--text-primary)' }}>
           合同大纲
         </h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -340,7 +340,7 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
             
             if (clauseIds.size === 0) {
               return (
-                <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '12px' }}>
+                <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '14px' }}>
                   暂无条款数据
                 </div>
               );
@@ -374,7 +374,7 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
                   style={{
                     whiteSpace: 'pre-wrap',
                     fontFamily: '"PingFang SC", "Microsoft YaHei", sans-serif',
-                    fontSize: '15px',
+                    fontSize: '16px',
                     lineHeight: '1.75',
                     color: 'var(--text-primary)',
                   }}
@@ -412,7 +412,7 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
                           <div className="clause-id">条款 {idx + 1}</div>
                           <div className="clause-content">
                             <span style={{ color: 'var(--text-secondary)' }}>{clauseId}...</span>
-                            <span style={{ marginLeft: '8px', color: 'var(--brand-primary)', fontSize: '11px' }}>
+                            <span style={{ marginLeft: '8px', color: 'var(--brand-primary)', fontSize: '13px' }}>
                               {count} 个风险
                             </span>
                           </div>
@@ -425,8 +425,8 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
             </>
           ) : (
             <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '48px' }}>
-              <p style={{ fontSize: '14px', marginBottom: '8px' }}>选择一个合同审查开始查看</p>
-              <p style={{ fontSize: '12px' }}>左侧点击条款可定位到中央画布</p>
+              <p style={{ fontSize: '15px', marginBottom: '8px' }}>选择一个合同审查开始查看</p>
+              <p style={{ fontSize: '14px' }}>左侧点击条款可定位到中央画布</p>
             </div>
           )}
         </div>
@@ -435,7 +435,7 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
       {/* 右侧面板 - G1 CSS 已实现 */}
       <div className="review-panel">
         <div className="review-panel-header">
-          <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
+          <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
             风险审查
           </h3>
           <span
@@ -522,7 +522,7 @@ function RiskSectionList(props: {
 
   if (risks.length === 0) {
     return (
-      <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+      <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '15px' }}>
         暂无风险项
       </div>
     );
@@ -671,7 +671,7 @@ function SourcesPanel(props: { citations: any[] }) {
 
   if (!citations || citations.length === 0) {
     return (
-      <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+      <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '15px' }}>
         暂无法条来源
       </div>
     );
@@ -689,14 +689,14 @@ function SourcesPanel(props: { citations: any[] }) {
             borderRadius: '8px',
           }}
         >
-          <div style={{ fontSize: '11px', color: 'var(--brand-primary)', marginBottom: '4px' }}>
+          <div style={{ fontSize: '13px', color: 'var(--brand-primary)', marginBottom: '4px' }}>
             [[{source.handle}]]
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-primary)', fontWeight: 500 }}>
+          <div style={{ fontSize: '14px', color: 'var(--text-primary)', fontWeight: 500 }}>
             {source.law_name || source.title}
           </div>
           {source.article != null && (
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+            <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
               第 {source.article} 条
             </div>
           )}

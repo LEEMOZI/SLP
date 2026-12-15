@@ -12,8 +12,8 @@
 
 .agent-config-dialog .dialog-heading p {
   margin: 5px 0 0;
-  color: #64748b;
-  font-size: 11px;
+  color: #6B7280;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -28,8 +28,8 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  color: #64748b;
-  font-size: 10px;
+  color: #6B7280;
+  font-size: 12px;
 }
 
 .agent-config-dialog .agent-config-grid select,
@@ -37,12 +37,12 @@
   width: 100%;
   min-width: 0;
   padding: 7px 9px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 7px;
   background: #ffffff;
-  color: #0f172a;
+  color: #111827;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .agent-config-dialog .agent-system-prompt {
@@ -66,13 +66,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  color: #64748b;
-  font-size: 10px;
+  color: #6B7280;
+  font-size: 12px;
 }
 
 .agent-config-dialog .agent-capability-grid > div > span {
   width: 100%;
-  color: #334155;
+  color: #374151;
   font-weight: 600;
 }
 
@@ -80,12 +80,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #475569;
-  font-size: 10px;
+  color: #4B5563;
+  font-size: 12px;
 }
 
 .agent-config-dialog .agent-check input {
-  accent-color: #176b5d;
+  accent-color: #3D5A80;
 }
 
 .agent-config-dialog .dialog-actions {

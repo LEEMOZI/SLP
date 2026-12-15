@@ -5,6 +5,7 @@ import {
   AGENT_BY_VIEW,
   AGENTS,
   loadAgentConfig,
+  type AgentAttachment,
   type AgentId,
 } from './agents';
 import AuditView from './views/AuditView';
@@ -85,6 +86,9 @@ export interface AppViewContentProps {
     params: Record<string, string>,
     caseName: string | undefined,
     returnView: View,
+    caseId?: string,
+    displayQuestion?: string,
+    attachments?: AgentAttachment[],
   ) => void;
   cases: CaseItem[];
   selectedCase: CaseItem | null;
@@ -275,8 +279,25 @@ export default function AppViewContent({
           selectedCaseId={selectedCase?.id ?? null}
           contextCollapsed={Boolean(selectedCase) && contextPaneCollapsed}
           onExpandContext={() => setContextPaneCollapsed(false)}
-          onOpenChat={({ agent, params, caseName, question }) => {
-            launchAgentChat(agent.id, question, params, caseName, view);
+          onOpenChat={({
+            agent,
+            params,
+            caseName,
+            caseId,
+            question,
+            displayQuestion,
+            attachments,
+          }) => {
+            launchAgentChat(
+              agent.id,
+              question,
+              params,
+              caseName,
+              view,
+              caseId,
+              displayQuestion,
+              attachments,
+            );
           }}
           onOpenHistory={task => {
             setActiveAgentChat({
@@ -285,6 +306,8 @@ export default function AppViewContent({
               config: loadAgentConfig(activeAgent),
               params: task.params ?? {},
               caseName: task.caseName,
+              caseId: task.caseId,
+              initialAttachments: task.attachments,
               messages: task.messages,
               title: task.title,
               createdAt: task.createdAt,
@@ -825,8 +848,25 @@ export default function AppViewContent({
             agent={AGENTS.consult}
             cases={cases}
             selectedCaseId={selectedCase?.id ?? null}
-            onOpenChat={({ agent, params, caseName, question }) => {
-              launchAgentChat(agent.id, question, params, caseName, 'consultations');
+            onOpenChat={({
+              agent,
+              params,
+              caseName,
+              caseId,
+              question,
+              displayQuestion,
+              attachments,
+            }) => {
+              launchAgentChat(
+                agent.id,
+                question,
+                params,
+                caseName,
+                'consultations',
+                caseId,
+                displayQuestion,
+                attachments,
+              );
             }}
             onOpenHistory={task => {
               setActiveAgentChat({
@@ -835,6 +875,8 @@ export default function AppViewContent({
                 config: loadAgentConfig(AGENTS.consult),
                 params: task.params ?? {},
                 caseName: task.caseName ?? selectedCase?.name,
+                caseId: task.caseId ?? selectedCase?.id,
+                initialAttachments: task.attachments,
                 messages: task.messages,
                 title: task.title,
                 createdAt: task.createdAt,

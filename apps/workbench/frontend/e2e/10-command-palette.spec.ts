@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 test.describe('命令面板', () => {
   test('Ctrl+K 打开，可搜索并跳转到目标视图', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(8);
+    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(9);
     await expect(page.locator('.legal-command-palette')).toHaveCount(0);
 
     await page.keyboard.press('Control+k');
@@ -21,7 +21,7 @@ test.describe('命令面板', () => {
 
   test('Esc 关闭，再次 Ctrl+K 可切换', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(8);
+    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(9);
     await page.keyboard.press('Control+k');
     await expect(page.locator('.legal-command-palette')).toBeVisible();
 
@@ -35,7 +35,7 @@ test.describe('命令面板', () => {
   test('包含全部导航入口与常用动作', async ({ page }) => {
     await page.goto('/');
     // 等外层挂载完成，避免 Ctrl+K 早于快捷键监听注册
-    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(8);
+    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(9);
     await page.keyboard.press('Control+k');
     await expect(page.locator('.legal-command-palette')).toBeVisible();
     const items = page.locator('.legal-command-palette li');

@@ -23,8 +23,8 @@
 
 .agent-config-head p {
   margin: 6px 0 0;
-  color: #64748B;
-  font-size: 13px;
+  color: #6B7280;
+  font-size: 15px;
 }
 
 .agent-config-toolbar {
@@ -35,8 +35,8 @@
 }
 
 .agent-config-count {
-  color: #94A3B8;
-  font-size: 12px;
+  color: #9CA3AF;
+  font-size: 14px;
 }
 
 .agent-config-list {
@@ -50,14 +50,14 @@
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E5E7EB;
   border-radius: 14px;
   background: #FFFFFF;
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .agent-card:hover {
-  border-color: #CBD5E1;
+  border-color: #D1D5DB;
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
 }
 
@@ -78,8 +78,8 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: linear-gradient(135deg, #EEF5F3 0%, #EFF6FF 100%);
-  color: #12604F;
+  background: linear-gradient(135deg, #EEF2F7 0%, #EEF2F7 100%);
+  color: #2F4868;
 }
 
 .agent-card-title {
@@ -89,15 +89,15 @@
 
 .agent-card-title h2 {
   margin: 0;
-  color: #0F172A;
-  font-size: 15px;
+  color: #111827;
+  font-size: 16px;
   font-weight: 650;
 }
 
 .agent-card-title p {
   margin: 4px 0 0;
-  color: #64748B;
-  font-size: 12px;
+  color: #6B7280;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -114,9 +114,9 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #F1F5F9;
-  color: #64748B;
-  font-size: 10px;
+  background: #F3F4F6;
+  color: #6B7280;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -131,8 +131,8 @@
 }
 
 .agent-pill.blue {
-  background: #EFF6FF;
-  color: #1D4ED8;
+  background: #EEF2F7;
+  color: #2F4868;
 }
 
 .agent-switch {
@@ -140,8 +140,8 @@
   align-items: center;
   gap: 7px;
   flex: 0 0 auto;
-  color: #475569;
-  font-size: 11px;
+  color: #4B5563;
+  font-size: 13px;
   cursor: pointer;
   user-select: none;
 }
@@ -157,7 +157,7 @@
   width: 34px;
   height: 20px;
   border-radius: 999px;
-  background: #CBD5E1;
+  background: #D1D5DB;
   transition: background-color 0.16s ease;
 }
 
@@ -175,7 +175,7 @@
 }
 
 .agent-switch input:checked + .agent-switch-track {
-  background: #176B5D;
+  background: #3D5A80;
 }
 
 .agent-switch input:checked + .agent-switch-track::after {
@@ -190,12 +190,12 @@
   display: block;
   padding: 9px 11px;
   overflow: hidden;
-  border: 1px solid #EEF1F5;
+  border: 1px solid #E8EAEE;
   border-radius: 8px;
-  background: #F8FAFC;
-  color: #475569;
+  background: #F7F8FA;
+  color: #4B5563;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -214,19 +214,19 @@
   justify-content: center;
   gap: 5px;
   padding: 6px 11px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E5E7EB;
   border-radius: 7px;
   background: #FFFFFF;
-  color: #334155;
+  color: #374151;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .agent-btn:hover:not(:disabled) {
-  background: #F8FAFC;
-  border-color: #CBD5E1;
+  background: #F7F8FA;
+  border-color: #D1D5DB;
 }
 
 .agent-btn:disabled {
@@ -235,13 +235,13 @@
 }
 
 .agent-btn.primary {
-  border-color: #176B5D;
-  background: #176B5D;
+  border-color: #3D5A80;
+  background: #3D5A80;
   color: #FFFFFF;
 }
 
 .agent-btn.primary:hover:not(:disabled) {
-  background: #12604F;
+  background: #2F4868;
 }
 
 .agent-btn.danger {
@@ -256,7 +256,7 @@
 .agent-result {
   padding: 8px 10px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -275,7 +275,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px dashed #E2E8F0;
+  border-top: 1px dashed #E5E7EB;
 }
 
 .agent-field {
@@ -290,8 +290,8 @@
 }
 
 .agent-field > span {
-  color: #475569;
-  font-size: 11px;
+  color: #4B5563;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -301,12 +301,12 @@
   width: 100%;
   box-sizing: border-box;
   padding: 7px 9px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E5E7EB;
   border-radius: 7px;
   background: #FFFFFF;
-  color: #0F172A;
+  color: #111827;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .agent-field textarea {
@@ -318,46 +318,46 @@
 .agent-field textarea.prompt {
   min-height: 132px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .agent-field input:focus,
 .agent-field select:focus,
 .agent-field textarea:focus {
-  border-color: #176B5D;
+  border-color: #3D5A80;
   outline: none;
   box-shadow: 0 0 0 3px rgba(23, 107, 93, 0.08);
 }
 
 .agent-empty {
   padding: 44px 20px;
-  border: 1px dashed #CBD5E1;
+  border: 1px dashed #D1D5DB;
   border-radius: 14px;
   background: #FAFBFC;
-  color: #64748B;
+  color: #6B7280;
   text-align: center;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .agent-empty strong {
   display: block;
   margin-bottom: 5px;
-  color: #334155;
-  font-size: 14px;
+  color: #374151;
+  font-size: 15px;
 }
 
 .agent-note {
   padding: 10px 12px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E5E7EB;
   border-radius: 10px;
-  background: #F8FAFC;
-  color: #64748B;
-  font-size: 11px;
+  background: #F7F8FA;
+  color: #6B7280;
+  font-size: 13px;
   line-height: 1.55;
 }
 
 .agent-note strong {
-  color: #334155;
+  color: #374151;
 }
 
 .agent-config-error {
@@ -366,7 +366,7 @@
   border-radius: 9px;
   background: #FEF2F2;
   color: #B91C1C;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .agent-config-success {
@@ -375,11 +375,11 @@
   border-radius: 9px;
   background: #F0FDF4;
   color: #15803D;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .skill-card .agent-card-title h2 {
-  font-size: 14px;
+  font-size: 15px;
 }
 
 @media (max-width: 720px) {

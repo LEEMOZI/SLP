@@ -34,6 +34,7 @@ class StructuredRequest(BaseModel):
     json_schema: dict[str, Any] = Field(default_factory=dict)
     mode: StructuredMode = "prompt"
     model_role: Literal["default", "quality"] = "default"
+    model: str | None = Field(default=None, max_length=200)
     max_tokens: int = Field(default=4000, ge=256, le=16000)
     temperature: float = Field(default=0.1, ge=0, le=1)
 
@@ -165,8 +166,9 @@ class StructuredGenerator:
         if mode != "json_schema":
             messages = _with_schema(messages, payload.json_schema or None)
 
+        selected_model = (payload.model or "").strip() or self.settings.model_for(payload.model_role == "quality")
         body: dict[str, Any] = {
-            "model": self.settings.model_for(payload.model_role == "quality"),
+            "model": selected_model,
             "messages": messages,
             "temperature": payload.temperature,
             "max_tokens": payload.max_tokens,
@@ -223,4 +225,4 @@ class StructuredGenerator:
                 status_code=502,
             ) from error
         actual_model = result.get("model") if isinstance(result.get("model"), str) else None
-        return data, actual_model or self.settings.model_for(payload.model_role == "quality")
+        return data, actual_model or selected_model

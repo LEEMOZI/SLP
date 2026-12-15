@@ -124,7 +124,7 @@ export default function LegalCommandPalette({
         <div
           style={{
             padding: '16px 20px',
-            borderBottom: '1px solid #E2E8F0',
+            borderBottom: '1px solid #E5E7EB',
           }}
         >
           <div
@@ -139,7 +139,7 @@ export default function LegalCommandPalette({
               height="20"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#1E3A8A"
+              stroke="#3D5A80"
               strokeWidth="2"
             >
               <path d="M21 21L16.65 16.65" strokeLinecap="round" strokeLinejoin="round" />
@@ -157,16 +157,16 @@ export default function LegalCommandPalette({
                 flex: 1,
                 border: 'none',
                 background: 'transparent',
-                fontSize: '16px',
-                color: '#1E3A8A',
+                fontSize: '17px',
+                color: '#3D5A80',
                 outline: 'none',
               }}
             />
             <span
               style={{
-                fontSize: '11px',
-                color: '#94A3B8',
-                background: '#F1F5F9',
+                fontSize: '13px',
+                color: '#9CA3AF',
+                background: '#F3F4F6',
                 padding: '4px 8px',
                 borderRadius: '6px',
               }}
@@ -192,7 +192,7 @@ export default function LegalCommandPalette({
               style={{
                 padding: '20px',
                 textAlign: 'center',
-                color: '#94A3B8',
+                color: '#9CA3AF',
               }}
             >
               未找到匹配的命令
@@ -212,22 +212,22 @@ export default function LegalCommandPalette({
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '4px',
-                  background: idx === selectedIndex ? '#EFF6FF' : 'transparent',
+                  background: idx === selectedIndex ? '#EEF2F7' : 'transparent',
                 }}
               >
                 <div
                   style={{
-                    fontSize: '14px',
+                    fontSize: '15px',
                     fontWeight: 500,
-                    color: idx === selectedIndex ? '#1E3A8A' : '#1E3A8A',
+                    color: idx === selectedIndex ? '#3D5A80' : '#3D5A80',
                   }}
                 >
                   {cmd.label}
                 </div>
                 <div
                   style={{
-                    fontSize: '12px',
-                    color: idx === selectedIndex ? '#64748B' : '#64748B',
+                    fontSize: '14px',
+                    color: idx === selectedIndex ? '#6B7280' : '#6B7280',
                   }}
                 >
                   {cmd.description}
@@ -235,8 +235,8 @@ export default function LegalCommandPalette({
                 {cmd.shortcut && (
                   <div
                     style={{
-                      fontSize: '10px',
-                      color: '#94A3B8',
+                      fontSize: '12px',
+                      color: '#9CA3AF',
                     }}
                   >
                     {cmd.shortcut}
@@ -251,10 +251,10 @@ export default function LegalCommandPalette({
         <div
           style={{
             padding: '12px 20px',
-            background: '#F8FAFC',
-            borderTop: '1px solid #E2E8F0',
-            fontSize: '11px',
-            color: '#94A3B8',
+            background: '#F7F8FA',
+            borderTop: '1px solid #E5E7EB',
+            fontSize: '13px',
+            color: '#9CA3AF',
             display: 'flex',
             justifyContent: 'space-between',
           }}

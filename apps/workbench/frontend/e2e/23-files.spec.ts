@@ -62,7 +62,7 @@ test('上传的文件出现在列表，支持搜索、来源与类型筛选', as
   await expect(row.locator('.files-size')).toHaveCSS('text-align', 'center');
   await expect(row.locator('.files-date')).toHaveCSS('text-align', 'center');
   await expect(row.locator('.files-name-cell')).toHaveCSS('text-align', 'left');
-  await expect(row.locator('.file-name')).toHaveCSS('font-size', '12px');
+  await expect(row.locator('.file-name')).toHaveCSS('font-size', '14px');
   await expect(row.locator('.file-name')).toHaveCSS('font-weight', '400');
   await expect(row.locator('.files-actions')).toHaveCSS('justify-content', 'center');
   await expect(row.locator('.file-icon-btn')).toHaveCount(3);
@@ -146,16 +146,16 @@ test('默认每页 10 个文件，可切换每页数量并翻页', async ({ page
   expect(pagerRight).toBeGreaterThanOrEqual(tableRight - 33);
   await expect(page.locator('.files-pagination')).toHaveCSS('justify-content', 'space-between');
   await expect(page.locator('.files-pagination')).toHaveCSS('gap', '20px');
-  await expect(page.locator('.files-page-size')).toHaveCSS('color', 'rgb(100, 116, 139)');
-  await expect(page.locator('.files-page-size')).toHaveCSS('font-size', '12px');
-  await expect(page.locator('.files-page-size select')).toHaveCSS('font-size', '12px');
-  await expect(page.locator('.files-page-info')).toHaveCSS('color', 'rgb(100, 116, 139)');
-  await expect(page.locator('.files-page-info')).toHaveCSS('font-size', '12px');
+  await expect(page.locator('.files-page-size')).toHaveCSS('color', 'rgb(107, 114, 128)');
+  await expect(page.locator('.files-page-size')).toHaveCSS('font-size', '14px');
+  await expect(page.locator('.files-page-size select')).toHaveCSS('font-size', '14px');
+  await expect(page.locator('.files-page-info')).toHaveCSS('color', 'rgb(107, 114, 128)');
+  await expect(page.locator('.files-page-info')).toHaveCSS('font-size', '14px');
   await expect(page.locator('.files-page-btn').first()).toHaveCSS(
     'color',
-    'rgb(100, 116, 139)',
+    'rgb(107, 114, 128)',
   );
-  await expect(page.locator('.files-page-btn').first()).toHaveCSS('font-size', '12px');
+  await expect(page.locator('.files-page-btn').first()).toHaveCSS('font-size', '14px');
   const paginationFonts = await page
     .locator('.files-page-size, .files-page-btn, .files-page-info')
     .evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fontFamily));
@@ -172,7 +172,7 @@ test('默认每页 10 个文件，可切换每页数量并翻页', async ({ page
     '操作',
   ]);
   await expect(headers.nth(1)).toHaveCSS('text-align', 'center');
-  await expect(headers.first()).toHaveCSS('font-size', '12px');
+  await expect(headers.first()).toHaveCSS('font-size', '14px');
   await expect(headers.first()).toHaveCSS('font-weight', '700');
   const alignments = await headers.evaluateAll(nodes =>
     nodes.map(node => getComputedStyle(node).textAlign),

@@ -259,6 +259,7 @@ from .templates import (
     TemplateTaskCreate,
 )
 from .workflow import WorkflowRepository
+from .workspace_agent import WorkspaceAgentExecutor, WorkspaceAgentRunRequest
 
 # R1 安全项 10：与三个 MCP 服务同一份弱令牌名单（含历史泄露值与占位值）。
 _WEAK_INTERNAL_TOKENS = {
@@ -380,6 +381,12 @@ def create_app(
     agent_store = AgentRunStore(repository.db_path.parent / "agent_runtime.db")
     agent_model_client = AgentModelClient(capability_gateway)
     agent_tools = AgentTools(contract_review_repository, capability_gateway)
+    workspace_agent_executor = WorkspaceAgentExecutor(
+        store=agent_store,
+        gateway=capability_gateway,
+        model=agent_model_client,
+        knowledge=knowledge_repository,
+    )
     # checkpoint 与运行事件分库：LangGraph 在节点执行期间持有写事务，
     # 同库再写事件会触发 SQLite database is locked。
     agent_runtime = AgentRuntime(
@@ -463,7 +470,7 @@ def create_app(
                     logging.getLogger(__name__).exception("Agent checkpoint 清理失败")
             await asyncio.sleep(3600)
 
-    app = FastAPI(title="SLP 法律工作台", version="0.5.1", lifespan=lifespan)
+    app = FastAPI(title="SLP 法律工作台", version="0.6.0", lifespan=lifespan)
     app.state.data_dir = str(data_dir)
     app.state.task_service = task_service
     app.state.material_repository = material_repository
@@ -2214,6 +2221,11 @@ def create_app(
         if not agent_workspace_repository.delete_task(task_id):
             raise HTTPException(status_code=404, detail="Agent 任务不存在")
         return None
+
+    @app.post("/api/agent-workspace/run", status_code=201)
+    async def start_agent_workspace_run(payload: WorkspaceAgentRunRequest):
+        run_id = workspace_agent_executor.start(payload)
+        return {"run_id": run_id}
 
     # ---------------- 存储设置（数据目录 / 备份） ----------------
     app.include_router(create_storage_settings_router(data_dir=data_dir))

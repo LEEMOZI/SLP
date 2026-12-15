@@ -890,6 +890,101 @@ export interface AgentRunList {
   counts: Record<string, number>;
 }
 
+export interface WorkspaceAgentExecutionEvent {
+  id?: number;
+  sequence?: number;
+  type: string;
+  node?: string | null;
+  message: string;
+  payload?: Record<string, unknown>;
+  created_at?: string;
+}
+
+export interface WorkspaceAgentStructuredSource {
+  handle?: string;
+  source_type?: string;
+  title?: string;
+  law_name?: string;
+  article?: string;
+  snippet?: string;
+  locator?: Record<string, unknown>;
+  source_ref?: Record<string, unknown>;
+}
+
+export interface WorkspaceAgentStructuredSection {
+  heading: string;
+  content?: string;
+  points?: string[];
+}
+
+export interface WorkspaceAgentStructuredTable {
+  title?: string;
+  columns: string[];
+  rows: string[][];
+}
+
+export interface WorkspaceAgentTimelineItem {
+  date?: string;
+  title: string;
+  description?: string;
+}
+
+export interface WorkspaceAgentFlowNode {
+  id: string;
+  label: string;
+  detail?: string;
+  kind?: 'start' | 'process' | 'decision' | 'end' | string;
+}
+
+export interface WorkspaceAgentFlowEdge {
+  source: string;
+  target: string;
+  label?: string;
+}
+
+export interface WorkspaceAgentFlowchart {
+  nodes?: WorkspaceAgentFlowNode[];
+  edges?: WorkspaceAgentFlowEdge[];
+}
+
+export interface WorkspaceAgentStructuredResult {
+  schema_version?: string;
+  agent_id?: string;
+  title: string;
+  summary: string;
+  sections?: WorkspaceAgentStructuredSection[];
+  tables?: WorkspaceAgentStructuredTable[];
+  timeline?: WorkspaceAgentTimelineItem[];
+  flowchart?: WorkspaceAgentFlowchart;
+  sources?: WorkspaceAgentStructuredSource[];
+  used_sources?: string[];
+  next_actions?: string[];
+  unresolved_questions?: string[];
+  confidence?: string;
+  warnings?: string[];
+  structured_mode?: string | null;
+  actual_model?: string | null;
+}
+
+export interface WorkspaceAgentRunPayload {
+  agent_id: string;
+  agent_name?: string;
+  question: string;
+  mode?: 'local' | 'remote';
+  model?: string;
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  attachments?: Array<{ name: string; text: string }>;
+  system_prompt?: string;
+  context?: string;
+  case_id?: string;
+  case_name?: string;
+  params?: Record<string, string>;
+  knowledge?: 'none' | 'case' | 'all';
+  skills?: string[];
+  mcp_servers?: string[];
+  max_tokens?: number;
+}
+
 export type AgentStructuredMode = "prompt" | "json_object" | "json_schema" | "auto";
 
 export interface AgentRuntimeSettings {

@@ -17,13 +17,13 @@
 .agent-runs-head h2 {
   margin: 0;
   color: var(--ink);
-  font-size: 21px;
+  font-size: 23px;
 }
 
 .agent-runs-head p {
   margin: 7px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .agent-runs-head .button {
@@ -46,7 +46,7 @@
   align-items: flex-start;
   gap: 2px;
   padding: 10px 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 10px;
   background: #ffffff;
   cursor: pointer;
@@ -55,25 +55,25 @@
 }
 
 .agent-runs-stat:hover {
-  border-color: #c3d0dd;
+  border-color: #D1D5DB;
 }
 
 .agent-runs-stat.active {
-  border-color: #176b5d;
-  background: #eef5f3;
+  border-color: #3D5A80;
+  background: #EEF2F7;
   box-shadow: 0 2px 8px rgba(23, 107, 93, 0.1);
 }
 
 .agent-runs-stat strong {
-  color: #0f172a;
-  font-size: 20px;
+  color: #111827;
+  font-size: 22px;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .agent-runs-stat span {
-  color: #64748b;
-  font-size: 11px;
+  color: #6B7280;
+  font-size: 13px;
 }
 
 .agent-runs-stat.status-waiting_approval strong {
@@ -81,7 +81,7 @@
 }
 
 .agent-runs-stat.status-running strong {
-  color: #1d4ed8;
+  color: #2F4868;
 }
 
 .agent-runs-stat.status-approved strong {
@@ -99,7 +99,7 @@
   flex-wrap: wrap;
   margin-bottom: 12px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #eef1f5;
+  border-bottom: 1px solid #E8EAEE;
 }
 
 .agent-runs-toolbar label {
@@ -110,8 +110,8 @@
 }
 
 .agent-runs-toolbar label > span {
-  color: #64748b;
-  font-size: 10.5px;
+  color: #6B7280;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -121,14 +121,14 @@
   border: 1px solid #d8e1e8;
   border-radius: 7px;
   background: #ffffff;
-  color: #0f172a;
-  font-size: 12px;
+  color: #111827;
+  font-size: 14px;
 }
 
 .agent-runs-total {
   margin-left: auto;
-  color: #94a3b8;
-  font-size: 11px;
+  color: #9CA3AF;
+  font-size: 13px;
 }
 
 .agent-runs-layout {
@@ -161,7 +161,7 @@
   flex: 0 0 15px;
   width: 15px;
   height: 15px;
-  accent-color: #176b5d;
+  accent-color: #3D5A80;
   cursor: pointer;
 }
 
@@ -176,7 +176,7 @@
   border-radius: 9px;
   background: #fffbeb;
   color: #92400e;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .agent-runs-batch label {
@@ -207,7 +207,7 @@
   gap: 10px;
   width: auto;
   padding: 11px 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 10px;
   background: #ffffff;
   color: inherit;
@@ -217,12 +217,12 @@
 }
 
 .agent-run-row:hover {
-  border-color: #c3d0dd;
+  border-color: #D1D5DB;
   box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
 }
 
 .agent-run-row.selected {
-  border-color: #176b5d;
+  border-color: #3D5A80;
   background: #f7fbfa;
   box-shadow: 0 0 0 1px rgba(23, 107, 93, 0.12);
 }
@@ -233,7 +233,7 @@
   justify-content: center;
   padding: 2px 7px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -245,7 +245,7 @@
 
 .agent-run-status.running {
   background: #dbeafe;
-  color: #1d4ed8;
+  color: #2F4868;
 }
 
 .agent-run-status.done {
@@ -264,8 +264,8 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: #f1f5f9;
-  color: #475569;
+  background: #F3F4F6;
+  color: #4B5563;
 }
 
 .agent-run-main {
@@ -277,8 +277,8 @@
 
 .agent-run-main strong {
   overflow: hidden;
-  color: #0f172a;
-  font-size: 12.5px;
+  color: #111827;
+  font-size: 14px;
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -286,8 +286,8 @@
 
 .agent-run-main span {
   overflow: hidden;
-  color: #64748b;
-  font-size: 10.5px;
+  color: #6B7280;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -296,8 +296,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #94a3b8;
-  font-size: 10px;
+  color: #9CA3AF;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -307,7 +307,7 @@
   max-height: calc(100vh - 170px);
   overflow: auto;
   padding: 14px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 12px;
   background: #ffffff;
 }
@@ -322,7 +322,7 @@
   padding: 20px;
   border: 1px dashed #d8e1e8;
   border-radius: 10px;
-  color: #94a3b8;
+  color: #9CA3AF;
   text-align: center;
 }
 
@@ -331,13 +331,13 @@
 }
 
 .agent-runs-empty strong {
-  color: #475569;
-  font-size: 13px;
+  color: #4B5563;
+  font-size: 15px;
 }
 
 .agent-runs-empty span {
   max-width: 300px;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
 }
 
@@ -347,19 +347,19 @@
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #eef1f5;
+  border-bottom: 1px solid #E8EAEE;
 }
 
 .agent-run-detail-head h3 {
   margin: 6px 0 2px;
-  color: #0f172a;
-  font-size: 15px;
+  color: #111827;
+  font-size: 16px;
 }
 
 .agent-run-detail-head p {
   margin: 0;
-  color: #94a3b8;
-  font-size: 10.5px;
+  color: #9CA3AF;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -381,9 +381,9 @@
 .agent-run-detail-metrics span {
   padding: 3px 8px;
   border-radius: 999px;
-  background: #f8fafc;
-  color: #64748b;
-  font-size: 10.5px;
+  background: #F7F8FA;
+  color: #6B7280;
+  font-size: 12px;
 }
 
 .agent-run-warnings {
@@ -397,33 +397,33 @@
 .agent-run-warnings p {
   margin: 3px 0;
   color: #92400e;
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
 .agent-run-approval {
   margin: 10px 0;
   padding: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 9px;
-  background: #f8fafc;
+  background: #F7F8FA;
 }
 
 .agent-run-approval p {
   margin: 0 0 8px;
-  color: #475569;
-  font-size: 10.5px;
+  color: #4B5563;
+  font-size: 12px;
   line-height: 1.6;
 }
 
 .agent-run-approval textarea {
   width: 100%;
   padding: 6px 8px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #D1D5DB;
   border-radius: 6px;
   background: #ffffff;
-  color: #0f172a;
-  font-size: 11px;
+  color: #111827;
+  font-size: 13px;
   resize: vertical;
 }
 
@@ -439,7 +439,7 @@
   align-items: center;
   gap: 5px;
   margin: 8px 0;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .agent-run-decision.done {
@@ -452,8 +452,8 @@
 
 .agent-run-events-title {
   margin: 14px 0 6px;
-  color: #334155;
-  font-size: 11px;
+  color: #374151;
+  font-size: 13px;
 }
 
 .agent-run-events {
@@ -468,9 +468,9 @@
   gap: 6px;
   align-items: baseline;
   padding: 5px 0;
-  border-bottom: 1px solid #f1f5f9;
-  color: #475569;
-  font-size: 10px;
+  border-bottom: 1px solid #F3F4F6;
+  color: #4B5563;
+  font-size: 12px;
 }
 
 .agent-run-events li:last-child {
@@ -478,18 +478,18 @@
 }
 
 .agent-run-event-type {
-  color: #64748b;
+  color: #6B7280;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .agent-run-event-node {
-  color: #94a3b8;
+  color: #9CA3AF;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -503,7 +503,7 @@
 }
 
 .agent-run-events time {
-  color: #94a3b8;
+  color: #9CA3AF;
   white-space: nowrap;
 }
 

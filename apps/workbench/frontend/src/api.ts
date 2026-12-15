@@ -4,6 +4,7 @@ import type {
   AgentRunDetail,
   AgentRunList,
   AgentRuntimeSettings,
+  WorkspaceAgentRunPayload,
   AgentRuntimeSettingsState,
   AgentSkillConfig,
   AgentSkillList,
@@ -693,6 +694,11 @@ export const api = {
     }),
   deleteAgentWorkspaceTask: (taskId: string) =>
     request<void>(`/api/agent-workspace/tasks/${taskId}`, { method: "DELETE" }),
+  runWorkspaceAgent: (payload: WorkspaceAgentRunPayload) =>
+    request<{ run_id: string }>("/api/agent-workspace/run", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   // ---- 案件包 ----
   exportCasePackage: (caseId: string) =>
     request<Record<string, unknown>>(`/api/cases/${caseId}/package`),

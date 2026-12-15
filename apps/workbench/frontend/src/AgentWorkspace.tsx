@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import {
+  buildAgentDisplayQuestion,
   buildAgentQuestion,
   deleteAgentTask,
   hydrateAgentWorkspace,
   loadAgentConfig,
   loadAgentTasks,
   saveAgentConfig,
+  type AgentAttachment,
   type AgentConfig,
   type AgentDefinition,
   type AgentTaskRecord,
@@ -17,7 +19,7 @@ import type { CaseItem } from './types';
 import AgentConfigDialog from './AgentConfigDialog';
 import CaseBindDialog from './CaseBindDialog';
 import PublishTimeRange from './PublishTimeRange';
-import { IconArrowUp, IconFolder, IconGear, IconTrash } from './icons';
+import { IconArrowUp, IconFolder, IconGear, IconPaperclip, IconTrash } from './icons';
 import './AgentWorkspace.css';
 
 interface Props {
@@ -29,7 +31,10 @@ interface Props {
     config: AgentConfig;
     params: Record<string, string>;
     caseName?: string;
+    caseId?: string;
     question: string;
+    displayQuestion?: string;
+    attachments?: AgentAttachment[];
   }) => void;
   onOpenHistory: (task: AgentTaskRecord) => void;
   contextCollapsed?: boolean;
@@ -69,16 +74,23 @@ export default function AgentWorkspace({
   const [caseBindOpen, setCaseBindOpen] = useState(false);
   const [extra, setExtra] = useState('');
   const [notice, setNotice] = useState('');
+  const [attachments, setAttachments] = useState<AgentAttachment[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const hydrated = useRef(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const activeCases = useMemo(() => cases.filter(item => !item.archived_at), [cases]);
   const selectedCase = activeCases.find(item => item.id === caseId) ?? null;
+  const supportsUpload = agent.id === 'revision' || agent.id === 'analysis';
 
   useEffect(() => {
     hydrated.current = false;
     setConfig(loadAgentConfig(agent));
     setParams(defaultParams(agent));
     setCaseId(selectedCaseId ?? '');
+    setAttachments([]);
+    setUploadError('');
     let active = true;
     void hydrateAgentWorkspace().then(() => {
       if (!active) return;
@@ -128,6 +140,33 @@ export default function AgentWorkspace({
     setParams(current => ({ ...current, [key]: value }));
   }
 
+  async function handleUpload(file: File | undefined) {
+    if (!file) return;
+    if (attachments.length >= 5) {
+      setUploadError('最多上传 5 个文件');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadError('单个文件不能超过 10MB');
+      return;
+    }
+    setUploading(true);
+    setUploadError('');
+    try {
+      const result = await api.uploadHelpAttachment(file);
+      setAttachments(current => {
+        if (current.some(item => item.name === result.name && item.size === result.size)) {
+          return current;
+        }
+        return [...current, { name: result.name, text: result.text, size: result.size }];
+      });
+    } catch (cause) {
+      setUploadError(cause instanceof Error ? cause.message : '文件上传失败');
+    } finally {
+      setUploading(false);
+    }
+  }
+
   function run() {
     const base = buildAgentQuestion(agent, params, selectedCase?.name);
     const question = extra.trim() ? `${base}\n补充要求：${extra.trim()}` : base;
@@ -136,7 +175,10 @@ export default function AgentWorkspace({
       config,
       params,
       caseName: selectedCase?.name,
+      caseId: selectedCase?.id,
       question,
+      displayQuestion: buildAgentDisplayQuestion(agent, params, extra),
+      attachments: supportsUpload ? attachments : undefined,
     });
   }
 
@@ -232,6 +274,56 @@ export default function AgentWorkspace({
                 )}
               </label>
             ),
+          )}
+          {supportsUpload && (
+            <div className="agent-param full agent-upload-field">
+              <span className="agent-upload-label">上传文件</span>
+              <div className="agent-upload-row">
+                <button
+                  className="button secondary agent-upload-btn"
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                >
+                  {uploading ? <span className="agent-upload-spinner" /> : <IconPaperclip size={15} />}
+                  {uploading ? '上传解析中…' : '选择文件'}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.docx,.txt,.md,.markdown,.csv,.json"
+                  hidden
+                  onChange={event => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    void handleUpload(file);
+                  }}
+                />
+                <span className="agent-upload-hint">支持 PDF / DOCX / TXT / MD，单文件不超过 10MB</span>
+              </div>
+              {attachments.length > 0 && (
+                <div className="agent-upload-list">
+                  {attachments.map(item => (
+                    <span key={`${item.name}-${item.size}`}>
+                      {item.name} · {item.size < 1024 ? `${item.size} B` : `${(item.size / 1024).toFixed(1)} KB`}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAttachments(current =>
+                            current.filter(entry => !(entry.name === item.name && entry.size === item.size)),
+                          )
+                        }
+                        aria-label={`移除上传文件 ${item.name}`}
+                        title="移除文件"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {uploadError && <span className="agent-upload-error">{uploadError}</span>}
+            </div>
           )}
         </div>
 

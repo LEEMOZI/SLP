@@ -16,7 +16,7 @@
 }
 
 .playbook-header h1 {
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
   color: #1a1a1a;
   margin: 0;
@@ -38,7 +38,7 @@
   padding: 8px 12px;
   border: 1px solid #e5e7eb;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 15px;
   color: #374151;
   background: white;
   cursor: pointer;
@@ -76,7 +76,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   color: #1a1a1a;
 }
@@ -84,7 +84,7 @@
 .playbook-item-title .badge {
   padding: 2px 8px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   color: white;
 }
@@ -106,7 +106,7 @@
   padding: 6px 12px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 15px;
   color: #4b5563;
   background: white;
   cursor: pointer;
@@ -120,7 +120,7 @@
   padding: 6px 12px;
   border: 1px solid #ef4444;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: 15px;
   color: #dc2626;
   background: white;
   cursor: pointer;
@@ -139,7 +139,7 @@
 .playbook-item-meta {
   display: flex;
   gap: 16px;
-  font-size: 13px;
+  font-size: 15px;
   color: #6b7280;
 }
 
@@ -151,12 +151,12 @@
 .playbook-item-label {
   color: #6b7280;
   font-weight: 500;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .playbook-item-value {
   color: #374151;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .playbook-item-clause,
@@ -171,7 +171,7 @@
   align-items: center;
   height: 200px;
   color: #9ca3af;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .playbook-loading {
@@ -180,7 +180,7 @@
   align-items: center;
   height: 200px;
   color: #6b7280;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 /* 模态框样式 */
@@ -207,7 +207,7 @@
 
 .modal h2 {
   margin: 0 0 20px;
-  font-size: 18px;
+  font-size: 20px;
   color: #1a1a1a;
 }
 
@@ -218,7 +218,7 @@
 .form-group label {
   display: block;
   margin-bottom: 6px;
-  font-size: 14px;
+  font-size: 15px;
   color: #374151;
   font-weight: 500;
 }
@@ -230,7 +230,7 @@
   padding: 8px 12px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 15px;
   color: #1a1a1a;
 }
 
@@ -263,14 +263,14 @@
 }
 
 .playbook-detail-label {
-  font-size: 13px;
+  font-size: 15px;
   color: #6b7280;
   font-weight: 500;
   width: 80px;
 }
 
 .playbook-detail-value {
-  font-size: 13px;
+  font-size: 15px;
   color: #374151;
   word-break: break-all;
 }
@@ -280,7 +280,7 @@
   padding: 12px;
   background: #f9fafb;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 14px;
   font-family: var(--font-mono);
   white-space: pre-wrap;
   overflow-x: auto;
@@ -296,7 +296,7 @@
   padding: 8px 16px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 15px;
   color: #4b5563;
   background: white;
 }
@@ -309,11 +309,11 @@
   padding: 8px 16px;
   border: none;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 15px;
   color: white;
   background: #3b82f6;
 }
 
 .modal-actions .btn-primary:hover {
-  background: #2563eb;
+  background: #3D5A80;
 }

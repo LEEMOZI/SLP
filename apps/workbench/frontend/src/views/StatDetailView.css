@@ -23,17 +23,17 @@
 
 .stat-detail-head p {
   margin: 6px 0 0;
-  color: #64748B;
-  font-size: 12px;
+  color: #6B7280;
+  font-size: 14px;
 }
 
 .stat-detail-back {
   padding: 0;
   border: none;
   background: transparent;
-  color: #176B5D;
+  color: #3D5A80;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -44,9 +44,9 @@
 .stat-detail-count {
   padding: 4px 10px;
   border-radius: 999px;
-  background: #F1F5F9;
-  color: #475569;
-  font-size: 11px;
+  background: #F3F4F6;
+  color: #4B5563;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -55,9 +55,9 @@
   align-items: center;
   gap: 4px;
   padding: 4px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E5E7EB;
   border-radius: 10px;
-  background: #F8FAFC;
+  background: #F7F8FA;
   align-self: flex-start;
 }
 
@@ -66,27 +66,27 @@
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #64748B;
+  color: #6B7280;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .stat-detail-tab:hover {
-  color: #0F172A;
+  color: #111827;
 }
 
 .stat-detail-tab.active {
   background: #FFFFFF;
-  color: #12604F;
+  color: #2F4868;
   font-weight: 600;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
 .stat-detail-table-wrap {
   overflow-x: auto;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E5E7EB;
   border-radius: 12px;
   background: #FFFFFF;
 }
@@ -95,15 +95,15 @@
   width: 100%;
   min-width: 880px;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .stat-detail-table th {
   padding: 10px 12px;
-  border-bottom: 1px solid #E2E8F0;
-  background: #F8FAFC;
-  color: #64748B;
-  font-size: 11px;
+  border-bottom: 1px solid #E5E7EB;
+  background: #F7F8FA;
+  color: #6B7280;
+  font-size: 13px;
   font-weight: 600;
   text-align: left;
   white-space: nowrap;
@@ -111,8 +111,8 @@
 
 .stat-detail-table td {
   padding: 11px 12px;
-  border-bottom: 1px solid #F1F5F9;
-  color: #334155;
+  border-bottom: 1px solid #F3F4F6;
+  color: #374151;
   vertical-align: middle;
 }
 
@@ -125,7 +125,7 @@
 }
 
 .stat-detail-name {
-  color: #0F172A !important;
+  color: #111827 !important;
   font-weight: 600;
   max-width: 320px;
 }
@@ -134,9 +134,9 @@
   display: inline-flex;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #F1F5F9;
-  color: #64748B;
-  font-size: 10px;
+  background: #F3F4F6;
+  color: #6B7280;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -160,12 +160,12 @@
 
 .stat-detail-empty {
   padding: 48px 20px;
-  border: 1px dashed #CBD5E1;
+  border: 1px dashed #D1D5DB;
   border-radius: 12px;
   background: #FAFBFC;
-  color: #64748B;
+  color: #6B7280;
   text-align: center;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .stat-detail-tip {
@@ -173,15 +173,15 @@
   align-items: flex-start;
   gap: 8px;
   padding: 11px 13px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #E5E7EB;
   border-radius: 10px;
-  background: #F8FAFC;
-  color: #64748B;
-  font-size: 12px;
+  background: #F7F8FA;
+  color: #6B7280;
+  font-size: 14px;
   line-height: 1.6;
 }
 
 .stat-detail-tip strong {
   flex: 0 0 auto;
-  color: #334155;
+  color: #374151;
 }

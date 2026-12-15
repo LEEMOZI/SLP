@@ -46,7 +46,7 @@ test.describe('自适应布局', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     await page.goto('/');
-    await page.locator('.topbar-icon-action[aria-label="通知"]').click();
+    await page.locator('.sidebar-v2-footer .sidebar-v2-nav-item[data-label="通知"]').click();
     await assertNoOverflow(page);
 
     await page.locator('.sidebar-v2-footer .sidebar-v2-nav-item[data-label="帮助"]').click();

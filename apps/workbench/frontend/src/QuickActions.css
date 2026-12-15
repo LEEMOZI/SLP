@@ -17,14 +17,14 @@
 
 .quick-actions-head h3 {
   margin: 0;
-  color: #0f172a;
-  font-size: 14px;
+  color: #111827;
+  font-size: 15px;
 }
 
 .quick-actions-head h3 small {
   margin-left: 8px;
-  color: #94a3b8;
-  font-size: 12px;
+  color: #9CA3AF;
+  font-size: 14px;
   font-weight: 400;
 }
 
@@ -51,31 +51,31 @@
   min-height: 40px;
   margin-left: 6px;
   padding: 8px 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-right-color: transparent;
   border-radius: 10px 0 0 10px;
-  background: #f8fafc;
-  color: #64748b;
+  background: #F7F8FA;
+  color: #6B7280;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 15px;
   text-align: left;
   cursor: pointer;
   transition: margin 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
 .quick-folder-tab:hover {
-  background: #f1f5f9;
-  color: #334155;
+  background: #F3F4F6;
+  color: #374151;
 }
 
 .quick-folder-tab.active {
   z-index: 2;
   margin-left: 0;
   margin-right: -1px;
-  border-color: #cbd5e1;
+  border-color: #D1D5DB;
   border-right-color: #ffffff;
   background: #ffffff;
-  color: #0f172a;
+  color: #111827;
   font-weight: 600;
   box-shadow: 0 8px 18px -16px rgba(15, 23, 42, 0.45);
 }
@@ -98,8 +98,8 @@
   width: 24px;
   height: 24px;
   border-radius: 7px;
-  background: linear-gradient(135deg, #eef5f3 0%, #eff6ff 100%);
-  color: #12604f;
+  background: linear-gradient(135deg, #EEF2F7 0%, #EEF2F7 100%);
+  color: #2F4868;
 }
 
 .quick-folder-label {
@@ -115,7 +115,7 @@
   display: flex;
   flex-direction: column;
   padding: 14px 16px 16px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #D1D5DB;
   border-radius: 0 12px 12px 12px;
   background: #ffffff;
   box-shadow: 0 12px 30px -28px rgba(15, 23, 42, 0.55);
@@ -148,20 +148,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #12604f;
+  color: #2F4868;
 }
 
 .quick-folder-name-row h4 {
   margin: 0;
-  color: #0f172a;
-  font-size: 14px;
+  color: #111827;
+  font-size: 15px;
 }
 
 .quick-folder-description {
   margin: 0;
   flex: 0 1 auto;
-  color: #64748b;
-  font-size: 10px;
+  color: #6B7280;
+  font-size: 12px;
   line-height: 1.5;
   text-align: left;
 }
@@ -174,20 +174,20 @@
   flex: 0 0 auto;
   height: 28px;
   padding: 0 9px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 7px;
   background: #ffffff;
-  color: #475569;
+  color: #4B5563;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .quick-folder-case:hover {
-  border-color: #b7d4cb;
-  background: #eef5f3;
-  color: #12604f;
+  border-color: #C5D2E0;
+  background: #EEF2F7;
+  color: #2F4868;
 }
 
 .quick-param-grid {
@@ -206,8 +206,8 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  color: #64748b;
-  font-size: 10px;
+  color: #6B7280;
+  font-size: 12px;
 }
 
 .quick-param > span {
@@ -220,17 +220,17 @@
   min-width: 0;
   height: 30px;
   padding: 0 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 7px;
   background: #ffffff;
-  color: #0f172a;
+  color: #111827;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .quick-param select:focus,
 .quick-param input:focus {
-  border-color: #176b5d;
+  border-color: #3D5A80;
   outline: none;
   box-shadow: 0 0 0 3px rgba(23, 107, 93, 0.08);
 }
@@ -246,8 +246,8 @@
 .quick-param-label {
   display: block;
   margin-bottom: 4px;
-  color: #64748b;
-  font-size: 10px;
+  color: #6B7280;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -257,19 +257,19 @@
   min-height: 86px;
   display: flex;
   flex-direction: column;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E5E7EB;
   border-radius: 9px;
   background: #ffffff;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .quick-folder-composer:focus-within {
-  border-color: #176b5d;
+  border-color: #3D5A80;
   box-shadow: 0 0 0 3px rgba(23, 107, 93, 0.08);
 }
 
 .quick-folder-composer.dragging {
-  border-color: #176b5d;
+  border-color: #3D5A80;
   background: #f4faf7;
 }
 
@@ -281,9 +281,9 @@
   max-width: 180px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #64748b;
-  font-size: 9px;
+  background: #F3F4F6;
+  color: #6B7280;
+  font-size: 11px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -291,8 +291,8 @@
 }
 
 .quick-action-tag.bound {
-  background: #eef5f3;
-  color: #12604f;
+  background: #EEF2F7;
+  color: #2F4868;
 }
 
 .quick-action-input {
@@ -304,14 +304,14 @@
   border-radius: 9px 9px 0 0;
   resize: none;
   background: transparent;
-  color: #0f172a;
+  color: #111827;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
 .quick-action-input::placeholder {
-  color: #94a3b8;
+  color: #9CA3AF;
 }
 
 .quick-action-input:focus {
@@ -342,15 +342,15 @@
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid #176b5d;
+  border: 1px solid #3D5A80;
   border-radius: 7px;
-  background: #176b5d;
+  background: #3D5A80;
   color: #ffffff;
   cursor: pointer;
 }
 
 .quick-action-send:hover:not(:disabled) {
-  background: #12604f;
+  background: #2F4868;
 }
 
 .quick-action-send:disabled {
@@ -367,13 +367,13 @@
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #94a3b8;
+  color: #9CA3AF;
   cursor: pointer;
 }
 
 .quick-action-attach:hover {
-  background: #eef5f3;
-  color: #12604f;
+  background: #EEF2F7;
+  color: #2F4868;
 }
 
 .quick-attachment-name {
@@ -384,9 +384,9 @@
   max-width: 160px;
   padding: 2px 6px;
   border-radius: 5px;
-  background: #f1f5f9;
-  color: #64748b;
-  font-size: 9px;
+  background: #F3F4F6;
+  color: #6B7280;
+  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -395,9 +395,9 @@
 .quick-attachment-name button {
   border: none;
   background: transparent;
-  color: #94a3b8;
+  color: #9CA3AF;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .quick-drop-hint {
@@ -406,11 +406,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px dashed #176b5d;
+  border: 1px dashed #3D5A80;
   border-radius: 7px;
   background: rgba(238, 245, 243, 0.9);
-  color: #12604f;
-  font-size: 11px;
+  color: #2F4868;
+  font-size: 13px;
   font-weight: 600;
   pointer-events: none;
 }
@@ -430,12 +430,12 @@
   .quick-folder-tab,
   .quick-folder-tab.active {
     margin-left: 0;
-    border-right-color: #e2e8f0;
+    border-right-color: #E5E7EB;
     border-radius: 8px;
   }
 
   .quick-folder-tab.active {
-    border-color: #cbd5e1;
+    border-color: #D1D5DB;
   }
 
   .quick-folder-body {
