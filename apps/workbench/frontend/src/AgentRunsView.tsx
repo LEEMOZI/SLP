@@ -56,6 +56,9 @@ const WORKFLOW_ICONS: Record<string, typeof IconFileText> = {
 };
 
 const EMPTY_COUNTS: Record<string, number> = {};
+const PAGE_SIZES = [5, 10, 20] as const;
+type PageSize = (typeof PAGE_SIZES)[number];
+const DEFAULT_PAGE_SIZE: PageSize = 5;
 
 function formatTime(value: string | null): string {
   if (!value) return '—';
@@ -103,7 +106,8 @@ function stringList(value: unknown): string[] {
 export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props) {
   const [listing, setListing] = useState<AgentRunList | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [statusFilter, setStatusFilter] = useState<AgentRunStatus | 'all'>('all');
@@ -131,50 +135,25 @@ export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props
           status: statusFilter === 'all' ? undefined : statusFilter,
           workflow: workflowFilter === 'all' ? undefined : workflowFilter,
           caseId: caseFilter === 'all' ? undefined : caseFilter,
-          limit: 50,
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
         });
         setListing(result);
         setError('');
+        const lastPage = Math.max(1, Math.ceil((result.total || 0) / pageSize));
+        if (page > lastPage) setPage(lastPage);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Agent 运行列表加载失败');
       } finally {
         if (showLoading) setLoading(false);
       }
     },
-    [statusFilter, workflowFilter, caseFilter]
+    [statusFilter, workflowFilter, caseFilter, page, pageSize]
   );
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function loadMore() {
-    if (!listing || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const result = await api.listAgentRuns({
-        status: statusFilter === 'all' ? undefined : statusFilter,
-        workflow: workflowFilter === 'all' ? undefined : workflowFilter,
-        caseId: caseFilter === 'all' ? undefined : caseFilter,
-        limit: 50,
-        offset: listing.items.length,
-      });
-      setListing(current =>
-        current
-          ? {
-              ...result,
-              items: [...current.items, ...result.items],
-              counts: result.counts,
-            }
-          : result
-      );
-      setError('');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '加载更多失败');
-    } finally {
-      setLoadingMore(false);
-    }
-  }
 
   const hasActive = (listing?.items ?? []).some(
     run => run.status === 'queued' || run.status === 'running'
@@ -209,6 +188,8 @@ export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props
   }, [selectedId]);
 
   const counts = listing?.counts ?? EMPTY_COUNTS;
+  const totalPages = Math.max(1, Math.ceil((listing?.total ?? 0) / pageSize));
+  const safePage = Math.min(page, totalPages);
   const selectedRun = detail?.run ?? null;
   const waitingRuns = (listing?.items ?? []).filter(
     run => run.status === 'waiting_approval',
@@ -342,7 +323,10 @@ export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props
             className={`agent-runs-stat ${statusFilter === filter.value ? 'active' : ''} ${
               filter.value === 'all' ? '' : `status-${filter.value}`
             }`}
-            onClick={() => setStatusFilter(filter.value)}
+            onClick={() => {
+              setStatusFilter(filter.value);
+              setPage(1);
+            }}
           >
             <strong>
               {filter.value === 'all'
@@ -357,7 +341,13 @@ export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props
       <div className="agent-runs-toolbar">
         <label>
           <span>工作流</span>
-          <select value={workflowFilter} onChange={event => setWorkflowFilter(event.target.value)}>
+          <select
+            value={workflowFilter}
+            onChange={event => {
+              setWorkflowFilter(event.target.value);
+              setPage(1);
+            }}
+          >
             <option value="all">全部工作流</option>
             <option value="contract_review">合同审查</option>
             <option value="litigation_draft">法律文书起草</option>
@@ -365,7 +355,13 @@ export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props
         </label>
         <label>
           <span>案件</span>
-          <select value={caseFilter} onChange={event => setCaseFilter(event.target.value)}>
+          <select
+            value={caseFilter}
+            onChange={event => {
+              setCaseFilter(event.target.value);
+              setPage(1);
+            }}
+          >
             <option value="all">全部案件</option>
             {cases.map(item => (
               <option key={item.id} value={item.id}>
@@ -462,17 +458,72 @@ export default function AgentRunsView({ cases, onOpenResource, onNotify }: Props
               );
             })
           )}
-          {!loading && listing && listing.items.length < listing.total && (
-            <button
-              className="button secondary agent-runs-more"
-              type="button"
-              onClick={() => void loadMore()}
-              disabled={loadingMore}
-            >
-              {loadingMore
-                ? '加载中…'
-                : `加载更多（剩余 ${listing.total - listing.items.length} 条）`}
-            </button>
+          {listing && listing.total > 0 && (
+            <div className="agent-runs-pagination">
+              <label className="agent-runs-page-size">
+                每页显示
+                <select
+                  value={pageSize}
+                  aria-label="每页显示运行数"
+                  onChange={event => {
+                    setPageSize(Number(event.target.value) as PageSize);
+                    setPage(1);
+                  }}
+                >
+                  {PAGE_SIZES.map(size => (
+                    <option key={size} value={size}>
+                      {size}
+                    </option>
+                  ))}
+                </select>
+                条
+              </label>
+              <div className="agent-runs-pager" role="group" aria-label="运行记录翻页">
+                <button
+                  type="button"
+                  className="agent-runs-page-btn"
+                  onClick={() => setPage(1)}
+                  disabled={safePage <= 1}
+                  aria-label="第一页"
+                  title="第一页"
+                >
+                  «
+                </button>
+                <button
+                  type="button"
+                  className="agent-runs-page-btn"
+                  onClick={() => setPage(current => Math.max(1, current - 1))}
+                  disabled={safePage <= 1}
+                  aria-label="上一页"
+                  title="上一页"
+                >
+                  ‹
+                </button>
+                <span className="agent-runs-page-info">
+                  第 {safePage} / {totalPages} 页
+                </span>
+                <button
+                  type="button"
+                  className="agent-runs-page-btn"
+                  onClick={() => setPage(current => Math.min(totalPages, current + 1))}
+                  disabled={safePage >= totalPages}
+                  aria-label="下一页"
+                  title="下一页"
+                >
+                  ›
+                </button>
+                <button
+                  type="button"
+                  className="agent-runs-page-btn"
+                  onClick={() => setPage(totalPages)}
+                  disabled={safePage >= totalPages}
+                  aria-label="最后一页"
+                  title="最后一页"
+                >
+                  »
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
