@@ -10,6 +10,7 @@ import logging
 import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -18,8 +19,10 @@ from langgraph.types import Command
 
 from .errors import AgentConfigurationError
 from .schemas import AgentExecutionResult
+from .store import AgentRunStore
 
 logger = logging.getLogger(__name__)
+DEFAULT_CHECKPOINT_RETENTION_DAYS = 30
 
 
 class AgentNodeContext(Protocol):
@@ -61,9 +64,11 @@ class AgentRuntime:
         *,
         db_path: Path | str,
         checkpointer: Any | None = None,
+        run_store: AgentRunStore | None = None,
     ) -> None:
         self.db_path = Path(db_path)
         self._checkpointer = checkpointer
+        self._run_store = run_store
         self._builders: dict[str, GraphBuilder] = {}
 
     @property
@@ -135,6 +140,33 @@ class AgentRuntime:
     async def delete_thread(self, thread_id: str) -> None:
         async with self._open_checkpointer() as checkpointer:
             await checkpointer.adelete_thread(thread_id)
+
+    @staticmethod
+    def _retention_days(retention_days: int | None) -> int:
+        if retention_days is not None:
+            return max(retention_days, 0)
+        raw = os.getenv("SLP_AGENT_CHECKPOINT_RETENTION_DAYS", "").strip()
+        if not raw:
+            return DEFAULT_CHECKPOINT_RETENTION_DAYS
+        try:
+            return max(int(raw), 0)
+        except ValueError:
+            logger.warning(
+                "SLP_AGENT_CHECKPOINT_RETENTION_DAYS 配置无效（%s），使用默认值 %s 天",
+                raw,
+                DEFAULT_CHECKPOINT_RETENTION_DAYS,
+            )
+            return DEFAULT_CHECKPOINT_RETENTION_DAYS
+
+    async def cleanup_expired_checkpoints(self, retention_days: int | None = None) -> int:
+        days = self._retention_days(retention_days)
+        store = self._run_store or AgentRunStore(self.db_path.parent / "agent_runtime.db")
+        cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        runs = store.list_expired_terminal_runs(cutoff=cutoff)
+        thread_ids = {run.thread_id for run in runs}
+        for thread_id in thread_ids:
+            await self.delete_thread(thread_id)
+        return len(thread_ids)
 
     async def resume(
         self,

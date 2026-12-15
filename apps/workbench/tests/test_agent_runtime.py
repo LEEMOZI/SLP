@@ -1,5 +1,6 @@
 import asyncio
 import sqlite3
+from datetime import datetime, timedelta, UTC
 from typing import TypedDict
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -213,3 +214,74 @@ def test_runtime_checkpoints_interrupt_and_resumes_in_new_instance(tmp_path):
 
     asyncio.run(first_pass())
     asyncio.run(second_pass())
+
+
+def test_runtime_cleanup_expired_checkpoints(tmp_path, monkeypatch):
+    async def scenario():
+        checkpoints_db = tmp_path / "agent_checkpoints.db"
+        store = AgentRunStore(tmp_path / "agent_runtime.db")
+        store.initialize()
+        runtime = AgentRuntime(db_path=checkpoints_db, run_store=store)
+        runtime.register("counter", _counter_graph)
+        recorder = Recorder()
+
+        old_run = store.create_run(
+            task_id="task-old",
+            attempt_id="attempt-old",
+            case_id="case-1",
+            workflow="counter",
+            thread_id="thread-old",
+            input_snapshot={},
+        )
+        active_run = store.create_run(
+            task_id="task-active",
+            attempt_id="attempt-active",
+            case_id="case-1",
+            workflow="counter",
+            thread_id="thread-active",
+            input_snapshot={},
+        )
+        recent_run = store.create_run(
+            task_id="task-recent",
+            attempt_id="attempt-recent",
+            case_id="case-1",
+            workflow="counter",
+            thread_id="thread-recent",
+            input_snapshot={},
+        )
+        for run in (old_run, active_run, recent_run):
+            await runtime.execute(
+                workflow="counter",
+                thread_id=run.thread_id,
+                input_state={"value": 1},
+                graph_context=None,
+                node_context=recorder,
+            )
+        store.update_run(old_run.id, status="completed")
+        store.update_run(active_run.id, status="running")
+        store.update_run(recent_run.id, status="completed")
+        old_stamp = (datetime.now(UTC) - timedelta(days=40)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        with sqlite3.connect(store.db_path) as connection:
+            connection.execute(
+                "UPDATE agent_runs SET created_at = ? WHERE id = ?",
+                (old_stamp, old_run.id),
+            )
+
+        monkeypatch.setenv("SLP_AGENT_CHECKPOINT_RETENTION_DAYS", "3650")
+        assert await runtime.cleanup_expired_checkpoints() == 0
+        monkeypatch.setenv("SLP_AGENT_CHECKPOINT_RETENTION_DAYS", "30")
+        assert await runtime.cleanup_expired_checkpoints() == 1
+
+        with sqlite3.connect(checkpoints_db) as connection:
+            counts = {
+                thread_id: connection.execute(
+                    "SELECT COUNT(*) FROM checkpoints WHERE thread_id = ?",
+                    (thread_id,),
+                ).fetchone()[0]
+                for thread_id in ("thread-old", "thread-active", "thread-recent")
+            }
+        assert counts["thread-old"] == 0
+        assert counts["thread-active"] > 0
+        assert counts["thread-recent"] > 0
+
+    asyncio.run(scenario())

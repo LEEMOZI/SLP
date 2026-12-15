@@ -395,7 +395,10 @@ def create_app(
     agent_tools = AgentTools(contract_review_repository, capability_gateway)
     # checkpoint 与运行事件分库：LangGraph 在节点执行期间持有写事务，
     # 同库再写事件会触发 SQLite database is locked。
-    agent_runtime = AgentRuntime(db_path=repository.db_path.parent / "agent_checkpoints.db")
+    agent_runtime = AgentRuntime(
+        db_path=repository.db_path.parent / "agent_checkpoints.db",
+        run_store=agent_store,
+    )
     agent_runtime.register("contract_review", build_contract_review_graph)
     agent_runtime.register("litigation_draft", build_litigation_draft_graph)
     agent_review_handler = AgentReviewHandler(
@@ -456,11 +459,21 @@ def create_app(
             await capability_gateway.close()
 
     async def auto_backup_loop():
+        last_cleanup_date: str | None = None
         while True:
             try:
                 await asyncio.to_thread(storage_settings.auto_backup_if_due, data_dir)
             except Exception:
                 logging.getLogger(__name__).exception("自动备份失败")
+            today = date.today().isoformat()
+            if last_cleanup_date != today:
+                try:
+                    removed = await agent_runtime.cleanup_expired_checkpoints()
+                    if removed:
+                        logging.getLogger(__name__).info("已清理 %d 个过期 Agent checkpoint", removed)
+                    last_cleanup_date = today
+                except Exception:
+                    logging.getLogger(__name__).exception("Agent checkpoint 清理失败")
             await asyncio.sleep(3600)
 
     app = FastAPI(title="SLP 法律工作台", version="0.5.0", lifespan=lifespan)

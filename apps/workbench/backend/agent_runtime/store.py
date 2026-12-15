@@ -331,6 +331,24 @@ class AgentRunStore:
             ).fetchall()
         return [self._run_from_row(row) for row in rows]
 
+    def list_expired_terminal_runs(
+        self,
+        *,
+        cutoff: str,
+        statuses: tuple[str, ...] = ("completed", "failed", "cancelled"),
+    ) -> list[AgentRun]:
+        placeholders = ", ".join("?" for _ in statuses)
+        with self.connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT * FROM agent_runs
+                WHERE status IN ({placeholders}) AND created_at < ?
+                ORDER BY created_at ASC
+                """,
+                (*statuses, cutoff),
+            ).fetchall()
+        return [self._run_from_row(row) for row in rows]
+
     def count_runs(
         self,
         *,
