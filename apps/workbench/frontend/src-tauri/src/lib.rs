@@ -346,7 +346,7 @@ pub fn run() {
                 }
 
                 std::thread::sleep(Duration::from_millis(600));
-                let placeholder = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#FFFFFF;color:#0F172A;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center}h2{font-size:18px;font-weight:600;margin:0}em{display:block;font-size:13px;color:#64748B;margin-top:10px;font-style:normal}</style></head><body><main><h2>SLP 法律工作台</h2><em>正在启动本地服务，请稍候…</em></main></body></html>"#;
+                let placeholder = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#FFFFFF;color:#0F172A;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center}h2{font-size:18px;font-weight:600;margin:0}em{display:block;font-size:13px;color:#64748B;margin-top:10px;font-style:normal}</style></head><body><main><h2>SLP</h2><em>正在启动本地服务，请稍候…</em></main></body></html>"#;
                 if !port_open("127.0.0.1:8780") {
                     if let Ok(lit) = serde_json::to_string(placeholder) {
                         let _ = window.eval(&format!(
@@ -366,7 +366,7 @@ pub fn run() {
                     std::thread::sleep(Duration::from_millis(200));
                 }
                 eprintln!("[SLP] Backend not ready after 120s");
-                let error_page = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#f6f5f1;color:#333;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center;max-width:560px;padding:0 24px}h3{font-size:17px;margin:0 0 10px}p{font-size:14px;line-height:1.7;margin:6px 0}small{display:block;color:#777;font-size:12px;line-height:1.7;margin-top:12px}</style></head><body><main><h3>本地服务启动失败</h3><p>请完全退出（Cmd+Q）后重新打开 SLP 法律工作台。</p><small>若反复失败，查看 ~/.slp-workbench/logs/workbench.log 与 sidecar.log，并把日志反馈给维护者。</small></main></body></html>"#;
+                let error_page = r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{height:100%;margin:0;background:#f6f5f1;color:#333;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}main{text-align:center;max-width:560px;padding:0 24px}h3{font-size:17px;margin:0 0 10px}p{font-size:14px;line-height:1.7;margin:6px 0}small{display:block;color:#777;font-size:12px;line-height:1.7;margin-top:12px}</style></head><body><main><h3>本地服务启动失败</h3><p>请完全退出（Cmd+Q）后重新打开 SLP。</p><small>若反复失败，查看 ~/.slp-workbench/logs/workbench.log 与 sidecar.log，并把日志反馈给维护者。</small></main></body></html>"#;
                 if let Ok(lit) = serde_json::to_string(error_page) {
                     let _ = window.eval(&format!(
                         "document.open();document.write({});document.close();",
@@ -378,7 +378,7 @@ pub fn run() {
             // 系统托盘
             let show_item = MenuItem::with_id(app, "show", "显示窗口", true, None::<String>)?;
             let check_update_item = MenuItem::with_id(app, "check-update", "检查更新", true, None::<String>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "退出 SLP 法律工作台", true, None::<String>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "退出 SLP", true, None::<String>)?;
             let menu = Menu::with_items(app, &[&show_item, &check_update_item, &quit_item])?;
 
             TrayIconBuilder::with_id("main")

@@ -201,8 +201,8 @@ sign_and_notarize() {
     return
   fi
   info "签名 + 公证..."
-  local app_path="$SRC_TAURI_DIR/target/release/bundle/macos/SLP 法律工作台.app"
-  local dmg_path="$SRC_TAURI_DIR/target/release/bundle/dmg/SLP 法律工作台_*.dmg"
+  local app_path="$SRC_TAURI_DIR/target/release/bundle/macos/SLP.app"
+  local dmg_path="$SRC_TAURI_DIR/target/release/bundle/dmg/SLP_*.dmg"
 
   if [[ ! -d "$app_path" ]]; then
     warn "  .app 不存在，跳过签名"
@@ -230,7 +230,7 @@ sign_and_notarize() {
 main() {
   echo ""
   echo "=========================================="
-  echo "  SLP 法律工作台 - 构建"
+  echo "  SLP - 构建"
   echo "=========================================="
   echo ""
 

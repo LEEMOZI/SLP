@@ -244,7 +244,7 @@ jobs:
 
       - name: Bundle resources into .app
         run: |
-          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP 法律工作台.app"
+          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP.app"
           RES_DIR="$APP_DIR/Contents/Resources"
           mkdir -p "$RES_DIR/binaries" "$RES_DIR/frontend/dist"
           cp apps/workbench/frontend/src-tauri/resources/binaries/* "$RES_DIR/binaries/"
@@ -257,14 +257,14 @@ jobs:
         # 资源是在 tauri build 之后拷进 .app 的，linker 签名不覆盖它们（Gatekeeper 报"已损坏"）。
         # Developer ID 签名与公证按 2026-11-19 决策③暂缓，此处仅做 ad-hoc 重签保证包内自洽。
         run: |
-          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP 法律工作台.app"
+          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP.app"
           codesign --force --deep --sign - "$APP_DIR"
           codesign --verify --deep --strict --verbose=2 "$APP_DIR"
           codesign -dv "$APP_DIR" 2>&1 | grep -E "^(Identifier|flags)="
 
       - name: Verify bundled app version
         run: |
-          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP 法律工作台.app"
+          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP.app"
           CONF_VERSION=$(python3 -c "import json;print(json.load(open('apps/workbench/frontend/src-tauri/tauri.conf.json'))['version'])")
           PLIST_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_DIR/Contents/Info.plist")
           echo "Info.plist: $PLIST_VERSION / tauri.conf.json: $CONF_VERSION"
@@ -275,7 +275,7 @@ jobs:
 
       - name: Create DMG
         run: |
-          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP 法律工作台.app"
+          APP_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/macos/SLP.app"
           DMG_DIR="apps/workbench/frontend/src-tauri/target/release/bundle/dmg"
           STAGE="$RUNNER_TEMP/slp-dmg-stage"
           mkdir -p "$DMG_DIR"
@@ -285,7 +285,7 @@ jobs:
           ln -s /Applications "$STAGE/Applications"
           VERSION=$(python3 -c "import json;print(json.load(open('apps/workbench/frontend/src-tauri/tauri.conf.json'))['version'])")
           hdiutil create \
-            -volname "SLP 法律工作台" \
+            -volname "SLP" \
             -srcfolder "$STAGE" \
             -ov -format UDZO \
             "$DMG_DIR/SLP-Workbench-${VERSION}.dmg"
@@ -293,7 +293,7 @@ jobs:
           MK="$RUNNER_TEMP/slp-dmg-verify"
           rm -rf "$MK"
           hdiutil attach -nobrowse -readonly -mountpoint "$MK" "$DMG_DIR/SLP-Workbench-${VERSION}.dmg"
-          codesign --verify --deep --strict --verbose=2 "$MK/SLP 法律工作台.app"
+          codesign --verify --deep --strict --verbose=2 "$MK/SLP.app"
           test -L "$MK/Applications"
           hdiutil detach "$MK" -quiet
 
@@ -307,7 +307,7 @@ jobs:
           echo "updater version: $VERSION (tag: ${RELEASE_TAG})"
           OUT_DIR="src-tauri/target/release/bundle/macos"
           cd "$OUT_DIR"
-          tar -czf "slp-workbench_${VERSION}_aarch64-apple-darwin.app.tar.gz" "SLP 法律工作台.app"
+          tar -czf "slp-workbench_${VERSION}_aarch64-apple-darwin.app.tar.gz" "SLP.app"
           cd "$GITHUB_WORKSPACE/apps/workbench/frontend"
           npx tauri signer sign "$OUT_DIR/slp-workbench_${VERSION}_aarch64-apple-darwin.app.tar.gz" \
             --private-key "$TAURI_SIGNING_PRIVATE_KEY"
@@ -316,7 +316,7 @@ jobs:
           cat > "$OUT_DIR/latest.json" <<EOF
           {
             "version": "${VERSION}",
-            "notes": "SLP 法律工作台 ${RELEASE_TAG}",
+            "notes": "SLP ${RELEASE_TAG}",
             "pub_date": "${PUB_DATE}",
             "platforms": {
               "darwin-aarch64": {
@@ -354,8 +354,8 @@ jobs:
             gh release edit "${RELEASE_TAG}" --draft=false
           else
             gh release create "${RELEASE_TAG}" \
-              --title "SLP 法律工作台 ${RELEASE_TAG}" \
-              --notes "一键安装、自动更新的法律工作台桌面应用。下载 .dmg 安装，应用支持自动更新。" \
+              --title "SLP ${RELEASE_TAG}" \
+              --notes "一键安装、自动更新的法律桌面应用。下载 .dmg 安装，应用支持自动更新。" \
               "$DMG" "$TARBALL" "$SIG" "$LATEST_JSON"
           fi
 

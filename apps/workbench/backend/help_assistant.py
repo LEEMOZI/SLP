@@ -16,7 +16,7 @@ import httpx
 from .agent_settings import AgentSettingsRepository, skills_prompt
 from .model_settings import ModelSettingsRepository
 
-SYSTEM_PROMPT = """你是 SLP 法律工作台的使用助手。只回答与 SLP 使用相关的问题，
+SYSTEM_PROMPT = """你是 SLP 的使用助手。只回答与 SLP 使用相关的问题，
 包括模块用途、操作步骤、常见故障排查（服务不可用、解析失败、模型未配置、连接失败等）。
 
 界面导航（SLP 桌面应用）：

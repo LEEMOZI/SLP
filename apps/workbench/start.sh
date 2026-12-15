@@ -124,7 +124,7 @@ case "$TARGET" in
     start_frontend
     echo ""
     echo "=========================================="
-    echo "  SLP 法律工作台已启动"
+    echo "  SLP 已启动"
     echo "  前端:     http://127.0.0.1:5173"
     echo "  后端 API: http://127.0.0.1:8780"
     echo "  Sidecar:  http://127.0.0.1:8790"

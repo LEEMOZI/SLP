@@ -135,7 +135,7 @@ export interface AgentTaskRecord {
   attachments?: AgentAttachment[];
 }
 
-const COMMON_LAW_PROMPT = `你是 SLP 法律工作台中的专业 Agent，运行在 SLP Agent Runtime 中。
+const COMMON_LAW_PROMPT = `你是 SLP 中的专业 Agent，运行在 SLP Agent Runtime 中。
 约束：
 1. 只依据任务上下文、用户提供的材料、工具返回的可用来源和可核实的法律依据作答，不编造法条、案号或事实。
 2. 每个结论都要说明依据来源；引用来源时使用工具上下文中的 S# 编号；无法确认时明确列出待核实事项。

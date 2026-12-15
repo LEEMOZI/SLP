@@ -11,7 +11,7 @@ from apps.workbench.backend.health import HealthChecker, ServiceTarget
 def test_meta_reports_version_and_device(client):
     body = client.get("/api/meta").json()
     assert body["version"]
-    assert body["name"]
+    assert body["name"] == "SLP"
     assert body["device"]
     assert body["released_at"]
 

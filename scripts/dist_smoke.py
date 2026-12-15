@@ -240,7 +240,7 @@ def run(args: argparse.Namespace) -> None:
         workbench_headers = {"X-SLP-Token": workbench_token}
         wait_ready(f"{workbench_url}/api/meta", workbench, workbench_log, workbench_headers)
         meta = httpx.get(f"{workbench_url}/api/meta", headers=workbench_headers, timeout=10.0).json()
-        assert meta.get("name") == "SLP 法律工作台", meta
+        assert meta.get("name") == "SLP", meta
         home = httpx.get(f"{workbench_url}/api/home", headers=workbench_headers, timeout=10.0)
         assert home.status_code == 200, home.text
 

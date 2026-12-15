@@ -73,6 +73,7 @@ test.describe('应用外壳', () => {
 
   test('去掉左上角 APP 图标，顶栏横跨侧栏上方', async ({ page }) => {
     await page.goto('/');
+    await expect(page).toHaveTitle('SLP');
     await expect(page.locator('.sidebar-v2-brand')).toHaveCount(0);
     await expect(page.locator('.sidebar-v2-logo')).toHaveCount(0);
 

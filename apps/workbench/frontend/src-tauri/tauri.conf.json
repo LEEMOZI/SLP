@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SLP 法律工作台",
+  "productName": "SLP",
   "version": "0.6.0",
   "identifier": "com.slp.workbench",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "SLP 法律工作台",
+        "title": "SLP",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,

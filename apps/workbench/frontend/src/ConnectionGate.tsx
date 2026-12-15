@@ -67,7 +67,7 @@ export default function ConnectionGate({ children }: Props) {
     <div className="gate-screen">
       <section className="gate-card">
         <header className="gate-head">
-          <span className="gate-badge">SLP 法律工作台</span>
+          <span className="gate-badge">SLP</span>
           <h1>无法连接后端</h1>
           <p className="gate-error">{message}</p>
         </header>
