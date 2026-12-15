@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type {
   WorkspaceAgentStructuredResult,
   WorkspaceAgentStructuredSource,
@@ -6,17 +6,12 @@ import type {
 
 interface Props {
   result: WorkspaceAgentStructuredResult;
+  idPrefix: string;
 }
 
 interface ActiveSource {
   handle: string;
   source: WorkspaceAgentStructuredSource;
-}
-
-interface TocItem {
-  id: string;
-  label: string;
-  children?: Array<{ id: string; label: string }>;
 }
 
 const CONFIDENCE_LABELS: Record<string, string> = {
@@ -47,7 +42,7 @@ function sourceTitle(source: WorkspaceAgentStructuredSource): string {
   );
 }
 
-export default function StructuredAgentResult({ result }: Props) {
+export default function StructuredAgentResult({ result, idPrefix }: Props) {
   const conclusions = Array.isArray(result.conclusions) ? result.conclusions.filter(Boolean) : [];
   const sections = Array.isArray(result.sections) ? result.sections : [];
   const tables = Array.isArray(result.tables) ? result.tables : [];
@@ -59,51 +54,16 @@ export default function StructuredAgentResult({ result }: Props) {
   const unresolved = Array.isArray(result.unresolved_questions) ? result.unresolved_questions : [];
   const warnings = Array.isArray(result.warnings) ? result.warnings : [];
   const [activeSource, setActiveSource] = useState<ActiveSource | null>(null);
-  const [tocOpen, setTocOpen] = useState(false);
-  const [activeTocId, setActiveTocId] = useState<string | null>(null);
-  const tocPrefix = useId().replace(/:/g, '');
-  const conclusionsId = `${tocPrefix}-conclusions`;
-  const contractRisksId = `${tocPrefix}-contract-risks`;
-  const timelineId = `${tocPrefix}-timeline`;
-  const sourcesId = `${tocPrefix}-sources`;
-  const actionsId = `${tocPrefix}-actions`;
-  const unresolvedId = `${tocPrefix}-unresolved`;
-  const warningsId = `${tocPrefix}-warnings`;
-  const sectionId = (index: number) => `${tocPrefix}-section-${index}`;
-  const tableId = (index: number) => `${tocPrefix}-table-${index}`;
-
-  const tocItems: TocItem[] = [];
-  if (conclusions.length > 0 || result.overall_risk) {
-    tocItems.push({ id: conclusionsId, label: '核心结论' });
-  }
-  if (contractRisks.length > 0) {
-    tocItems.push({ id: contractRisksId, label: '合同风险与修订意见表' });
-  }
-  if (sections.length > 0) {
-    tocItems.push({
-      id: sectionId(0),
-      label: '详细分析',
-      children: sections.map((section, index) => ({
-        id: sectionId(index),
-        label: section.heading || `章节 ${index + 1}`,
-      })),
-    });
-  }
-  if (visibleTables.length > 0) {
-    tocItems.push({
-      id: tableId(0),
-      label: '表格',
-      children: visibleTables.map((table, index) => ({
-        id: tableId(index),
-        label: table.title || `对比表 ${index + 1}`,
-      })),
-    });
-  }
-  if (timeline.length > 0) tocItems.push({ id: timelineId, label: '时间线' });
-  if (sources.length > 0) tocItems.push({ id: sourcesId, label: `引用来源（${sources.length}）` });
-  if (nextActions.length > 0) tocItems.push({ id: actionsId, label: '下一步建议' });
-  if (unresolved.length > 0) tocItems.push({ id: unresolvedId, label: '待核实事项' });
-  if (warnings.length > 0) tocItems.push({ id: warningsId, label: '执行提示' });
+  const [resultOpen, setResultOpen] = useState(true);
+  const conclusionsId = `${idPrefix}-conclusions`;
+  const contractRisksId = `${idPrefix}-contract-risks`;
+  const timelineId = `${idPrefix}-timeline`;
+  const sourcesId = `${idPrefix}-sources`;
+  const actionsId = `${idPrefix}-actions`;
+  const unresolvedId = `${idPrefix}-unresolved`;
+  const warningsId = `${idPrefix}-warnings`;
+  const sectionId = (index: number) => `${idPrefix}-section-${index}`;
+  const tableId = (index: number) => `${idPrefix}-table-${index}`;
 
   const sourceByHandle = useMemo(() => {
     const map = new Map<string, WorkspaceAgentStructuredSource>();
@@ -175,86 +135,24 @@ export default function StructuredAgentResult({ result }: Props) {
   const sourceLabel = (source: WorkspaceAgentStructuredSource) =>
     SOURCE_LABELS[source.source_type || ''] || source.source_type || '来源';
 
-  const jumpToToc = (id: string) => {
-    setActiveTocId(id);
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   return (
     <div className="structured-result">
-      {tocItems.length > 0 && (
-        <aside
-          className={`structured-toc ${tocOpen ? 'expanded' : ''}`}
-          aria-label="结果目录"
-        >
-          {!tocOpen ? (
-            <button
-              type="button"
-              className="structured-toc-toggle"
-              onClick={() => setTocOpen(true)}
-              aria-label="展开结果目录"
-              title="展开结果目录"
-            >
-              {tocItems.map(item => (
-                <span className="structured-toc-line" key={item.id} aria-hidden="true" />
-              ))}
-            </button>
-          ) : (
-            <nav className="structured-toc-panel" aria-label="结果目录树">
-              <div className="structured-toc-head">
-                <span>目录</span>
-                <button
-                  type="button"
-                  className="structured-toc-collapse"
-                  onClick={() => setTocOpen(false)}
-                  aria-label="收起结果目录"
-                  title="收起目录"
-                >
-                  ‹
-                </button>
-              </div>
-              <ul className="structured-toc-tree">
-                {tocItems.map(item => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className={`structured-toc-item ${item.children ? 'has-children' : ''} ${
-                        activeTocId === item.id ? 'active' : ''
-                      }`}
-                      onClick={() => jumpToToc(item.id)}
-                      title={item.label}
-                    >
-                      {item.label}
-                    </button>
-                    {item.children && item.children.length > 0 && (
-                      <ul className="structured-toc-children">
-                        {item.children.map(child => (
-                          <li key={child.id}>
-                            <button
-                              type="button"
-                              className={`structured-toc-item child ${
-                                activeTocId === child.id ? 'active' : ''
-                              }`}
-                              onClick={() => jumpToToc(child.id)}
-                              title={child.label}
-                            >
-                              {child.label}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
-        </aside>
-      )}
-
+      <button
+        type="button"
+        className="structured-result-toggle"
+        onClick={() => setResultOpen(open => !open)}
+        aria-expanded={resultOpen}
+      >
+        <span className="structured-result-dot" aria-hidden="true" />
+        <strong>结构化输出</strong>
+        <span className="structured-result-toggle-meta">
+          {sections.length} 个章节
+        </span>
+        <span className="structured-result-chevron">{resultOpen ? '收起' : '展开'}</span>
+      </button>
+      {resultOpen && (
       <div className="structured-result-content">
       <header className="structured-result-head">
-        <span className="structured-result-kicker">结构化输出</span>
         <h3>{result.title}</h3>
         <p>{renderCitationText(result.summary)}</p>
         <div className="structured-result-badges">
@@ -462,6 +360,7 @@ export default function StructuredAgentResult({ result }: Props) {
         </section>
       )}
       </div>
+      )}
 
       {activeSource && (
         <div

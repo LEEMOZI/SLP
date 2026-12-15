@@ -452,13 +452,15 @@ test.describe('常用功能', () => {
     await expect(page.locator('.structured-risk-table')).toContainText('建议条款文本');
     await expect(page.locator('.structured-risk-table .structured-risk-badge')).toHaveText('高危');
 
-    // 左侧目录树：默认显示短线，点击展开显示标题并可跳转
-    await expect(page.locator('.structured-toc')).toBeVisible();
+    // 左侧目录树：固定在会话左侧居中，默认显示短线，点击展开显示标题并可跳转
+    await expect(page.locator('.structured-toc.agent-chat-outline')).toBeVisible();
     await expect(page.locator('.structured-toc.expanded')).toHaveCount(0);
-    await expect(page.locator('.structured-toc-line')).not.toHaveCount(0);
-    await page.locator('.structured-toc-toggle').click();
+    await expect(page.locator('.structured-toc-line-button').first()).toBeVisible();
+    await page.locator('.structured-toc-line-button').first().click();
     await expect(page.locator('.structured-toc.expanded')).toBeVisible();
-    await expect(page.locator('.structured-toc-tree')).toContainText('核心结论');
+    await expect(
+      page.locator('.structured-toc-item.active', { hasText: '核心结论' }),
+    ).toBeVisible();
     await expect(page.locator('.structured-toc-tree')).toContainText('合同风险与修订意见表');
     await expect(page.locator('.structured-toc-tree')).toContainText('详细分析');
     await expect(page.locator('.structured-toc-tree')).toContainText('结论');
@@ -469,6 +471,15 @@ test.describe('常用功能', () => {
     ).toBeVisible();
     await page.locator('.structured-toc-collapse').click();
     await expect(page.locator('.structured-toc.expanded')).toHaveCount(0);
+
+    // 结构化输出标题：圆点 + 右侧展开/收起，折叠后从目录点击可自动展开并跳转
+    await page.locator('.structured-result-toggle').click();
+    await expect(page.locator('.structured-result-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('.structured-result-content')).toHaveCount(0);
+    await page.locator('.structured-toc-line-button').first().click();
+    await page.locator('.structured-toc-item', { hasText: '合同风险与修订意见表' }).click();
+    await expect(page.locator('.structured-result-content')).toBeVisible();
+    await expect(page.locator('.structured-toc-item.active')).toContainText('合同风险与修订意见表');
 
     // 引用来源以紧凑链接展示，点击后在弹窗查看原文
     await expect(page.locator('.structured-source-links .structured-source-link')).toHaveCount(1);
@@ -486,6 +497,29 @@ test.describe('常用功能', () => {
     await expect(page.locator('.structured-source-dialog')).toContainText('当事人可以约定');
     await page.keyboard.press('Escape');
     await expect(page.locator('.structured-source-dialog')).toHaveCount(0);
+  });
+
+  test('多次会话时目录树显示会话标题并可跳转', async ({ page }) => {
+    await mockAgentChat(page);
+    await page.goto('/');
+    await selectQuick(page, '文件修改');
+    await page.locator('.quick-action-input').fill('第一轮：审查付款条款');
+    await page.locator('.quick-action-send').click();
+    await expect(page.locator('.agent-chat-message.assistant').last()).toContainText('模拟 Agent 回复');
+    await page.locator('.agent-chat-composer textarea').fill('第二轮：补充违约责任建议');
+    await page.locator('.agent-chat-send').click();
+    await expect(page.locator('.agent-chat-message.user')).toHaveCount(2);
+    await expect(page.locator('.agent-chat-message.assistant').last()).toContainText('模拟 Agent 回复');
+
+    await expect(page.locator('.structured-toc-line-button')).toHaveCount(2);
+    await page.locator('.structured-toc-line-button').first().click();
+    await expect(page.locator('.structured-toc-tree')).toContainText('第一轮：审查付款条款');
+    await expect(page.locator('.structured-toc-tree')).toContainText('第二轮：补充违约责任建议');
+    await expect(page.locator('.structured-toc-tree')).not.toContainText('核心结论');
+    await page.locator('.structured-toc-item', { hasText: '第二轮：补充违约责任建议' }).click();
+    await expect(
+      page.locator('.structured-toc-item.active', { hasText: '第二轮：补充违约责任建议' }),
+    ).toBeVisible();
   });
 
   test('材料分析：执行后进入材料分析 Agent 会话', async ({ page }) => {

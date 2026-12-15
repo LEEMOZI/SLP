@@ -15,6 +15,7 @@ import {
   type AgentTaskRecord,
 } from './agents';
 import { IconArrowUp, IconPaperclip } from './icons';
+import { buildStructuredOutline, type StructuredOutlineItem } from './structuredOutline';
 import type { WorkspaceAgentStructuredResult } from './types';
 import './AgentChatPage.css';
 
@@ -51,6 +52,15 @@ function describeError(cause: unknown): string {
 
 function delay(ms: number): Promise<void> {
   return new Promise(resolve => window.setTimeout(resolve, ms));
+}
+
+function outlineTopicTitle(content: string, index: number): string {
+  const firstLine =
+    content
+      .split('\n')
+      .map(line => line.trim())
+      .find(Boolean) || `会话 ${index + 1}`;
+  return firstLine.length > 46 ? `${firstLine.slice(0, 46)}…` : firstLine;
 }
 
 function extractStructuredResult(
@@ -97,6 +107,8 @@ export default function AgentChatPage({ session, onBack }: Props) {
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [activeOutlineId, setActiveOutlineId] = useState<string | null>(null);
   const started = useRef(false);
   const mounted = useRef(true);
   const endRef = useRef<HTMLDivElement>(null);
@@ -109,6 +121,40 @@ export default function AgentChatPage({ session, onBack }: Props) {
     session.messages.find(message => message.role === 'user')?.content.split('\n')[0] ||
     `${session.agent.name}任务`;
   const lastError = messages.some(message => message.error);
+  const topicEntries = messages
+    .map((message, index) => ({ message, index }))
+    .filter(entry => entry.message.role === 'user');
+  const multiTopic = topicEntries.length > 1;
+  const latestStructuredEntry = messages
+    .map((message, index) => ({ message, index }))
+    .reverse()
+    .find(entry => entry.message.role === 'assistant' && Boolean(entry.message.structured));
+  const outlineItems: StructuredOutlineItem[] = multiTopic
+    ? topicEntries.map((entry, order) => ({
+        id: `agent-topic-${entry.index}`,
+        label: outlineTopicTitle(entry.message.content, order),
+      }))
+    : buildStructuredOutline(
+        latestStructuredEntry?.message.structured,
+        latestStructuredEntry ? `agent-result-${latestStructuredEntry.index}` : '',
+      );
+
+  function jumpToOutline(id: string) {
+    setActiveOutlineId(id);
+    const target = document.getElementById(id);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    const collapsed = document.querySelector<HTMLButtonElement>(
+      '.structured-result-toggle[aria-expanded="false"]',
+    );
+    if (!collapsed) return;
+    collapsed.click();
+    window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  }
 
   useEffect(() => {
     mounted.current = true;
@@ -301,6 +347,91 @@ export default function AgentChatPage({ session, onBack }: Props) {
         </div>
       </header>
 
+      <div
+        className={`agent-chat-body ${outlineItems.length > 0 ? 'has-outline' : ''} ${
+          outlineOpen ? 'outline-expanded' : ''
+        }`}
+      >
+        {outlineItems.length > 0 && (
+          <aside
+            className={`structured-toc agent-chat-outline ${outlineOpen ? 'expanded' : ''}`}
+            aria-label={multiTopic ? '会话目录' : '结构化输出目录'}
+          >
+            {!outlineOpen ? (
+              <div className="structured-toc-rail">
+                {outlineItems.map(item => (
+                  <button
+                    type="button"
+                    className={`structured-toc-line-button ${
+                      activeOutlineId === item.id ? 'active' : ''
+                    }`}
+                    key={item.id}
+                    onClick={() => {
+                      setOutlineOpen(true);
+                      setActiveOutlineId(item.id);
+                    }}
+                    aria-label={`展开目录：${item.label}`}
+                    title={item.label}
+                  >
+                    <span className="structured-toc-line" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <nav
+                className="structured-toc-panel"
+                aria-label={multiTopic ? '会话目录树' : '结构化输出目录树'}
+              >
+                <div className="structured-toc-head">
+                  <span>{multiTopic ? '会话目录' : '目录'}</span>
+                  <button
+                    type="button"
+                    className="structured-toc-collapse"
+                    onClick={() => setOutlineOpen(false)}
+                    aria-label="收起目录"
+                    title="收起目录"
+                  >
+                    ‹
+                  </button>
+                </div>
+                <ul className="structured-toc-tree">
+                  {outlineItems.map(item => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className={`structured-toc-item ${item.children ? 'has-children' : ''} ${
+                          activeOutlineId === item.id ? 'active' : ''
+                        }`}
+                        onClick={() => jumpToOutline(item.id)}
+                        title={item.label}
+                      >
+                        {item.label}
+                      </button>
+                      {item.children && item.children.length > 0 && (
+                        <ul className="structured-toc-children">
+                          {item.children.map(child => (
+                            <li key={child.id}>
+                              <button
+                                type="button"
+                                className={`structured-toc-item child ${
+                                  activeOutlineId === child.id ? 'active' : ''
+                                }`}
+                                onClick={() => jumpToOutline(child.id)}
+                                title={child.label}
+                              >
+                                {child.label}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+          </aside>
+        )}
       <div className="agent-chat-scroll">
         {messages.length === 0 && (
           <div className="agent-chat-empty">
@@ -316,6 +447,7 @@ export default function AgentChatPage({ session, onBack }: Props) {
             Boolean(message.structured || runningMessage || (message.events?.length || 0) > 0);
           return (
             <article
+              id={message.role === 'user' ? `agent-topic-${index}` : undefined}
               key={`${message.role}-${index}`}
               className={`agent-chat-message ${message.role} ${message.error ? 'error' : ''} ${combined ? 'has-structured' : ''}`}
             >
@@ -326,7 +458,10 @@ export default function AgentChatPage({ session, onBack }: Props) {
                       <AgentExecutionTrace events={message.events || []} running={runningMessage} />
                     )}
                     {message.structured ? (
-                      <StructuredAgentResult result={message.structured} />
+                      <StructuredAgentResult
+                        result={message.structured}
+                        idPrefix={`agent-result-${index}`}
+                      />
                     ) : (
                       <div className="agent-chat-running-text">
                         {message.content || (runningMessage ? '正在执行任务并生成结构化结果…' : '…')}
@@ -342,6 +477,7 @@ export default function AgentChatPage({ session, onBack }: Props) {
           );
         })}
         <div ref={endRef} />
+      </div>
       </div>
 
       <form className="agent-chat-composer" onSubmit={submit}>

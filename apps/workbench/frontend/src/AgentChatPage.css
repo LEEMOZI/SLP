@@ -74,14 +74,32 @@
   white-space: nowrap;
 }
 
+.agent-chat-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.agent-chat-body.has-outline .agent-chat-scroll {
+  padding-left: 66px;
+}
+
+.agent-chat-body.has-outline.outline-expanded .agent-chat-scroll {
+  padding-left: 232px;
+}
+
 .agent-chat-scroll {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 18px;
   overflow-y: auto;
   background: var(--t-surface-1);
+  transition: padding-left 0.18s ease;
 }
 
 .agent-chat-empty {
@@ -383,69 +401,132 @@
 /* ---------- 结构化结果 ---------- */
 .structured-result {
   width: 100%;
-  padding: 14px 16px 14px 8px;
+  padding: 0;
   border: 1px solid #dfe9e5;
   border-radius: 12px;
   background: var(--t-surface-0);
   color: var(--t-text-strong);
   display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 12px;
+  flex-direction: column;
+}
+
+.structured-result-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 1px solid var(--t-border);
+  background: var(--t-surface-1);
+  color: var(--t-text-3);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.structured-result-toggle:hover {
+  background: var(--t-surface-2);
+}
+
+.structured-result-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--t-accent-text);
+}
+
+.structured-result-toggle strong {
+  color: var(--t-text-2);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.structured-result-toggle-meta {
+  color: var(--t-text-muted);
+  font-size: 12px;
+}
+
+.structured-result-chevron {
+  margin-left: auto;
+  color: var(--t-text-muted);
+  font-size: 12px;
+}
+
+.structured-result-toggle:hover .structured-result-chevron {
+  color: var(--t-text-2);
 }
 
 .structured-result-content {
-  flex: 1 1 auto;
   min-width: 0;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.structured-toc {
-  flex: 0 0 auto;
-  position: sticky;
-  top: 8px;
-  align-self: flex-start;
-  max-height: min(70vh, 620px);
-  z-index: 4;
+.structured-toc.agent-chat-outline {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  max-height: calc(100% - 28px);
 }
 
-.structured-toc-toggle {
-  width: 20px;
+.structured-toc-rail {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 10px 0;
+  gap: 9px;
+  padding: 10px 4px;
+  border: 1px solid var(--t-border-soft);
+  border-radius: 999px;
+  background: var(--t-surface-0);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
+.structured-toc-line-button {
+  width: 26px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   cursor: pointer;
 }
 
+.structured-toc-line-button:hover {
+  background: var(--t-accent-soft);
+}
+
 .structured-toc-line {
   display: block;
-  width: 10px;
-  height: 1.5px;
+  width: 12px;
+  height: 2px;
   border-radius: 2px;
   background: var(--t-border-strong);
   transition: width 0.15s ease, background-color 0.15s ease;
 }
 
-.structured-toc-toggle:hover .structured-toc-line {
-  width: 13px;
+.structured-toc-line-button:hover .structured-toc-line,
+.structured-toc-line-button.active .structured-toc-line {
+  width: 15px;
   background: var(--t-accent-text);
 }
 
 .structured-toc.expanded {
-  width: 190px;
+  width: 196px;
   overflow-y: auto;
   padding: 8px;
   border: 1px solid var(--t-border);
   border-radius: 10px;
   background: var(--t-surface-0);
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.10);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
 }
 
 .structured-toc-head {
@@ -540,9 +621,18 @@
   scroll-margin-top: 12px;
 }
 
-@media (max-width: 720px) {
+.agent-chat-message,
+.structured-result-content [id] {
+  scroll-margin-top: 12px;
+}
+
+@media (max-width: 900px) {
   .structured-toc.expanded {
     width: 168px;
+  }
+
+  .agent-chat-body.has-outline.outline-expanded .agent-chat-scroll {
+    padding-left: 204px;
   }
 }
 
