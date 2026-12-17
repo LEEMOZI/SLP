@@ -190,6 +190,7 @@ class StructuredGenerator:
 
         try:
             async with httpx.AsyncClient(
+                trust_env=False,
                 timeout=httpx.Timeout(self.settings.timeout_s, connect=5.0),
                 transport=self.transport,
             ) as client:

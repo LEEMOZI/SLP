@@ -5,6 +5,7 @@ build_litigation_prompt 从 MCP law-search/core/litigation_builder.py
 纯函数复制（无外部依赖），retrieval_search 复用 sidecar 已注册的检索器。
 """
 
+import asyncio
 import re
 from typing import Any
 
@@ -12,6 +13,7 @@ import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from .agents import skills_prompt
+from .legal_evidence import build_evidence_pack, render_evidence
 from .retrieval import search as retrieval_search
 from .summarizer import local_reasoning_options, SummarySettings
 from .usage_log import record_model_usage
@@ -157,61 +159,8 @@ def build_litigation_prompt(
     )
 
 
-# ---- 检索 → evidence 构造（复用 review_generator 的模式） ----
-
-
 def build_evidence_context(retrieval_result: dict[str, Any], max_items: int = 12) -> str:
-    items = []
-    seen_laws = set()
-    for row in retrieval_result.get("items", [])[:max_items]:
-        title = str(row.get("title") or row.get("name") or "").strip()
-        law_name = ""
-        m = re.search(r"《([^《》]{2,40})》", title)
-        if m:
-            law_name = m.group(1).strip()
-        if not law_name and title:
-            law_name = title.strip()[:40]
-        article = ""
-        text = str(row.get("content") or row.get("excerpt") or "").strip()
-        m2 = re.search(r"第\s*([0-9一二三四五六七八九十百千]+)\s*条", text[:300])
-        if m2:
-            article = f"第{m2.group(1)}条"
-        sig = f"{law_name}|{article}"
-        if sig in seen_laws or not law_name:
-            continue
-        seen_laws.add(sig)
-        snippet = text[:200].replace("\n", " ").strip()
-        items.append(f"• 《{law_name}》{article} — {snippet}")
-    return "\n".join(items) if items else ""
-
-
-def build_evidence_pack(retrieval_result: dict[str, Any], max_items: int = 30) -> list[dict[str, Any]]:
-    pack: list[dict[str, Any]] = []
-    for row in retrieval_result.get("items", [])[:max_items]:
-        title = str(row.get("title") or row.get("name") or "").strip()
-        m = re.search(r"《([^《》]{2,40})》", title)
-        law_name = m.group(1).strip() if m else title[:40]
-        article = None
-        text = str(row.get("content") or row.get("excerpt") or "").strip()
-        m2 = re.search(r"第\s*([0-9一二三四五六七八九十百千]+)\s*条", text[:300])
-        if m2:
-            article_raw = m2.group(1).strip()
-            try:
-                article = int(article_raw) if article_raw.isdigit() else article_raw
-            except ValueError:
-                article = article_raw
-        if not law_name:
-            continue
-        pack.append(
-            {
-                "law_name": law_name,
-                "article": article,
-                "title": title,
-                "text": text,
-                "retrieval_score": row.get("score") or row.get("rank") or 0.0,
-            }
-        )
-    return pack
+    return render_evidence(build_evidence_pack(retrieval_result, max_items))
 
 
 # ---- Pydantic ----
@@ -282,13 +231,13 @@ class LitigationGenerator:
         facts = payload.facts[:60_000] if truncated else payload.facts
 
         query = build_litigation_query(facts, payload.claims, payload.doc_type)
-        try:
-            retrieval_result = retrieval_search("law", query, limit=payload.top_k, retriever=self.retriever)
-        except Exception:
-            retrieval_result = {"items": [], "source": "law", "total": 0}
-        evidence_context = build_evidence_context(retrieval_result)
-        evidence_pack = build_evidence_pack(retrieval_result)
-
+        retrieval_result = await asyncio.to_thread(
+            retrieval_search, "law", query, limit=payload.top_k, retriever=self.retriever
+        )
+        if retrieval_result.get("status") == "failed":
+            raise LitigationGenerationError("retrieval_failed", "法规检索失败，已暂停生成，请检查检索服务")
+        evidence_pack = build_evidence_pack(retrieval_result, max_items=12)
+        evidence_context = render_evidence(evidence_pack)
         prompt = build_litigation_prompt(
             payload.doc_type,
             title=payload.title,
@@ -322,7 +271,8 @@ class LitigationGenerator:
                 "case_id": "",
                 "title": item["law_name"],
                 "text": item["text"][:2000],
-                "locator": {"article": item["article"]},
+                "locator": {**item["locator"], "article": item["article"]},
+                "source_ref": item["source_ref"],
                 "source_label": f"{item['law_name']} {item['article']}",
                 "origin_status": "completed",
                 "law_name": item["law_name"],
@@ -343,7 +293,9 @@ class LitigationGenerator:
 
     async def _call_llm(self, prompt: str, *, max_tokens: int = 8000, quality: bool = False) -> str:
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(
+                trust_env=False,
+            ) as client:
                 response = await client.post(
                     f"{self.settings.openai_base_url.rstrip('/')}/chat/completions",
                     headers={"Authorization": f"Bearer {self.settings.openai_api_key}"},

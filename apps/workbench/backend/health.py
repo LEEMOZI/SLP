@@ -85,12 +85,14 @@ class HealthChecker:
             ServiceTarget(
                 "law-search",
                 "法规检索",
-                os.getenv("SLP_LAW_SEARCH_URL", "http://127.0.0.1:8765") + "/health",
+                os.getenv("SLP_LAW_SEARCH_URL", "http://127.0.0.1:8765").rstrip("/").removesuffix("/search")
+                + "/health",
             ),
             ServiceTarget(
                 "judgment-search",
                 "类案检索",
-                os.getenv("SLP_JUDGMENT_SEARCH_URL", "http://127.0.0.1:8766") + "/health",
+                os.getenv("SLP_JUDGMENT_SEARCH_URL", "http://127.0.0.1:8766").rstrip("/").removesuffix("/search")
+                + "/health",
             ),
             ServiceTarget(
                 "session-storage",

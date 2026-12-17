@@ -14,6 +14,7 @@ def test_meta_reports_version_and_device(client):
     assert body["name"] == "SLP"
     assert body["device"]
     assert body["released_at"]
+    assert body["workspace_id"] and body["workspace_id"] == client.get("/api/meta").json()["workspace_id"]
 
 
 def test_readiness_degradation_does_not_block_case_management(client, repository):

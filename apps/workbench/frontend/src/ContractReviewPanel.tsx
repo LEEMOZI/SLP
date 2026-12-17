@@ -173,21 +173,12 @@ export default function ContractReviewPanel({
     setError('');
     try {
       const task = await api.generateReview(detail.review.id, `review-${detail.review.id}`);
-      await new Promise<void>(resolve => {
-        api.streamTask(
-          task.id,
-          current => {
-            if (current.status === 'failed') {
-              setError(`合同审查失败：${current.progress_detail || '未知错误'}`);
-            }
-          },
-          () => resolve()
-        );
-      });
+      setNotice('');
+      await api.waitForGeneration(task.id);
       setDetail(await api.getReview(detail.review.id));
       setNotice('合同审查已生成 — 请复核风险清单与法条引用，确认后形成不可变版本');
     } catch (cause) {
-      setError(cause instanceof ApiRequestError ? cause.message : '生成失败');
+      setError(cause instanceof Error ? cause.message : '生成失败');
     } finally {
       setAction(null);
     }
@@ -218,7 +209,7 @@ export default function ContractReviewPanel({
     setAction('confirm');
     setError('');
     try {
-      const updated = await api.confirmReview(detail.review.id);
+      const updated = await api.confirmReview(detail.review.id, detail.current_version?.id);
       setDetail(updated);
       setNotice('合同审查已确认 — 法条引用完整，可导出交付版本');
       window.dispatchEvent(new Event('slp-inbox-changed'));
@@ -239,7 +230,7 @@ export default function ContractReviewPanel({
     setAction('redline');
     setError('');
     try {
-      const result = await api.exportRedline(detail.review.id);
+      const result = await api.exportRedline(detail.review.id, detail.current_version?.id);
       setDeliveries(currentDeliveries => [result.delivery, ...currentDeliveries]);
       setNotice(
         `修订版已生成：应用 ${result.report.applied} 条修订、跳过 ${result.report.skipped} 条（跳过的建议未修改原文）`
@@ -256,7 +247,7 @@ export default function ContractReviewPanel({
     setAction('export');
     setError('');
     try {
-      const delivery = await api.createReviewExport(detail.review.id, format, keepIssues);
+      const delivery = await api.createReviewExport(detail.review.id, format, keepIssues, detail.current_version?.id);
       setExportIssues(null);
       setDeliveries(current => [delivery, ...current]);
       setNotice(
@@ -317,7 +308,7 @@ export default function ContractReviewPanel({
     setDecisionBusy(index);
     setError('');
     try {
-      const updated = await api.putRiskDecision(detail.review.id, index, payload);
+      const updated = await api.putRiskDecision(detail.review.id, index, payload, detail.current_version?.id);
       setDecisions(currentDecisions => {
         const rest = currentDecisions.filter(item => item.risk_index !== index);
         return [...rest, updated].sort((left, right) => left.risk_index - right.risk_index);
@@ -660,13 +651,12 @@ export default function ContractReviewPanel({
                         {new Date(item.exported_at).toLocaleString('zh-CN')} ·{' '}
                         {(item.size_bytes / 1024).toFixed(1)} KB
                       </p>
-                      <a
+                      <button type="button"
                         className="button secondary"
-                        href={`/api/deliveries/${item.id}/download`}
-                        download
+                        onClick={() => void api.downloadResource(`/api/deliveries/${item.id}/download`, `SLP-${item.id}.${item.format === 'markdown' ? 'md' : 'docx'}`).catch(() => setError('下载失败，请检查服务连接和访问权限'))}
                       >
                         下载 {item.format === 'markdown' ? 'Markdown' : 'DOCX'}
-                      </a>
+                      </button>
                     </article>
                   ))}
                 </div>

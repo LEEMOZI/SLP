@@ -5,6 +5,14 @@ from typing import Any
 
 import httpx
 
+from apps.model_policy import MODEL_PATHS, revision
+
+
+async def bind_model_revision(request: httpx.Request):
+    if request.url.path in MODEL_PATHS:
+        request.headers["X-SLP-Model-Revision"] = revision()
+
+
 # R1 安全项 10：/api/capabilities 白名单脱敏——只放行前端所需键，
 # 上游新增的路径、环境变量、调试字段一律不出网。
 _CAPABILITY_TOP_KEYS = {"version", "parser", "sources", "summary", "review", "structured"}
@@ -36,6 +44,8 @@ class CapabilityGateway:
         resolved_token = os.getenv("SLP_CAPABILITY_ADAPTER_TOKEN", "") if token is None else token
         self.client = httpx.AsyncClient(
             base_url=self.base_url,
+            trust_env=False,
+            event_hooks={"request": [bind_model_revision]},
             headers={"X-SLP-Internal-Token": resolved_token} if resolved_token else {},
             timeout=httpx.Timeout(300.0, connect=5.0),
             transport=transport,

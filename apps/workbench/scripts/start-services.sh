@@ -30,6 +30,10 @@ if [[ -z "${SLP_CAPABILITY_ADAPTER_TOKEN:-}" ]]; then
   export SLP_CAPABILITY_ADAPTER_TOKEN="$(cat "$TOKEN_FILE")"
 fi
 
+if [[ -z "${SLP_WORKBENCH_TOKEN:-}" ]]; then
+  echo "请通过桌面端启动或使用 apps/workbench/start.sh" >&2
+  exit 1
+fi
 PIDS=()
 port_in_use() { lsof -i "127.0.0.1:$1" -sTCP:LISTEN >/dev/null 2>&1; }
 

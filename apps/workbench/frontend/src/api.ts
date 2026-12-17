@@ -126,10 +126,10 @@ function resolveInternalToken(): string {
 const INTERNAL_TOKEN = resolveInternalToken();
 
 // 连接层：Tauri 本机/远程模式需要绝对地址；浏览器保持相对路径
-import { apiToken, apiUrl } from './connection';
+import { isTauri, apiToken, apiUrl } from './connection';
 
-function baseToken(): string {
-  return INTERNAL_TOKEN || apiToken();
+export function baseToken(): string {
+  return isTauri() ? apiToken() : INTERNAL_TOKEN;
 }
 
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -356,17 +356,17 @@ export const api = {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
     }),
-  confirmSummary: (summaryId: string) =>
-    request<SummaryDetail>(`/api/summaries/${summaryId}/confirm`, { method: "POST" }),
-  createExport: (summaryId: string, format: "markdown" | "docx", keepIssues: boolean) =>
+  confirmSummary: (summaryId: string, version?: string) =>
+    request<SummaryDetail>(`/api/summaries/${summaryId}/confirm`, { headers: { "X-SLP-Version": version ?? "none" }, method: "POST" }),
+  createExport: (summaryId: string, format: "markdown" | "docx", keepIssues: boolean, version?: string) =>
     request<DeliveryVersion>(`/api/summaries/${summaryId}/exports`, {
-      method: "POST",
+      headers: { "X-SLP-Version": version ?? "none" }, method: "POST",
       body: JSON.stringify({ format, keep_issues: keepIssues }),
     }),
   listDeliveries: (caseId: string) => request<DeliveryList>(`/api/cases/${caseId}/deliveries`),
-  createReviewExport: (reviewId: string, format: "markdown" | "docx", keepIssues: boolean) =>
+  createReviewExport: (reviewId: string, format: "markdown" | "docx", keepIssues: boolean, version?: string) =>
     request<DeliveryVersion>(`/api/reviews/${reviewId}/exports`, {
-      method: "POST",
+      headers: { "X-SLP-Version": version ?? "none" }, method: "POST",
       body: JSON.stringify({ format, keep_issues: keepIssues }),
     }),
   listReviews: (caseId: string) => request<ContractReviewList>(`/api/cases/${caseId}/reviews`),
@@ -381,17 +381,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ body, base_version_id: baseVersionId ?? null }),
     }),
-  confirmReview: (reviewId: string) => request<ContractReviewDetail>(`/api/reviews/${reviewId}/confirm`, { method: "POST" }),
-  exportRedline: (reviewId: string) =>
+  confirmReview: (reviewId: string, version?: string) => request<ContractReviewDetail>(`/api/reviews/${reviewId}/confirm`, { headers: { "X-SLP-Version": version ?? "none" }, method: "POST" }),
+  exportRedline: (reviewId: string, version?: string) =>
     request<RedlineExportResult>(`/api/reviews/${reviewId}/redline`, {
-      method: "POST",
+      headers: { "X-SLP-Version": version ?? "none" }, method: "POST",
       body: JSON.stringify({}),
     }),
   listRiskDecisions: (reviewId: string) =>
     request<RiskDecisionList>(`/api/reviews/${reviewId}/decisions`),
-  putRiskDecision: (reviewId: string, riskIndex: number, payload: RiskDecisionUpsert) =>
+  putRiskDecision: (reviewId: string, riskIndex: number, payload: RiskDecisionUpsert, version?: string) =>
     request<RiskDecision>(`/api/reviews/${reviewId}/decisions/${riskIndex}`, {
-      method: "PUT",
+      headers: { "X-SLP-Version": version ?? "none" }, method: "PUT",
       body: JSON.stringify(payload),
     }),
   listFactSheets: (caseId: string) =>
@@ -496,11 +496,11 @@ export const api = {
       method: "POST",
       headers: clientRequestId ? { "Idempotency-Key": clientRequestId } : undefined,
     }),
-  confirmLitigation: (docId: string) =>
-    request<LitigationDocumentDetail>(`/api/litigation-docs/${docId}/confirm`, { method: "POST" }),
-  createLitigationExport: (docId: string, format: "markdown" | "docx", keepIssues: boolean) =>
+  confirmLitigation: (docId: string, version?: string) =>
+    request<LitigationDocumentDetail>(`/api/litigation-docs/${docId}/confirm`, { headers: { "X-SLP-Version": version ?? "none" }, method: "POST" }),
+  createLitigationExport: (docId: string, format: "markdown" | "docx", keepIssues: boolean, version?: string) =>
     request<DeliveryVersion>(`/api/litigation-docs/${docId}/exports`, {
-      method: "POST",
+      headers: { "X-SLP-Version": version ?? "none" }, method: "POST",
       body: JSON.stringify({ format, keep_issues: keepIssues }),
     }),
   listTasks: (caseId?: string) =>
@@ -997,11 +997,14 @@ export const api = {
     return response.blob();
   },
   downloadFile: async (fileId: string, filename: string): Promise<void> => {
+    return api.downloadResource(`/api/files/${encodeURIComponent(fileId)}/download`, filename);
+  },
+  downloadResource: async (path: string, filename: string): Promise<void> => {
     const headers = new Headers();
     const token = baseToken();
     if (token) headers.set("X-SLP-Token", token);
-    const response = await fetch(apiUrl(`/api/files/${encodeURIComponent(fileId)}/download`), {
-      headers,
+    const response = await fetch(apiUrl(path), {
+      headers, redirect: "error",
     });
     if (!response.ok) {
       throw new ApiRequestError("文件下载失败", response.status);
@@ -1014,29 +1017,43 @@ export const api = {
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   },
   checkAndNotify: () =>
     request<{ status: string; message: string; created: number }>(
       `/api/reminders/check-and-notify`,
       { method: 'POST' },
     ),
+  // 复用已认证的任务详情接口，不在 URL 携带令牌。
   streamTask: (taskId: string, onEvent: (task: TaskDetail) => void, onDone: () => void) => {
-    // EventSource 无法自定义请求头，SSE 端点接受 ?token= 查询参数（后端仅对 /stream 放行）
-    const query = INTERNAL_TOKEN ? `?token=${encodeURIComponent(INTERNAL_TOKEN)}` : "";
-    const es = new EventSource(`/api/tasks/${taskId}/stream${query}`);
-    es.onmessage = (e) => {
-      const task = JSON.parse(e.data) as TaskDetail;
-      onEvent(task);
-      if (["completed", "partial", "failed", "cancelled"].includes(task.status)) {
-        es.close();
-        onDone();
+    let closed = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      let task: TaskDetail;
+      try {
+        task = await api.getTask(taskId);
+      } catch {
+        if (!closed) onDone();
+        return;
       }
-    };
-    es.onerror = () => {
-      es.close();
-      onDone();
-    };
-    return () => es.close();
+      if (closed) return;
+      onEvent(task);
+      if (task.status === 'queued' || task.status === 'running') {
+        timer = setTimeout(refresh, 1500);
+      } else onDone();
+    }
+    void refresh();
+    return () => { closed = true; clearTimeout(timer); };
+  },
+  waitForGeneration: async (id: string) => {
+    await new Promise<void>((resolve, reject) => {
+      api.streamTask(id, current => {
+        if (current.status === 'completed') resolve();
+        else if (current.status !== 'queued' && current.status !== 'running') {
+          const reason = { failed: '生成失败', partial: '仅部分完成', recovery_pending: '等待恢复', cancelled: '已取消' };
+          reject(new Error([reason[current.status], current.error || current.progress_detail].filter(Boolean).join(' · ')));
+        }
+      }, () => reject(new Error('无法确认生成状态，请在任务中心查看进度')));
+    });
   },
 };

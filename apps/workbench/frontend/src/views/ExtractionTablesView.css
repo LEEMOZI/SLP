@@ -26,3 +26,12 @@
 .extraction-source { display: inline-block; margin-top: 4px; padding: 0 6px; border-radius: 999px; background: var(--t-accent-soft); color: var(--t-accent-text-hover); font-size: 12px; }
 .extraction-add-row { display: flex; gap: 8px; }
 .extraction-empty, .extraction-loading, .extraction-empty-cell { color: var(--t-text-faint); font-size: 14px; padding: 12px; }
+
+.review-filters { display:flex; align-items:center; gap:14px; flex-wrap:wrap; color:var(--t-text-muted); font-size:13px; }
+.review-filters .text-input { flex:1; min-width:165px; }
+.review-filters label { display:flex; align-items:center; gap:4px; cursor:pointer; }
+.extraction-grid-wrap { max-height:56vh; }
+.extraction-grid thead th { position:sticky; top:0; z-index:2; }
+.extraction-grid tr > th:first-child { position:sticky; left:0; z-index:1; }
+.extraction-grid thead tr > th:first-child { z-index:3; }
+.extraction-grid tbody tr:hover { background:var(--t-accent-soft); }

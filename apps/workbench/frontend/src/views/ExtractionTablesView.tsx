@@ -1,6 +1,6 @@
 /** C1 审查表：字段提取与可溯源单元格 */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import type { ExtractionCell, ExtractionTable } from '../types';
 import { IconTable } from '../icons';
@@ -14,6 +14,10 @@ interface Props {
 const DEFAULT_COLUMNS = '金额|amount, 履行期|term';
 
 export default function ExtractionTablesView({ caseId, archived }: Props) {
+  const [missingOnly, setMissingOnly] = useState(false);
+  const [query, setQuery] = useState('');
+  const [loadedTable, setLoadedTable] = useState('');
+  const latest = useRef(0);
   const [tables, setTables] = useState<ExtractionTable[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [cells, setCells] = useState<ExtractionCell[]>([]);
@@ -42,12 +46,15 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
   }, [caseId]);
 
   const loadCells = useCallback(async (tableId: string) => {
+    const request = ++latest.current;
     try {
       const detail = await api.getExtractionTable(tableId);
+      if (request !== latest.current) return;
+      setLoadedTable(tableId);
       setCells(detail.cells);
       setError('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '表格内容加载失败');
+      if (request === latest.current) setError(cause instanceof Error ? cause.message : '表格内容加载失败');
     }
   }, []);
 
@@ -56,8 +63,11 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
   }, [loadTables]);
 
   useEffect(() => {
+    setQuery('');
+    setMissingOnly(false);
     if (selectedId) void loadCells(selectedId);
     else setCells([]);
+    return () => { latest.current++; };
   }, [selectedId, loadCells]);
 
   function parseColumns(): Array<{ key: string; label: string }> {
@@ -73,6 +83,10 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
 
   async function handleCreate() {
     const columns = parseColumns();
+    if (new Set(columns.map(c => c.key)).size !== columns.length) {
+      setError('字段标识不能重复');
+      return;
+    }
     if (!name.trim() || columns.length === 0) {
       setError('请填写表名与至少一个字段');
       return;
@@ -105,27 +119,35 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
   async function saveCell(rowKey: string, label: string, columnKey: string, value: string) {
     if (!selectedId) return;
     try {
-      await api.upsertExtractionCell(selectedId, {
+      const revision = latest.current;
+      const origin = cells.find(c => c.row_key === rowKey && c.column_key === columnKey);
+      const saved = await api.upsertExtractionCell(selectedId, {
         row_key: rowKey,
         row_label: label,
         column_key: columnKey,
         value,
+        source_id: origin?.source_id ?? undefined,
+        locator: origin?.locator ?? undefined,
       });
-      await loadCells(selectedId);
+      setCells(previous => {
+        if (latest.current !== revision) return previous;
+        const index = previous.findIndex(c => c.row_key === rowKey && c.column_key === columnKey);
+        return index < 0 ? [...previous, saved] : previous.map((cell, i) => i === index ? saved : cell);
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '保存失败');
     }
   }
 
   async function handleAddRow() {
-    if (!selected || !rowLabel.trim()) return;
+    if (loadedTable !== selectedId || !selected || !rowLabel.trim()) return;
     const rowKey = `row-${Date.now()}`;
     await saveCell(rowKey, rowLabel.trim(), selected.columns[0]?.key || 'col_1', '');
     setRowLabel('');
   }
 
   const rows = Array.from(
-    cells.reduce((map, cell) => {
+    (loadedTable === selectedId ? cells : []).reduce((map, cell) => {
       const entry = map.get(cell.row_key) || { label: cell.row_label, cells: new Map() };
       entry.cells.set(cell.column_key, cell);
       map.set(cell.row_key, entry);
@@ -133,6 +155,13 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
     }, new Map<string, { label: string; cells: Map<string, ExtractionCell> }>()),
   );
 
+  const gaps = (row: typeof rows[number][1]) =>
+    selected?.columns.filter(column => !row.cells.get(column.key)?.value?.trim()).length ?? 0;
+  const empty = rows.reduce((count, [, row]) => count + gaps(row), 0);
+  const visible = rows.filter(([, row]) =>
+    (!missingOnly || gaps(row) > 0) &&
+    [row.label, ...Array.from(row.cells.values(), c => c.value)]
+      .some(text => text?.toLowerCase().includes(query.trim().toLowerCase())));
   if (loading) {
     return <div className="extraction-loading">加载中…</div>;
   }
@@ -154,6 +183,12 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
         <aside className="extraction-sidebar">
           {!archived && (
             <div className="extraction-create">
+              <select className="text-input" aria-label="套用字段模板" value="" disabled={busy}
+                onChange={e => setColumnDraft(e.target.value)}>
+                <option value="" disabled>套用字段模板</option>
+                <option value="相对方|party, 金额|amount, 履行期限|term, 违约责任|liability, 争议解决|forum">合同条款对比</option>
+                <option value="形成日期|date, 提交方|party, 证明目的|purpose, 原文摘录|quote, 页码|page">诉讼证据目录</option>
+              </select>
               <input
                 className="text-input"
                 placeholder="表名，如：合同关键条款"
@@ -205,7 +240,13 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
                 )}
               </div>
 
-              <div className="extraction-grid-wrap">
+              <div className="review-filters">
+                <input className="text-input" type="search" placeholder="搜索材料或字段内容" value={query}
+                  onChange={event => setQuery(event.target.value)} />
+                <label><input type="checkbox" checked={missingOnly} onChange={event => setMissingOnly(event.target.checked)} /> 仅看缺项</label>
+                <span aria-live="polite">显示 {visible.length} / {rows.length} 行 · 全表 {empty} 格待补</span>
+              </div>
+              <div className="extraction-grid-wrap" key={selected.id}>
                 <table className="extraction-grid">
                   <thead>
                     <tr>
@@ -223,7 +264,8 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
                         </td>
                       </tr>
                     )}
-                    {rows.map(([rowKey, row]) => (
+                    {rows.length > 0 && !visible.length && <tr><td colSpan={selected.columns.length + 1}>没有符合条件的材料</td></tr>}
+                    {visible.map(([rowKey, row]) => (
                       <tr key={rowKey}>
                         <th scope="row">{row.label}</th>
                         {selected.columns.map(column => {
@@ -231,6 +273,8 @@ export default function ExtractionTablesView({ caseId, archived }: Props) {
                           return (
                             <td key={column.key}>
                               <input
+                                aria-label={row.label + ' · ' + column.label}
+                                placeholder="待补"
                                 className="extraction-cell-input"
                                 defaultValue={cell?.value ?? ''}
                                 disabled={archived}

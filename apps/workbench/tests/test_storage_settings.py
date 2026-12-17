@@ -271,3 +271,55 @@ def test_env_override_blocks_data_dir_change(client, tmp_path, monkeypatch):
         json={"path": str(tmp_path.parent / f"{tmp_path.name}-env-new")},
     )
     assert response.status_code == 400
+
+
+def test_generation_roundtrip_and_tamper(tmp_path):
+    from pathlib import Path
+
+    local = tmp_path / "local"
+    remote = tmp_path / "nas"
+    remote.mkdir()
+    data = tmp_path / "source"
+    (data / "files/cases").mkdir(parents=True)
+    (data / "files/cases/example").write_bytes(b"sample")
+    for _, filename in storage_settings.BACKUP_SOURCES:
+        _create_sqlite_db(data / filename)
+    config = storage_settings.default_settings()
+    config["backup"].update(local_dir=str(local), remote_dir=str(remote), remote_enabled=True)
+    result = storage_settings.create_backup_now(data, config)
+    folder = remote / Path(result["generation"]).name
+    restored = tmp_path / "restored"
+    storage_settings.restore_generation(folder, restored)
+    assert len(list(restored.glob("*.db"))) == 3
+    assert (restored / "files/cases/example").read_bytes() == b"sample"
+    with pytest.raises(ValueError):
+        storage_settings.restore_generation(folder, restored)
+    (folder / "files/cases/example").write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        storage_settings.restore_generation(folder, tmp_path / "damaged")
+    assert not (tmp_path / "damaged").exists()
+
+
+def test_remote_reconnect_and_corrupt_generation(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    data = tmp_path / "source"
+    data.mkdir()
+    _create_sqlite_db(data / "workbench.db")
+    nas = tmp_path / "nas"
+    settings = storage_settings.default_settings()
+    settings["backup"].update(
+        auto_enabled=True, local_dir=str(tmp_path / "local"), remote_enabled=True, remote_dir=str(nas)
+    )
+    monkeypatch.setattr(storage_settings, "load_settings", lambda: settings)
+    first = storage_settings.auto_backup_if_due(data)
+    assert first["remote_error"]
+    nas.mkdir()
+    storage_settings.auto_backup_if_due(data)
+    original = nas / Path(first["generation"]).name
+    storage_settings.verify_generation(original)
+    (original / "workbench.db").write_bytes(b"damaged")
+    second = storage_settings.auto_backup_if_due(data)
+    assert second["generation"] != first["generation"]
+    storage_settings.verify_generation(nas / Path(second["generation"]).name)
+    assert (original / "workbench.db").read_bytes() == b"damaged"

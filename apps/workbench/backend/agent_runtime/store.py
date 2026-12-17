@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ..cases import utc_now
+from ..contract_reviews import VersionConflict
 from ..db import connect as db_connect
 from .schemas import AgentEvent, AgentRun
 
@@ -75,6 +76,13 @@ class AgentRunStore:
                     ON agent_runs(task_id, attempt_id);
                 CREATE INDEX IF NOT EXISTS idx_agent_runs_case_created
                     ON agent_runs(case_id, created_at DESC);
+                CREATE TABLE IF NOT EXISTS approval_outbox (
+                    run_id TEXT PRIMARY KEY REFERENCES agent_runs(id) ON DELETE CASCADE,
+                    decision_id TEXT NOT NULL UNIQUE,
+                    request TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS agent_events (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     run_id TEXT NOT NULL,
@@ -108,6 +116,35 @@ class AgentRunStore:
                 connection.execute("ALTER TABLE agent_runs ADD COLUMN document_id TEXT")
             if "resource_title" not in columns:
                 connection.execute("ALTER TABLE agent_runs ADD COLUMN resource_title TEXT")
+
+    def reserve_decision(self, run_id, request, source):
+        decision_id = uuid.uuid4().hex
+        with self.connect() as db:
+            inserted = db.execute(
+                """
+                INSERT OR IGNORE INTO approval_outbox
+                SELECT id, ?, ?, ?, ? FROM agent_runs WHERE id=? AND status='waiting_approval'
+            """,
+                (decision_id, request, source, utc_now(), run_id),
+            )
+            if not inserted.rowcount:
+                raise VersionConflict()
+        return decision_id
+
+    def pending_decisions(self):
+        with self.connect() as db:
+            return db.execute("SELECT * FROM approval_outbox ORDER BY created_at").fetchall()
+
+    def finish_decision(self, decision_id):
+        with self.connect() as db:
+            db.execute("DELETE FROM approval_outbox WHERE decision_id=?", (decision_id,))
+
+    def has_event(self, run_id, event):
+        with self.connect() as db:
+            return (
+                db.execute("SELECT 1 FROM agent_events WHERE run_id=? AND type=? LIMIT 1", (run_id, event)).fetchone()
+                is not None
+            )
 
     def recover_interrupted(self) -> int:
         """服务重启后无法确认上次图执行结果，把遗留运行标记为失败。"""
@@ -222,8 +259,12 @@ class AgentRunStore:
             ).fetchone()
         return self._run_from_row(row) if row is not None else None
 
-    def mark_approved_by_review(self, review_id: str, comment: str = "在合同审查页确认") -> AgentRun | None:
+    def mark_approved_by_review(
+        self, review_id: str, comment: str = "在合同审查页确认", *, expected_run_id: str | None = None
+    ) -> AgentRun | None:
         run = self.find_waiting_by_review(review_id)
+        if expected_run_id and (not run or run.id != expected_run_id):
+            raise VersionConflict()
         if run is None:
             return None
         now = utc_now()
@@ -268,8 +309,12 @@ class AgentRunStore:
             ).fetchone()
         return self._run_from_row(row) if row is not None else None
 
-    def mark_approved_by_document(self, document_id: str, comment: str = "在文书页确认") -> AgentRun | None:
+    def mark_approved_by_document(
+        self, document_id: str, comment: str = "在文书页确认", *, expected_run_id: str | None = None
+    ) -> AgentRun | None:
         run = self.find_waiting_by_document(document_id)
+        if expected_run_id and (not run or run.id != expected_run_id):
+            raise VersionConflict()
         if run is None:
             return None
         result = dict(run.result or {})
@@ -416,10 +461,14 @@ class AgentRunStore:
             parameters.append(finished_at)
         parameters.append(run_id)
         with self.connect() as connection:
-            connection.execute(
-                f"UPDATE agent_runs SET {', '.join(assignments)} WHERE id = ?",
+            approval = status in ("approved", "rejected")
+            guard = " AND status = 'waiting_approval'" if approval else ""
+            updated = connection.execute(
+                f"UPDATE agent_runs SET {', '.join(assignments)} WHERE id = ?{guard}",
                 parameters,
             )
+            if approval and updated.rowcount != 1:
+                raise VersionConflict()
         return self.get_run(run_id)
 
     def append_event(

@@ -1,3 +1,4 @@
+import { IconFolder, IconSearch, IconBook, IconScale, IconPen, IconBox } from './icons';
 import { useEffect, useState } from 'react';
 import type { CaseDashboardData, RecentTask } from './types';
 import { api } from './api';
@@ -48,27 +49,27 @@ export default function CaseDashboard({ caseId, refreshToken }: Props) {
       </header>
 
       <div className="dashboard-grid">
-        <StatCard label="材料" value={stats.materials} icon="📄" />
-        <StatCard label="检索" value={stats.searches} icon="🔍" />
+        <StatCard label="材料" value={stats.materials} icon={<IconFolder size={17} />} />
+        <StatCard label="检索" value={stats.searches} icon={<IconSearch size={17} />} />
         <StatCard
           label="研究摘要"
           value={stats.summaries}
           sub={stats.summaries_confirmed > 0 ? `${stats.summaries_confirmed} 已确认` : undefined}
-          icon="📝"
+          icon={<IconBook size={17} />}
         />
         <StatCard
           label="合同审查"
           value={stats.reviews}
           sub={stats.reviews_confirmed > 0 ? `${stats.reviews_confirmed} 已确认` : undefined}
-          icon="📋"
+          icon={<IconScale size={17} />}
         />
         <StatCard
           label="诉讼文书"
           value={stats.litigation_docs}
           sub={stats.litigation_confirmed > 0 ? `${stats.litigation_confirmed} 有版本` : undefined}
-          icon="⚖️"
+          icon={<IconPen size={17} />}
         />
-        <StatCard label="交付" value={stats.deliveries} icon="📦" />
+        <StatCard label="交付" value={stats.deliveries} icon={<IconBox size={17} />} />
       </div>
 
       <div className="dashboard-tasks">
@@ -76,19 +77,20 @@ export default function CaseDashboard({ caseId, refreshToken }: Props) {
         <div className="task-status-bar">
           <div
             className="task-segment completed"
-            style={{ flex: stats.tasks_completed || 1 }}
+            style={{ flex: stats.tasks_completed }}
             title={`${stats.tasks_completed} 已完成`}
           />
           <div
             className="task-segment running"
-            style={{ flex: stats.tasks_running || 0.5 }}
+            style={{ flex: stats.tasks_running }}
             title={`${stats.tasks_running} 进行中`}
           />
           <div
             className="task-segment failed"
-            style={{ flex: stats.tasks_failed || 0.5 }}
+            style={{ flex: stats.tasks_failed }}
             title={`${stats.tasks_failed} 失败`}
           />
+          <div aria-hidden style={{ flex: Math.max(0, stats.tasks_total - stats.tasks_completed - stats.tasks_running - stats.tasks_failed) }} />
         </div>
         <div className="task-status-legend">
           <span>
@@ -150,7 +152,7 @@ function StatCard({
   label: string;
   value: number;
   sub?: string;
-  icon: string;
+  icon: React.ReactNode;
 }) {
   return (
     <div className="stat-card">

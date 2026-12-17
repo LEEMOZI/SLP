@@ -20,6 +20,8 @@ import uvicorn  # noqa: E402
 
 
 def main():
+    if not os.environ.get("SLP_WORKBENCH_TOKEN", "").strip():
+        raise SystemExit("SLP_WORKBENCH_TOKEN is required for packaged services")
     host = os.environ.get("SLP_WORKBENCH_HOST", "127.0.0.1")
     port = int(os.environ.get("SLP_WORKBENCH_PORT", "8780"))
     from apps.workbench.backend.app import app

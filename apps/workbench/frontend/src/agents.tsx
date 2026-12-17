@@ -1,6 +1,7 @@
 /** 七个独立 Agent：配置、预设参数、历史任务与任务提示词 */
 
 import type { ReactNode } from 'react';
+import { apiBase, currentWorkspace } from './connection';
 import { api } from './api';
 import type {
   WorkspaceAgentExecutionEvent,
@@ -426,8 +427,10 @@ export function defaultAgentConfig(agent: AgentDefinition): AgentConfig {
   };
 }
 
-const CONFIG_KEY = 'slp-agent-configs';
-const TASK_KEY = 'slp-agent-tasks';
+let generation = 0;
+const workspace = apiBase() || window.location.origin;
+const configKey = () => 'slp-agent-configs:' + workspace + ':' + currentWorkspace();
+const taskKey = () => 'slp-agent-tasks:' + workspace + ':' + currentWorkspace();
 const TASK_TITLE_MAX_LENGTH = 28;
 let hydration: Promise<void> | null = null;
 
@@ -514,56 +517,25 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-/**
- * 首次进入助手页时把后端配置/任务合并到本地缓存，并把仅存在于本地的
- * 旧数据迁移到后端。后端不可用时保持 localStorage 离线模式。
- */
+// 旧全局缓存没有服务归属，保留原数据，禁止自动上传。
 export function hydrateAgentWorkspace(force = false): Promise<void> {
   if (hydration && !force) return hydration;
+  const revision = ++generation;
+  const scope = taskKey();
+  const initialTasks = localStorage.getItem(scope);
+  const initialConfigs = localStorage.getItem(configKey());
   hydration = (async () => {
-    const localConfigs = readJson<Record<string, Partial<AgentConfig>>>(CONFIG_KEY, {});
-    const localTasks = readJson<AgentTaskRecord[]>(TASK_KEY, []);
     try {
       const remote = await api.getAgentWorkspace();
-      const remoteConfigs = remote.configs ?? {};
-      const mergedConfigs: Record<string, Partial<AgentConfig>> = { ...localConfigs };
-      for (const [agentId, config] of Object.entries(remoteConfigs)) {
-        mergedConfigs[agentId] = { ...(mergedConfigs[agentId] ?? {}), ...config };
+      if (generation !== revision || taskKey() !== scope) return;
+      if (initialConfigs === localStorage.getItem(configKey())) {
+        localStorage.setItem(configKey(), JSON.stringify(remote.configs ?? {}));
       }
-      localStorage.setItem(CONFIG_KEY, JSON.stringify(mergedConfigs));
-
-      const remoteIds = new Set(remote.tasks.map(task => task.id));
-      const rawMergedTasks = [
-        ...remote.tasks,
-        ...localTasks.filter(task => !remoteIds.has(task.id)),
-      ].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
-      const mergedTasks = rawMergedTasks.map(normalizeAgentTaskTitle);
-      localStorage.setItem(TASK_KEY, JSON.stringify(mergedTasks));
-
-      const missingConfigs = Object.entries(localConfigs).filter(
-        ([agentId]) => !(agentId in remoteConfigs),
-      );
-      const missingTasks = localTasks
-        .filter(task => !remoteIds.has(task.id))
-        .map(task => mergedTasks.find(item => item.id === task.id) ?? normalizeAgentTaskTitle(task));
-      const renamedRemoteTasks = mergedTasks.filter(
-        (task, index) =>
-          remoteIds.has(task.id) && task.title !== rawMergedTasks[index]?.title,
-      );
-      await Promise.allSettled([
-        ...missingConfigs.map(([agentId, config]) => {
-          const definition = AGENTS[agentId as AgentId];
-          if (!definition) return Promise.resolve();
-          return api.saveAgentWorkspaceConfig(agentId, {
-            ...defaultAgentConfig(definition),
-            ...config,
-          });
-        }),
-        ...missingTasks.map(task => api.saveAgentWorkspaceTask(task)),
-        ...renamedRemoteTasks.map(task => api.saveAgentWorkspaceTask(task)),
-      ]);
+      if (initialTasks === localStorage.getItem(taskKey())) {
+        localStorage.setItem(taskKey(), JSON.stringify(remote.tasks.map(normalizeAgentTaskTitle)));
+      }
     } catch {
-      // 后端不可用时继续使用 localStorage，不阻塞助手页
+      // 离线时只使用当前连接缓存。
     }
     window.dispatchEvent(new CustomEvent('slp-agent-tasks-changed'));
   })();
@@ -571,22 +543,22 @@ export function hydrateAgentWorkspace(force = false): Promise<void> {
 }
 
 export function loadAgentConfig(agent: AgentDefinition): AgentConfig {
-  const all = readJson<Record<string, Partial<AgentConfig>>>(CONFIG_KEY, {});
+  const all = readJson<Record<string, Partial<AgentConfig>>>(configKey(), {});
   return { ...defaultAgentConfig(agent), ...(all[agent.id] ?? {}) };
 }
 
 export function saveAgentConfig(agent: AgentDefinition, config: AgentConfig): void {
-  const all = readJson<Record<string, AgentConfig>>(CONFIG_KEY, {});
+  const all = readJson<Record<string, AgentConfig>>(configKey(), {});
   all[agent.id] = config;
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(all));
+  localStorage.setItem(configKey(), JSON.stringify(all));
   void api.saveAgentWorkspaceConfig(agent.id, config).catch(() => undefined);
 }
 
 export function loadAgentTasks(agentId?: AgentId): AgentTaskRecord[] {
-  const all = readJson<AgentTaskRecord[]>(TASK_KEY, []);
+  const all = readJson<AgentTaskRecord[]>(taskKey(), []);
   const normalized = all.map(normalizeAgentTaskTitle);
   if (normalized.some((task, index) => task !== all[index])) {
-    localStorage.setItem(TASK_KEY, JSON.stringify(normalized));
+    localStorage.setItem(taskKey(), JSON.stringify(normalized));
   }
   return normalized
     .filter(task => (agentId ? task.agentId === agentId : true))
@@ -595,16 +567,16 @@ export function loadAgentTasks(agentId?: AgentId): AgentTaskRecord[] {
 
 export function saveAgentTask(task: AgentTaskRecord): void {
   const normalized = normalizeAgentTaskTitle(task);
-  const all = readJson<AgentTaskRecord[]>(TASK_KEY, []);
+  const all = readJson<AgentTaskRecord[]>(taskKey(), []);
   const next = [normalized, ...all.filter(item => item.id !== normalized.id)];
-  localStorage.setItem(TASK_KEY, JSON.stringify(next));
+  localStorage.setItem(taskKey(), JSON.stringify(next));
   void api.saveAgentWorkspaceTask(normalized).catch(() => undefined);
   window.dispatchEvent(new CustomEvent('slp-agent-tasks-changed'));
 }
 
 export function deleteAgentTask(taskId: string): void {
-  const all = readJson<AgentTaskRecord[]>(TASK_KEY, []);
-  localStorage.setItem(TASK_KEY, JSON.stringify(all.filter(item => item.id !== taskId)));
+  const all = readJson<AgentTaskRecord[]>(taskKey(), []);
+  localStorage.setItem(taskKey(), JSON.stringify(all.filter(item => item.id !== taskId)));
   void api.deleteAgentWorkspaceTask(taskId).catch(() => undefined);
   window.dispatchEvent(new CustomEvent('slp-agent-tasks-changed'));
 }

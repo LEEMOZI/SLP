@@ -47,7 +47,16 @@ import {
   IconUsers,
 } from './icons';
 
+export const matterRoutes = {
+  'matter-law-search': 'law-search',
+  'matter-case-search': 'case-search',
+  'matter-research': 'research',
+  'matter-litigation': 'litigation',
+  'matter-contract': 'contract',
+} as const;
+
 export type View =
+  | keyof typeof matterRoutes
   | 'overview'
   | 'my-cases'
   | 'materials'
@@ -91,6 +100,7 @@ export type NavEntry = {
 
 /** 只有这些案件内工作页需要右侧上下文栏 */
 export const CASE_CONTEXT_VIEWS = new Set<View>([
+  ...Object.keys(matterRoutes) as View[],
   'materials',
   'search',
   'law-search',
@@ -335,11 +345,17 @@ export const MODULE_INTROS: Partial<Record<View, ModuleIntro>> = {
 
 /** 当前视图所属的域 */
 export function findDomainId(view: View): string {
+  if (view in matterRoutes || view === 'extraction-tables') return findDomainId('my-cases');
   const hit = NAV_DOMAINS.find(domain => domain.entries.some(entry => entry.id === view));
   return hit?.id ?? NAV_DOMAINS[0].id;
 }
 
 const VIEW_TITLES: Record<View, string> = {
+  'matter-law-search': '本案法规',
+  'matter-case-search': '本案类案',
+  'matter-research': '研究摘要',
+  'matter-litigation': '诉讼文书',
+  'matter-contract': '合同审查',
   overview: '概览',
   'my-cases': '我的案件',
   materials: '材料管理',
@@ -390,4 +406,10 @@ export function viewIcon(view: View): ReactNode {
   if (view === 'stat-detail') return <IconActivity size={14} />;
   if (view === 'file-templates') return <IconFileText size={14} />;
   return <IconLayers size={14} />;
+}
+
+export function contentView(route: View): Exclude<View, keyof typeof matterRoutes> {
+  return Object.hasOwn(matterRoutes, route)
+    ? matterRoutes[route as keyof typeof matterRoutes]
+    : route as Exclude<View, keyof typeof matterRoutes>;
 }

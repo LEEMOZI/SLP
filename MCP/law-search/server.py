@@ -1734,7 +1734,7 @@ if __name__ == "__main__":
         async def _search_law_structured(request):
             """结构化检索端点（B1）。
 
-            Body: {question, limit?}
+            Body: {question, source?, limit?}
             Returns: {source, status, query, results: [{title, source_label, excerpt, content, ...}]}
             """
             try:
@@ -1745,6 +1745,8 @@ if __name__ == "__main__":
                     status_code=400,
                 )
 
+            if not isinstance(body, dict):
+                return JSONResponse({"error": "Expected JSON object"}, status_code=400)
             question = body.get("question")
             if not question or not isinstance(question, str) or not question.strip():
                 return JSONResponse(
@@ -1754,74 +1756,25 @@ if __name__ == "__main__":
 
             limit = body.get("limit", 8)
 
-            if not isinstance(limit, int) or limit < 1 or limit > 20:
+            if type(limit) is not int or limit < 1 or limit > 20:
                 return JSONResponse(
                     {"error": "Invalid 'limit' field (must be integer 1-20)"},
                     status_code=400,
                 )
 
+            source = body.get("source", "law")
+            if source not in ("law", "guiding_cases", "reference"):
+                return JSONResponse({"error": "Invalid source"}, status_code=400)
             try:
-                pipeline = _get_pipeline()
-                # 使用 _phase1_retrieve 获取原始检索结果，而不是 search_law（它返回字符串）
-                items, timing = await asyncio.to_thread(
-                    pipeline._phase1_retrieve,
-                    question.strip(),
-                    top_k=limit,
-                )
+                from core.retrieval_service import get_retriever
+                from core.structured_search import search
 
-                # 解析 search_law 返回值，提取法条表格
-                results = []
-                # 尝试从返回值中提取结构化数据
-                if isinstance(items, dict):
-                    # 如果返回的是结构化结果
-                    if "results" in items:
-                        results = items["results"]
-                    elif "hits" in items:
-                        results = items["hits"]
-                    else:
-                        # 尝试解析文本格式
-                        text = str(items)
-                        # 简单解析：提取 "【" 开头的条目
-                        import re
-
-                        entries = re.findall(r"【(.*?)】(.*?)(?=【|$)", text, re.DOTALL)
-                        for i, (title, content) in enumerate(entries, 1):
-                            results.append(
-                                {
-                                    "title": title.strip(),
-                                    "content": content.strip(),
-                                    "rank": i,
-                                    "source_label": "法律法规库",
-                                }
-                            )
-                else:
-                    # 如果是列表，包装成标准格式
-                    for i, item in enumerate(items, 1):
-                        results.append(
-                            {
-                                "title": str(item.get("title", f"结果 {i}")),
-                                "content": str(item.get("content", "")),
-                                "rank": i,
-                                "source_label": "法律法规库",
-                            }
-                        )
-
-                return JSONResponse(
-                    {
-                        "source": "law",
-                        "status": "success",
-                        "query": question,
-                        "results": results,
-                        "filters": {},
-                        "executed_queries": [{"query": question, "kind": "primary", "status": "submitted"}],
-                        "coverage": {"status": "completed", "returned": len(results)},
-                    }
-                )
-
-            except Exception as e:
+                result = await asyncio.to_thread(search, get_retriever(), source, question, limit)
+                return JSONResponse(result)
+            except Exception:
                 logger.exception("search_law_structured failed")
                 return JSONResponse(
-                    {"error": f"Retrieval failed: {str(e)}"},
+                    {"error": "Retrieval failed"},
                     status_code=500,
                 )
 

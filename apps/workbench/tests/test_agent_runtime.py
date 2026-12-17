@@ -3,12 +3,14 @@ import sqlite3
 from datetime import datetime, timedelta, UTC
 from typing import TypedDict
 
+import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from apps.workbench.backend.agent_runtime.runtime import AgentRuntime
 from apps.workbench.backend.agent_runtime.store import AgentRunStore
+from apps.workbench.backend.contract_reviews import VersionConflict
 
 
 class CounterState(TypedDict, total=False):
@@ -144,7 +146,12 @@ def test_store_lists_filters_and_counts_runs(tmp_path):
         input_snapshot={},
     )
     store.update_run(review_run.id, status="waiting_approval")
+    with pytest.raises(VersionConflict):
+        store.update_run(document_run.id, status="approved")
+    store.update_run(document_run.id, status="waiting_approval")
     store.update_run(document_run.id, status="approved")
+    with pytest.raises(VersionConflict):
+        store.update_run(document_run.id, status="rejected")
 
     contract_runs = store.list_runs(workflow="contract_review")
     assert [run.id for run in contract_runs] == [review_run.id]

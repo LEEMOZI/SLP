@@ -39,7 +39,7 @@ def test_answers_with_selected_model(client, monkeypatch):
             captured["model"] = json["model"]
             return _FakeResponse({"choices": [{"message": {"content": "在设置 → 模型配置里填写地址。"}}]})
 
-    monkeypatch.setattr(module.httpx, "AsyncClient", lambda: _Client())
+    monkeypatch.setattr(module.httpx, "AsyncClient", lambda **_: _Client())
 
     body = client.post("/api/help/chat", json={"question": "模型怎么配置？", "mode": "local"}).json()
     assert "模型配置" in body["answer"]
@@ -61,7 +61,7 @@ def test_history_model_and_attachments_forwarded(client, monkeypatch):
             captured["payload"] = json
             return _FakeResponse({"choices": [{"message": {"content": "收到"}}]})
 
-    monkeypatch.setattr(module.httpx, "AsyncClient", lambda: _Client())
+    monkeypatch.setattr(module.httpx, "AsyncClient", lambda **_: _Client())
 
     body = client.post(
         "/api/help/chat",
@@ -99,7 +99,7 @@ def test_agent_system_prompt_and_context_forwarded(client, monkeypatch):
             captured["payload"] = json
             return _FakeResponse({"choices": [{"message": {"content": "收到"}}]})
 
-    monkeypatch.setattr(module.httpx, "AsyncClient", lambda: _Client())
+    monkeypatch.setattr(module.httpx, "AsyncClient", lambda **_: _Client())
 
     body = client.post(
         "/api/help/chat",
@@ -189,7 +189,7 @@ def test_model_failure_returns_503(client, monkeypatch):
         async def post(self, *args, **kwargs):
             raise module.httpx.ConnectError("boom")
 
-    monkeypatch.setattr(module.httpx, "AsyncClient", lambda: _Client())
+    monkeypatch.setattr(module.httpx, "AsyncClient", lambda **_: _Client())
     response = client.post("/api/help/chat", json={"question": "怎么用"})
     assert response.status_code == 503
     assert "模型不可用" in response.json()["detail"]

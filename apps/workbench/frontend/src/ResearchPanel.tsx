@@ -424,7 +424,7 @@ export default function ResearchPanel({
     setAction('export');
     setError('');
     try {
-      const delivery = await api.createExport(detail.summary.id, format, keepIssues);
+      const delivery = await api.createExport(detail.summary.id, format, keepIssues, detail.current_version?.id);
       setExportIssues(null);
       setDeliveries(current => [delivery, ...current]);
       setNotice(
@@ -450,7 +450,7 @@ export default function ResearchPanel({
     setValidationRequested(true);
     setError('');
     try {
-      const confirmed = await api.confirmSummary(detail.summary.id);
+      const confirmed = await api.confirmSummary(detail.summary.id, detail.current_version?.id);
       applyDetail(confirmed);
       setNotice('当前版本已标记为人工复核；这不构成最终法律结论');
     } catch (cause) {
@@ -1011,13 +1011,12 @@ export default function ResearchPanel({
                           {formatDate(item.exported_at)} · {(item.size_bytes / 1024).toFixed(1)} KB
                           · sha256 {item.sha256.slice(0, 12)}…
                         </p>
-                        <a
+                        <button type="button"
                           className="button secondary"
-                          href={`/api/deliveries/${item.id}/download`}
-                          download
+                          onClick={() => void api.downloadResource(`/api/deliveries/${item.id}/download`, `SLP-${item.id}.${item.format === 'markdown' ? 'md' : 'docx'}`).catch(() => setError('下载失败，请检查服务连接和访问权限'))}
                         >
                           下载
-                        </a>
+                        </button>
                       </article>
                     ))}
                   </div>

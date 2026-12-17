@@ -1,3 +1,4 @@
+import MatterNav from './MatterNav';
 import AgentChatPage, { type AgentChatSession } from './AgentChatPage';
 import AgentRunsView from './AgentRunsView';
 import AgentWorkspace from './AgentWorkspace';
@@ -40,7 +41,7 @@ import TemplateLibraryView from './TemplateLibraryView';
 import WorkflowView from './views/WorkflowView';
 import { CASE_CATEGORIES, categoryPath } from './caseTaxonomy';
 import { IconPin } from './icons';
-import { MODULE_INTROS, type View } from './navigation';
+import { contentView, MODULE_INTROS, type View } from './navigation';
 import type { AssociationChoice } from './QuickActions';
 import type {
   AgentRun,
@@ -170,7 +171,7 @@ export interface AppViewContentProps {
 }
 
 export default function AppViewContent({
-  view,
+  view: route,
   setView,
   activeAgentChat,
   setActiveAgentChat,
@@ -252,6 +253,7 @@ export default function AppViewContent({
   error,
   statKind,
 }: AppViewContentProps) {
+  const view = contentView(route);
   if (activeAgentChat) {
     return (
       <div className="view-content">
@@ -267,7 +269,7 @@ export default function AppViewContent({
     );
   }
 
-  const activeAgentId = AGENT_BY_VIEW[view];
+  const activeAgentId = AGENT_BY_VIEW[route];
   const activeAgent = activeAgentId ? AGENTS[activeAgentId] : null;
 
   if (activeAgent) {
@@ -460,7 +462,7 @@ export default function AppViewContent({
             </aside>
 
             {selectedCase ? (
-              <section className="case-workspace" aria-label="案件详情">
+              <section key={selectedCase.id} className="case-workspace" aria-label="案件详情">
                 <button
                   className="case-back"
                   type="button"
@@ -470,7 +472,7 @@ export default function AppViewContent({
                 </button>
                 <div className="workspace-heading">
                   <div>
-                    <span className="eyebrow">CURRENT CASE</span>
+                    <span className="eyebrow">案件工作空间</span>
                     <div className="case-title-row">
                       <h2>{selectedCase.name}</h2>
                       {selectedCase.archived_at && (
@@ -528,6 +530,10 @@ export default function AppViewContent({
                     </div>
                   )}
                 </div>
+                <MatterNav archived={Boolean(selectedCase.archived_at)} open={target => {
+                  if (target === 'matter-contract') setContractTab('review');
+                  setView(target);
+                }} />
                 <div className="case-metadata">
                   <div>
                     <span>创建时间</span>
@@ -563,9 +569,6 @@ export default function AppViewContent({
                   focusSegmentId={focusSegmentId}
                   onFocusHandled={() => setFocusSegmentId(null)}
                 />
-                <div className="case-more-hint">
-                  事实表与模板任务已移至左侧「案件工具」下的独立入口。
-                </div>
               </section>
             ) : (
               <div className="case-detail-empty">
@@ -619,7 +622,7 @@ export default function AppViewContent({
                   </button>
                 </div>
               </div>
-              <div className="view-content-inner">
+              <div className="view-content-inner" key={selectedCase.id}>
                 {view === 'materials' && selectedCase && !selectedCase.archived_at && (
                   <MaterialsPanel
                     caseId={selectedCase.id}
@@ -764,7 +767,7 @@ export default function AppViewContent({
                   />
                 )}
                 {view === 'extraction-tables' && (
-                  <ExtractionTablesView
+                  <ExtractionTablesView key={selectedCase.id}
                     caseId={selectedCase.id}
                     archived={Boolean(selectedCase.archived_at)}
                   />

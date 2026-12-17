@@ -13,6 +13,8 @@ from typing import Any
 
 import httpx
 
+from apps.model_policy import local_endpoint
+
 from .agent_settings import AgentSettingsRepository, skills_prompt
 from .model_settings import ModelSettingsRepository
 from .usage import append_usage_event
@@ -157,6 +159,8 @@ class HelpAssistant:
         if not base_url or not model_name:
             raise HelpAssistantError("模型未配置：请到管理 → 模型配置填写", status_code=503)
 
+        if not local_endpoint(base_url) and (mode == "local" or attachments or context or history or system_prompt):
+            raise HelpAssistantError("带上下文或附件的对话仅允许 Studio 本机模型", status_code=403)
         base_prompt = (system_prompt or SYSTEM_PROMPT).strip()
         if context:
             base_prompt = f"{base_prompt}\n\n任务上下文：\n{context.strip()[:6000]}"
@@ -198,7 +202,7 @@ class HelpAssistant:
             token_limit = max(256, min(int(max_tokens), 8192))
 
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(trust_env=False) as client:
                 response = await client.post(
                     f"{base_url}/chat/completions",
                     headers=headers,

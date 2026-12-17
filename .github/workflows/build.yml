@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - "v*"
+      # Promote the verified candidate manually, without rebuilding on tag creation.
+      - "!v0.6.2"
     branches:
       - main
       - develop
@@ -19,12 +21,12 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: read
 
 env:
   CARGO_TERM_COLOR: always
-  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+  RELEASE_TAG: ${{ github.ref == 'refs/heads/codex/release-0.6.2' && 'v0.6.2' || github.ref_name }}
 
 jobs:
   test:
@@ -80,18 +82,30 @@ jobs:
       # 跳过 E2E 测试（CI 环境中服务未启动）
 
   build-macos:
+    needs: test
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Validate manual release selection
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REQUESTED: ${{ inputs.tag }}
+        run: |
+          if [[ -n "$REQUESTED" || "$GITHUB_REF" == refs/tags/* ]]; then
+            test -n "$REQUESTED" && test "$GITHUB_REF" = "refs/tags/$REQUESTED" || exit 1
+          fi
+
       - name: Verify tauri.conf.json version matches tag
         # 打包进 .app 的 CFBundleShortVersionString 取自 tauri.conf.json；
         # 若与 tag 不一致，updater 会把"自称 0.2.6 的包"当成 0.3.0 发出去。
-        if: startsWith(env.RELEASE_TAG, 'v')
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           CONF_VERSION=$(python3 -c "import json;print(json.load(open('apps/workbench/frontend/src-tauri/tauri.conf.json'))['version'])")
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
           TAG_VERSION="${RELEASE_TAG#v}"
           echo "tauri.conf.json: $CONF_VERSION / tag: $TAG_VERSION"
           if [ "$CONF_VERSION" != "$TAG_VERSION" ]; then
@@ -237,8 +251,6 @@ jobs:
 
       - name: Build Tauri app
         working-directory: apps/workbench/frontend
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           npx tauri build --bundles app
 
@@ -298,12 +310,14 @@ jobs:
           hdiutil detach "$MK" -quiet
 
       - name: Create updater tarball
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/release-0.6.2')
         working-directory: apps/workbench/frontend
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           # 版本号以 tauri.conf.json 为准（前端"发现新版本"比对的就是 .app 的 Info.plist）
           VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          test "v$VERSION" = "$RELEASE_TAG"
           echo "updater version: $VERSION (tag: ${RELEASE_TAG})"
           OUT_DIR="src-tauri/target/release/bundle/macos"
           cd "$OUT_DIR"
@@ -337,10 +351,23 @@ jobs:
             apps/workbench/frontend/src-tauri/target/release/bundle/macos/*.tar.gz
             apps/workbench/frontend/src-tauri/target/release/bundle/macos/*.sig
             apps/workbench/frontend/src-tauri/target/release/bundle/macos/latest.json
-          if-no-files-found: warn
+          if-no-files-found: error
 
+  release:
+    needs: [test, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: slp-workbench-macos
+          path: apps/workbench/frontend/src-tauri/target/release/bundle
       - name: Create GitHub Release
-        if: startsWith(env.RELEASE_TAG, 'v')
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

@@ -471,13 +471,12 @@ export default function MaterialsPanel({
                     {formatSize(detail.material.size_bytes)} · SHA-256 {detail.material.sha256}
                   </p>
                 </div>
-                <a
+                <button type="button"
                   className="button secondary"
-                  href={`/api/materials/${detail.material.id}/original`}
-                  download
+                  onClick={() => void api.downloadResource(`/api/materials/${detail.material.id}/original`, detail.material.original_name).catch(() => setError('下载失败，请检查服务连接和访问权限'))}
                 >
                   下载原件
-                </a>
+                </button>
               </div>
               {detail.versions.length === 0 ? (
                 <div className="empty-state compact">解析版本尚未创建。</div>

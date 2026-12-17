@@ -171,21 +171,12 @@ export default function LitigationDraftingPanel({
         detail.document.id,
         `litigation-${detail.document.id}`
       );
-      await new Promise<void>(resolve => {
-        api.streamTask(
-          task.id,
-          current => {
-            if (current.status === 'failed') {
-              setError(`文书生成失败：${current.progress_detail || '未知错误'}`);
-            }
-          },
-          () => resolve()
-        );
-      });
+      setNotice('');
+      await api.waitForGeneration(task.id);
       setDetail(await api.getLitigationDoc(detail.document.id));
       setNotice('文件已生成 — 请复核法条引用与文书结构，确认后形成不可变版本');
     } catch (cause) {
-      setError(cause instanceof ApiRequestError ? cause.message : '生成失败');
+      setError(cause instanceof Error ? cause.message : '生成失败');
     } finally {
       setAction(null);
     }
@@ -216,7 +207,7 @@ export default function LitigationDraftingPanel({
     setAction('confirm');
     setError('');
     try {
-      const updated = await api.confirmLitigation(detail.document.id);
+      const updated = await api.confirmLitigation(detail.document.id, detail.current_version?.id);
       setDetail(updated);
       setNotice('文件已确认 — 法条引用完整，可导出交付版本');
       window.dispatchEvent(new Event('slp-inbox-changed'));
@@ -237,7 +228,7 @@ export default function LitigationDraftingPanel({
     setAction('export');
     setError('');
     try {
-      const delivery = await api.createLitigationExport(detail.document.id, format, keepIssues);
+      const delivery = await api.createLitigationExport(detail.document.id, format, keepIssues, detail.current_version?.id);
       setExportIssues(null);
       setDeliveries(current => [delivery, ...current]);
       setNotice(
@@ -541,13 +532,12 @@ export default function LitigationDraftingPanel({
                         {new Date(item.exported_at).toLocaleString('zh-CN')} ·{' '}
                         {(item.size_bytes / 1024).toFixed(1)} KB
                       </p>
-                      <a
+                      <button type="button"
                         className="button secondary"
-                        href={`/api/deliveries/${item.id}/download`}
-                        download
+                        onClick={() => void api.downloadResource(`/api/deliveries/${item.id}/download`, `SLP-${item.id}.${item.format === 'markdown' ? 'md' : 'docx'}`).catch(() => setError('下载失败，请检查服务连接和访问权限'))}
                       >
                         下载 {item.format === 'markdown' ? 'Markdown' : 'DOCX'}
-                      </a>
+                      </button>
                     </article>
                   ))}
                 </div>

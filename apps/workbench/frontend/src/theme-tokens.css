@@ -2,29 +2,29 @@
 :root {
   --t-surface-0: #ffffff;
   --t-surface-1: #f7f8fa;
-  --t-surface-2: #f3f4f6;
-  --t-surface-3: #e5e7eb;
+  --t-surface-2: #f1f2ef;
+  --t-surface-3: #dfe3df;
   --t-tabs-bg: #f6f7f9;
 
-  --t-text-strong: #111827;
-  --t-text-2: #374151;
+  --t-text-strong: #1c2525;
+  --t-text-2: #364342;
   --t-text-3: #4b5563;
   --t-text-muted: #6b7280;
-  --t-text-faint: #9ca3af;
+  --t-text-faint: #707b79;
 
-  --t-border: #e5e7eb;
+  --t-border: #dfe3df;
   --t-border-soft: #e8eaee;
   --t-border-strong: #d1d5db;
   --t-border-accent: #c5d2e0;
   --t-border-accent-soft: #c7d2fe;
 
-  --t-accent-text: #3d5a80;
-  --t-accent-text-hover: #2f4868;
-  --t-accent-surface: #3d5a80;
-  --t-accent-surface-hover: #2f4868;
-  --t-accent-border: #3d5a80;
-  --t-accent-soft: #eef2f7;
-  --t-accent-soft-hover: #dce5f0;
+  --t-accent-text: #245c55;
+  --t-accent-text-hover: #174740;
+  --t-accent-surface: #245c55;
+  --t-accent-surface-hover: #174740;
+  --t-accent-border: #245c55;
+  --t-accent-soft: #e8f1ed;
+  --t-accent-soft-hover: #d8e9e3;
 
   --t-danger-bg: #fef2f2;
   --t-danger-bg-strong: #fee2e2;
@@ -72,12 +72,12 @@
   --t-border-accent: #4d6380;
   --t-border-accent-soft: #3a506b;
 
-  --t-accent-text: #8fb0d6;
+  --t-accent-text: #95cdbf;
   --t-accent-text-hover: #b4cce8;
-  --t-accent-surface: #486a92;
+  --t-accent-surface: #28665d;
   --t-accent-surface-hover: #385a7e;
   --t-accent-border: #6286b1;
-  --t-accent-soft: #233042;
+  --t-accent-soft: #203936;
   --t-accent-soft-hover: #2c3e54;
 
   --t-danger-bg: #321f23;
@@ -110,9 +110,9 @@
   --ink: #f2f4f7;
   --muted: #98a2b3;
   --line: #323946;
-  --accent: #8fb0d6;
+  --accent: #95cdbf;
   --accent-dark: #b4cce8;
-  --accent-soft: #233042;
+  --accent-soft: #203936;
   --paper: #1b1e24;
   --danger: #f87171;
 
@@ -122,10 +122,10 @@
   --bg-panel-elevated: #20242b;
   --bg-hover-subtle: #262b34;
   --border-subtle: #323946;
-  --border-focus: #8fb0d6;
-  --brand-primary: #8fb0d6;
+  --border-focus: #95cdbf;
+  --brand-primary: #95cdbf;
   --brand-primary-hover: #b4cce8;
-  --brand-accent-soft: #233042;
+  --brand-accent-soft: #203936;
 
   --text-primary: #f2f4f7;
   --text-secondary: #b3bcc9;

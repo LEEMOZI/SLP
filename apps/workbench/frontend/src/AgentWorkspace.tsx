@@ -77,7 +77,6 @@ export default function AgentWorkspace({
   const [attachments, setAttachments] = useState<AgentAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
-  const hydrated = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const activeCases = useMemo(() => cases.filter(item => !item.archived_at), [cases]);
@@ -85,7 +84,6 @@ export default function AgentWorkspace({
   const supportsUpload = agent.id === 'revision' || agent.id === 'analysis';
 
   useEffect(() => {
-    hydrated.current = false;
     setConfig(loadAgentConfig(agent));
     setParams(defaultParams(agent));
     setCaseId(selectedCaseId ?? '');
@@ -94,7 +92,6 @@ export default function AgentWorkspace({
     let active = true;
     void hydrateAgentWorkspace().then(() => {
       if (!active) return;
-      hydrated.current = true;
       setConfig(loadAgentConfig(agent));
       setTasks(loadAgentTasks(agent.id));
     });
@@ -102,11 +99,6 @@ export default function AgentWorkspace({
       active = false;
     };
   }, [agent, selectedCaseId]);
-
-  useEffect(() => {
-    if (!hydrated.current) return;
-    saveAgentConfig(agent, config);
-  }, [agent, config]);
 
   useEffect(() => {
     api

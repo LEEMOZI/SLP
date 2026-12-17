@@ -36,8 +36,9 @@ print(ip, host)
   fi
 fi
 
-if [[ -z "$TAILNET_IP" && -z "$TAILNET_HOST" ]]; then
-  echo "警告：未检测到 Tailscale 地址；可设置 SLP_TAILNET_IP / SLP_TAILNET_HOST 后重试。" >&2
+if ! python3 -c 'import ipaddress,sys; sys.exit(ipaddress.ip_address(sys.argv[1]) not in ipaddress.ip_network("100.64.0.0/10"))' "$TAILNET_IP"; then
+  echo "需要有效的 Tailscale IPv4 地址，已停止启动。" >&2
+  exit 1
 fi
 
 ALLOWED_HOSTS="127.0.0.1:8780,localhost:8780,127.0.0.1,localhost"
@@ -47,7 +48,7 @@ for host in "$TAILNET_IP" "$TAILNET_HOST"; do
   fi
 done
 
-export SLP_WORKBENCH_HOST="${SLP_WORKBENCH_HOST:-0.0.0.0}"
+export SLP_WORKBENCH_HOST="$TAILNET_IP"
 export SLP_WORKBENCH_ALLOWED_HOSTS="${SLP_WORKBENCH_ALLOWED_HOSTS:-$ALLOWED_HOSTS}"
 
 echo "=========================================="

@@ -5,6 +5,7 @@ build_review_prompt / build_review_query 从 MCP law-search/core/contract_review
 纯函数复制（无外部依赖），retrieval_search 复用 sidecar 已注册的检索器。
 """
 
+import asyncio
 import re
 from typing import Any
 
@@ -12,6 +13,7 @@ import httpx
 from pydantic import BaseModel, Field, field_validator
 
 from .agents import skills_prompt
+from .legal_evidence import build_evidence_pack, render_evidence
 from .retrieval import search as retrieval_search
 from .summarizer import local_reasoning_options, SummarySettings
 from .usage_log import record_model_usage
@@ -107,10 +109,16 @@ def parse_risks_from_body(body: str) -> list[dict[str, Any]]:
         current_risk = None
 
     for raw_line in (body or "").splitlines():
-        line = raw_line.strip()
+        line = re.sub(r"^\s*\d+[.、)）]\s*", "", raw_line.replace("**", "")).strip()
+        if current_level and line.startswith(("风险条款：", "风险条款:")):
+            _finalize()
+            current_risk = {"level": current_level, "excerpt": line[5:].strip()}
+            continue
         if not line:
             continue
-        if any(keyword in line for keyword in RISK_LEVEL_KEYWORDS):
+        if not line.startswith(("风险说明", "修改建议", "修改后条款", "法律依据")) and any(
+            keyword in line for keyword in RISK_LEVEL_KEYWORDS
+        ):
             _finalize()
             for level in RISK_LEVELS:
                 if level in line:
@@ -150,65 +158,8 @@ def parse_risks_from_body(body: str) -> list[dict[str, Any]]:
     return risks
 
 
-# ---- 检索 → evidence_pack 构造 ----
-
-
 def build_evidence_context(retrieval_result: dict[str, Any], max_items: int = 12) -> str:
-    """把 law-search 检索结果格式化为 prompt 的【可用法律依据】段落。"""
-    items = []
-    seen_laws = set()
-    for row in retrieval_result.get("items", [])[:max_items]:
-        title = str(row.get("title") or row.get("name") or "").strip()
-        # 尝试从 title 提取法名，fallback 用 title 整体
-        law_name = ""
-        m = re.search(r"《([^《》]{2,40})》", title)
-        if m:
-            law_name = m.group(1).strip()
-        if not law_name and title:
-            law_name = title.strip()[:40]
-        article = ""
-        text = str(row.get("content") or row.get("excerpt") or "").strip()
-        m2 = re.search(r"第\s*([0-9一二三四五六七八九十百千]+)\s*条", text[:300])
-        if m2:
-            article = f"第{m2.group(1)}条"
-        sig = f"{law_name}|{article}"
-        if sig in seen_laws or not law_name:
-            continue
-        seen_laws.add(sig)
-        snippet = text[:200].replace("\n", " ").strip()
-        items.append(f"• 《{law_name}》{article} — {snippet}")
-    return "\n".join(items) if items else ""
-
-
-def build_evidence_pack(retrieval_result: dict[str, Any], max_items: int = 30) -> list[dict[str, Any]]:
-    """结构化 evidence_pack：给合同审查引用校验用（law_name / article / text）。"""
-    pack: list[dict[str, Any]] = []
-    for row in retrieval_result.get("items", [])[:max_items]:
-        title = str(row.get("title") or row.get("name") or "").strip()
-        m = re.search(r"《([^《》]{2,40})》", title)
-        law_name = m.group(1).strip() if m else title[:40]
-        article = None
-        text = str(row.get("content") or row.get("excerpt") or "").strip()
-        m2 = re.search(r"第\s*([0-9一二三四五六七八九十百千]+)\s*条", text[:300])
-        if m2:
-            # 中文数字保留原字符串，合同审查 check_citations 用 _norm_article 转 int
-            article_raw = m2.group(1).strip()
-            try:
-                article = int(article_raw) if article_raw.isdigit() else article_raw
-            except ValueError:
-                article = article_raw
-        if not law_name:
-            continue
-        pack.append(
-            {
-                "law_name": law_name,
-                "article": article,
-                "title": title,
-                "text": text,
-                "retrieval_score": row.get("score") or row.get("rank") or 0.0,
-            }
-        )
-    return pack
+    return render_evidence(build_evidence_pack(retrieval_result, max_items))
 
 
 # ---- Pydantic ----
@@ -265,13 +216,13 @@ class ReviewGenerator:
         contract_text = payload.material_text[:80_000] if truncated else payload.material_text
 
         query = build_review_query(contract_text, payload.contract_type, payload.focus_points)
-        try:
-            retrieval_result = retrieval_search("law", query, limit=payload.top_k, retriever=self.retriever)
-        except Exception:
-            retrieval_result = {"items": [], "source": "law", "total": 0}
-        evidence_context = build_evidence_context(retrieval_result)
-        evidence_pack = build_evidence_pack(retrieval_result)
-
+        retrieval_result = await asyncio.to_thread(
+            retrieval_search, "law", query, limit=payload.top_k, retriever=self.retriever
+        )
+        if retrieval_result.get("status") == "failed":
+            raise ReviewGenerationError("retrieval_failed", "法规检索失败，已暂停生成，请检查检索服务")
+        evidence_pack = build_evidence_pack(retrieval_result, max_items=12)
+        evidence_context = render_evidence(evidence_pack)
         prompt = build_review_prompt(
             contract_text,
             contract_type=payload.contract_type,
@@ -304,7 +255,8 @@ class ReviewGenerator:
                 "case_id": "",  # 工作台侧会回填
                 "title": item["law_name"],
                 "text": item["text"][:2000],
-                "locator": {"article": item["article"]},
+                "locator": {**item["locator"], "article": item["article"]},
+                "source_ref": item["source_ref"],
                 "source_label": f"{item['law_name']} {item['article']}",
                 "origin_status": "completed",
                 "law_name": item["law_name"],
@@ -327,7 +279,9 @@ class ReviewGenerator:
     async def _call_llm(self, prompt: str, *, max_tokens: int = 4000, quality: bool = False) -> str:
         """异步调用 OpenAI-compatible /chat/completions；从 summarizer._openai_compatible 复用。"""
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(
+                trust_env=False,
+            ) as client:
                 response = await client.post(
                     f"{self.settings.openai_base_url.rstrip('/')}/chat/completions",
                     headers={"Authorization": f"Bearer {self.settings.openai_api_key}"},

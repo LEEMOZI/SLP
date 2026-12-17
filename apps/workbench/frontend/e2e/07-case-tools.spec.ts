@@ -134,7 +134,7 @@ test.describe('选中案件后的工具面板', () => {
     expect(historyTitle).toContain('试用期解除劳动合同');
   });
 
-  test('历史任务自动迁移为 YYYYMMDD_任务名称', async ({ page }) => {
+  test('无归属历史保留在本地，不自动上传；服务端历史规范化显示', async ({ page }) => {
     const createdAt = new Date(2026, 11, 1, 12, 0, 0).toISOString();
     const taskId = `e2e-legacy-task-${Date.now()}`;
     await page.goto('/');
@@ -162,6 +162,15 @@ test.describe('选中案件后的工具面板', () => {
       },
       { createdAt, taskId },
     );
+    const legacy = await page.evaluate(() => JSON.parse(localStorage.getItem('slp-agent-tasks') || '[]').at(-1));
+    const writes: string[] = [];
+    await page.route('**/api/agent-workspace/**', route => {
+      if (route.request().method() !== 'GET') writes.push(route.request().method());
+      return route.fulfill({ json: {} });
+    });
+    await page.route('**/api/agent-workspace', route => route.fulfill({
+      json: { configs: {}, tasks: [{ ...legacy, id: 'remote-sample' }] },
+    }));
     await page.locator('.sidebar-v2-nav-item[data-label="助手"]').click();
     await page.locator('.sidebar-v2-secondary-item', { hasText: '智能检索' }).click();
     await expect(page.locator('.agent-workspace')).toBeVisible();
@@ -169,6 +178,9 @@ test.describe('选中案件后的工具面板', () => {
     await expect(
       page.locator('.agent-history-item', { hasText: '20261201_劳动仲裁时效如何计算' }),
     ).toBeVisible();
+    expect(writes).toEqual([]);
+    expect(await page.evaluate(() => localStorage.getItem('slp-agent-tasks'))).toContain(taskId);
+    await expect(page.locator('.agent-history-item')).toHaveCount(1);
   });
 
   test('关联案件列表支持分页，翻页组件位于底部按钮左侧', async ({ page }) => {

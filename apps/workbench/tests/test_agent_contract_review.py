@@ -350,3 +350,98 @@ def test_confirming_review_from_review_page_marks_agent_run_approved(repository,
         task_detail = client.get(f"/api/tasks/{task['id']}").json()
         assert task_detail["current_stage"] == "Agent 审查已通过"
         assert task_detail["result"]["approval"]["source"] == "review_confirm"
+
+
+def test_waiting_run_rejects_retry_and_stale_approval(repository, monkeypatch):
+    monkeypatch.setenv("SLP_AGENT_REQUIRE_APPROVAL", "1")
+    gateway = AgentGateway()
+    with TestClient(
+        create_app(repository=repository, health_checker=StubHealthChecker(), capability_gateway=gateway)
+    ) as client:
+        _, review = _create_review(client, gateway)
+        path = f"/api/reviews/{review['id']}"
+        assert client.post(path + "/confirm").status_code == 422
+        task = client.post(path + "/agent-generate").json()
+        done = wait_for_task(client, task["id"], {"partial"}, timeout=15)
+        assert client.post(f"/api/tasks/{task['id']}/retry", json={}).status_code == 409
+        run = "/api/agent-runs/" + done["result"]["run_id"]
+        changes = {"base_version_id": done["result"]["version_id"], "body": "《合成样例法》第九条 [[L1]]"}
+        saved = client.post(path + "/versions", json=changes)
+        assert saved.status_code == 201
+        assert "authority_mismatch" in [item["code"] for item in saved.json()["issues"]]
+        assert client.post(path + "/versions", json=changes).status_code == 409
+        assert client.post(path + "/confirm").status_code == 409
+        assert client.post(run + "/resume", json={"decision": "approve"}).status_code == 409
+        assert client.get(run).json()["run"]["status"] == "waiting_approval"
+        assert client.post(run + "/resume", json={"decision": "reject", "comment": "旧稿作废"}).status_code == 200
+        assert client.post(path + "/confirm").status_code == 422
+        result = client.post(path + "/exports", json={"format": "markdown", "keep_issues": False})
+        assert result.status_code == 422, result.text
+
+
+def test_restart_reconciles_after_task_write_failure(repository, monkeypatch):
+    from apps.workbench.backend.tasks import TaskRepository
+
+    monkeypatch.setenv("SLP_AGENT_REQUIRE_APPROVAL", "1")
+    gateway = AgentGateway()
+
+    def make():
+        return create_app(repository=repository, health_checker=StubHealthChecker(), capability_gateway=gateway)
+
+    with TestClient(make(), raise_server_exceptions=False) as client:
+        _, review = _create_review(client, gateway)
+        task = client.post(f"/api/reviews/{review['id']}/agent-generate").json()
+        finished = wait_for_task(client, task["id"], {"partial", "failed"}, timeout=10)
+        run_id = finished["result"]["run_id"]
+        path = f"/api/agent-runs/{run_id}/resume"
+        with monkeypatch.context() as m:
+
+            def fail(*args, **kwargs):
+                raise OSError("synthetic interrupted write")
+
+            m.setattr(TaskRepository, "record_agent_decision", fail)
+            assert client.post(path, json={"decision": "approve"}).status_code == 500
+        assert client.post(path, json={"decision": "reject"}).status_code == 409
+        pending = client.app.state.agent_store.pending_decisions()
+        assert len(pending) == 1
+        confirmed = client.get(f"/api/reviews/{review['id']}").json()["current_version"]["confirmed_at"]
+    for _ in range(2):
+        with TestClient(make()) as client:
+            assert not client.app.state.agent_store.pending_decisions()
+            result = client.get(f"/api/tasks/{task['id']}").json()["result"]
+            assert result["approval"]["decision_id"] == pending[0]["decision_id"]
+            assert client.get(f"/api/reviews/{review['id']}").json()["current_version"]["confirmed_at"] == confirmed
+            events = client.get(f"/api/agent-runs/{run_id}").json()["events"]
+            assert [e["type"] for e in events].count("approval_recorded") == 1
+            assert [e["type"] for e in events].count("run_completed") == 1
+            assert client.get("/api/inbox/items?kind=agent").json()["items"][0]["status"] == "done"
+
+
+def test_restart_after_graph_checkpoint(repository, monkeypatch):
+    from apps.workbench.backend.agent_runtime.runtime import AgentRuntime
+
+    monkeypatch.setenv("SLP_AGENT_REQUIRE_APPROVAL", "1")
+    gateway = AgentGateway()
+
+    def make():
+        return create_app(repository=repository, health_checker=StubHealthChecker(), capability_gateway=gateway)
+
+    with TestClient(make()) as client:
+        _, review = _create_review(client, gateway)
+        task = client.post(f"/api/reviews/{review['id']}/agent-generate").json()
+        finished = wait_for_task(client, task["id"], {"partial", "failed"}, timeout=10)
+        run_id = finished["result"]["run_id"]
+        original = AgentRuntime.resume
+        with monkeypatch.context() as m:
+
+            async def fail(*args, **kwargs):
+                await original(*args, **kwargs)
+                raise OSError("synthetic crash after checkpoint")
+
+            m.setattr(AgentRuntime, "resume", fail)
+            assert client.post(f"/api/agent-runs/{run_id}/resume", json={"decision": "reject"}).status_code == 200
+            assert len(client.app.state.agent_store.pending_decisions()) == 1
+    with TestClient(make()) as client:
+        assert not client.app.state.agent_store.pending_decisions()
+        assert client.app.state.agent_store.get_run(run_id).status == "rejected"
+        assert client.get(f"/api/reviews/{review['id']}").json()["current_version"]["status"] == "draft"

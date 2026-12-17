@@ -1,6 +1,6 @@
 /** 设置页连接配置：文件夹式选项卡 + 两行紧凑参数 */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   inspectConnection,
   isTauri,
@@ -47,9 +47,13 @@ export default function ConnectionSettingsCard() {
   const [localInfo, setLocalInfo] = useState<ConnectionInfo | null>(null);
   const [remoteInfo, setRemoteInfo] = useState<ConnectionInfo | null>(null);
   const [infoLoading, setInfoLoading] = useState<ConnectionMode | null>(null);
+  const revision = useRef(0);
   const packaged = isTauri();
 
   const patch = (changes: Partial<typeof config>) => {
+    if (applying) return;
+    revision.current++;
+    setInfoLoading(null);
     setConfig(current => ({ ...current, ...changes }));
     setTested(false);
     setResult(null);
@@ -68,7 +72,9 @@ export default function ConnectionSettingsCard() {
       return;
     }
     setInfoLoading(target);
+    const snapshot = revision.current;
     const info = await inspectConnection(targetConfig);
+    if (snapshot !== revision.current) return;
     if (target === 'local') setLocalInfo(info);
     else setRemoteInfo(info);
     setInfoLoading(null);
@@ -100,7 +106,14 @@ export default function ConnectionSettingsCard() {
     if (!canConnect) return;
     setTesting(true);
     setResult(null);
+    const snapshot = ++revision.current;
+    setInfoLoading(null);
+    setTested(false);
     const info = await inspectConnection(config);
+    if (snapshot !== revision.current) {
+      setTesting(false);
+      return;
+    }
     setTested(info.ok);
     setResult({
       ok: info.ok,
@@ -114,7 +127,13 @@ export default function ConnectionSettingsCard() {
   async function apply() {
     if (!tested) return;
     setApplying(true);
-    await persistConnection(config);
+    try {
+      await persistConnection(config);
+    } catch {
+      setApplying(false);
+      setResult({ ok: false, message: '连接未保存，请检查本机存储权限' });
+      return;
+    }
     setResult({
       ok: true,
       message: config.mode === 'remote' ? '远程连接已应用，正在重新加载…' : '本地连接已应用，正在重新加载…',
@@ -144,7 +163,7 @@ export default function ConnectionSettingsCard() {
         <span className="settings-card-icon" aria-hidden="true">
           <IconGlobe size={18} />
         </span>
-        <h2>服务连接</h2>
+        <h2 title={info?.ok ? `工作台后端 v${info.version}` : undefined}>服务连接</h2>
         <div className="connection-folder-tabs" role="tablist" aria-label="连接方式">
           {([
             ['local', '本地连接'],
@@ -198,6 +217,7 @@ export default function ConnectionSettingsCard() {
               </button>
             )}
           </div>
+
           <div className="connection-param-actions">
             <button
               type="button"
@@ -224,12 +244,12 @@ export default function ConnectionSettingsCard() {
         {editing && config.mode === 'remote' && (
           <div className="connection-editor">
             <label className="connection-field">
-              <span>后端地址（IP 或域名 + 端口）</span>
+              <span>后端地址（更换后需重新输入令牌）</span>
               <input
                 className="text-input"
                 placeholder="http://192.168.1.20:8780"
                 value={config.remoteBase}
-                onChange={event => patch({ remoteBase: event.target.value })}
+                onChange={event => patch({ remoteBase: event.target.value, token: '' })}
               />
             </label>
             <label className="connection-field">

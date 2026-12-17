@@ -10,6 +10,8 @@ import urllib.request
 
 import pytest
 
+from .live_mcp import call
+
 pytestmark = [
     pytest.mark.e2e,
     pytest.mark.skipif(
@@ -47,29 +49,8 @@ def test_law_search_health_contract():
 
 
 def test_law_search_mcp_tool_call():
-    """law-search MCP 工具调用契约"""
-    import httpx
-
-    response = httpx.post(
-        f"{LAW_SEARCH}/mcp",
-        json={
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {
-                "name": "search_laws",
-                "arguments": {"query": "民法典 合同", "page": 1, "page_size": 5},
-            },
-        },
-        timeout=30,
-    )
-    assert response.status_code == 200
-    result = response.json()
-    assert "result" in result
-    assert "content" in result["result"]
-    content = json.loads(result["result"]["content"][0]["text"])
-    assert "laws" in content
-    assert len(content["laws"]) > 0
+    answer = call("law-search", "search_law", {"question": "民法典关于合同的规定", "top_k": 3})
+    assert "民法典" in answer
 
 
 def test_judgment_health_contract():
@@ -82,25 +63,8 @@ def test_judgment_health_contract():
 
 
 def test_judgment_mcp_tool_call():
-    """judgment-search MCP 工具调用契约"""
-    import httpx
-
-    response = httpx.post(
-        f"{JUDGMENT}/mcp",
-        json={
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {
-                "name": "search_judgments",
-                "arguments": {"query": "买卖合同", "page": 1, "page_size": 5},
-            },
-        },
-        timeout=30,
-    )
-    assert response.status_code == 200
-    result = response.json()
-    assert "result" in result
+    data = json.loads(call("judgment-search", "search_judgment", {"query": "买卖合同", "limit": 5}))
+    assert 0 < len(data["results"]) <= 5
 
 
 def test_session_health_has_no_path_leak():
@@ -113,25 +77,7 @@ def test_session_health_has_no_path_leak():
 
 
 def test_session_mcp_tool_call():
-    """session-storage MCP 工具调用契约"""
-    import httpx
-
-    response = httpx.post(
-        f"{SESSION}/mcp",
-        json={
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {
-                "name": "list_sessions",
-                "arguments": {"limit": 10},
-            },
-        },
-        timeout=10,
-    )
-    assert response.status_code == 200
-    result = response.json()
-    assert "result" in result
+    assert call("session-storage", "session_stats", {}).strip()
 
 
 def test_lm_studio_models_reachable():
@@ -145,48 +91,37 @@ def test_lm_studio_chat_completions():
     """LM Studio Chat Completions API 契约"""
     import httpx
 
+    models = httpx.get(f"{LM_STUDIO}/v1/models", timeout=10).raise_for_status().json()["data"]
+    available = [m["id"] for m in models if "embed" not in m["id"].lower()]
+    assert available, "LM Studio 没有可用对话模型"
+    model = os.getenv("SLP_TEST_CHAT_MODEL") or available[0]
+    assert model in available, f"未找到指定的 LM Studio 对话模型 {model}"
     response = httpx.post(
-        f"{LM_STUDIO}/api/v0/chat/completions",
-        json={
-            "model": "default",
-            "messages": [{"role": "user", "content": "你好"}],
-            "max_tokens": 10,
-        },
-        timeout=10,
+        f"{LM_STUDIO}/v1/chat/completions",
+        json={"model": model, "messages": [{"role": "user", "content": "请只回复 OK"}], "max_tokens": 32},
+        timeout=120,
     )
-    # 如果模型未加载，可能返回 404
-    if response.status_code == 200:
-        result = response.json()
-        assert "choices" in result
-        assert len(result["choices"]) > 0
+    body = response.raise_for_status().json()
+    assert body["choices"]
+    assert body["model"] == model, "实际响应模型与指定模型不一致"
 
 
-def test_workbench_readiness_contract():
-    """workbench 就绪检查契约（健康四状态）"""
-    status, body = _get(f"{WORKBENCH}/api/readiness")
-    assert status == 200
-    assert "status" in body
-    assert "database" in body
-    assert "model" in body
-    assert "data_freshness" in body
-    assert "services" in body
+def test_workbench_readiness_contract(studio):
+    body = studio.http.get("readiness").raise_for_status().json()
+    assert {"database", "model", "data_freshness"} <= {item["name"] for item in body["dimensions"]}
+    assert len(body["services"]) == 4
 
 
-def test_workbench_api_auth():
-    """workbench API 认证契约"""
-    # 未授权请求应返回 401
-    response = requests.get(f"{WORKBENCH}/api/cases", timeout=5)
-    assert response.status_code in [200, 401, 403]  # 可能跳过认证（开发模式）
-
-
-def test_workbench_deliveries_download_auth():
-    """workbench 交付文件下载鉴权契约"""
-    # 未授权下载应返回 401
+def test_workbench_api_auth(studio):
     import httpx
 
-    response = httpx.get(
-        f"{WORKBENCH}/api/deliveries/test-download",
-        timeout=5,
-    )
-    # 如果没有对应交付，可能返回 404
-    assert response.status_code in [200, 401, 403, 404]
+    assert httpx.get(studio.urls["workbench"] + "/api/cases").status_code == 401
+    assert studio.http.get("cases").status_code == 200
+
+
+def test_workbench_deliveries_download_auth(studio):
+    import httpx
+
+    path = studio.urls["workbench"] + "/api/deliveries/test-download/download"
+    assert httpx.get(path).status_code == 401
+    assert httpx.get(path, headers={"Authorization": "Bearer invalid"}).status_code == 401

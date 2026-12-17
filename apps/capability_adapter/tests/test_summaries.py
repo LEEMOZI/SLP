@@ -280,3 +280,64 @@ def test_summary_route_uses_internal_token(tmp_path, monkeypatch):
     )
     assert authorized.status_code == 200
     assert "internal-secret" not in authorized.text
+
+
+def test_live_endpoint_switch_and_blocked_destinations(tmp_path, monkeypatch):
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from apps.model_policy import MODEL_PATHS, revision
+
+    hits = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            hits.append((self.server.server_port, self.path))
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(200)
+            self.end_headers()
+            content = json.dumps({"body": "synthetic [[S1]]", "used_handles": ["S1"], "warnings": []})
+            self.wfile.write(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
+
+    path = tmp_path / "models.json"
+    monkeypatch.setenv("SLP_MODEL_CONFIG_FILE", str(path))
+    monkeypatch.setenv("SLP_CAPABILITY_ADAPTER_TOKEN", "")
+    monkeypatch.delenv("SLP_SUMMARY_OPENAI_BASE_URL", raising=False)
+    with (
+        ThreadingHTTPServer(("127.0.0.1", 0), Handler) as first,
+        ThreadingHTTPServer(("127.0.0.1", 0), Handler) as second,
+    ):
+        for server in (first, second):
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        def select(mode, url):
+            path.write_text(
+                json.dumps({"mode": mode, mode: {"base_url": url, "model": "synthetic", "api_key": "test"}})
+            )
+
+        try:
+            select("cloud", f"http://127.0.0.1:{first.server_port}/v1")
+            monkeypatch.setenv("HTTP_PROXY", f"http://127.0.0.1:{first.server_port}")
+            monkeypatch.setenv("NO_PROXY", "")
+            old = revision()
+            with TestClient(create_app()) as client:
+                payload = {**PAYLOAD, "provider": "openai-compatible"}
+                assert client.post("/v1/summaries", json=payload).status_code == 200
+                select("local", f"http://127.0.0.1:{second.server_port}/v1")
+                assert (
+                    client.post("/v1/summaries", json=payload, headers={"X-SLP-Model-Revision": old}).status_code == 503
+                )
+                response = client.post("/v1/summaries", json=payload)
+                assert response.status_code == 200 and response.headers["X-SLP-Model-Revision"] == revision()
+                for url in (
+                    "https://outside.invalid/v1",
+                    "http://localhost@outside.invalid/v1",
+                    "http://192.168.1.2:1234/v1",
+                ):
+                    select("local", url)
+                    for route in MODEL_PATHS:
+                        assert client.post(route, json=payload).status_code == 403
+                assert hits == [(s.server_port, "/v1/chat/completions") for s in (first, second)]
+        finally:
+            for server in (first, second):
+                server.shutdown()

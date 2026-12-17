@@ -230,6 +230,13 @@ def test_sources_are_stable_across_attempts_and_invalid_drafts_remain_editable(
     assert edited.json()["current_version"]["base_version_id"] == confirmed_version["id"]
     old = next(version for version in edited.json()["versions"] if version["id"] == confirmed_version["id"])
     assert old["status"] == "confirmed"
+    headers = {"X-SLP-Version": confirmed_version["id"]}
+    assert client.post(f"/api/summaries/{summary_id}/confirm", headers=headers).status_code == 409
+    assert save_version(client, summary_id, "旧稿 [[S2]]", confirmed_version["id"]).status_code == 409
+    assert (
+        client.post(f"/api/summaries/{summary_id}/exports", headers=headers, json={"format": "markdown"}).status_code
+        == 409
+    )
 
 
 def test_blank_summary_and_archived_case_rules(summary_client):

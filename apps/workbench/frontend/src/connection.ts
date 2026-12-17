@@ -12,7 +12,11 @@ export interface ConnectionConfig {
 
 const STORAGE_KEY = 'slp-connection';
 const LOCAL_BASE = 'http://127.0.0.1:8780';
-const LOCAL_TOKEN_KEY = 'slp-workbench-token';
+let paired: ConnectionConfig | undefined;
+let workspaceId = '';
+export function currentWorkspace() { return workspaceId; }
+let sessionToken = '';
+export function setSessionToken(token: string) { sessionToken = token; }
 
 /** 是否运行在 Tauri 容器内（而非浏览器） */
 export function isTauri(): boolean {
@@ -20,6 +24,7 @@ export function isTauri(): boolean {
 }
 
 export function loadConnection(): ConnectionConfig {
+  if (paired) return { ...paired };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -47,20 +52,18 @@ function normalizeConnection(config: ConnectionConfig): ConnectionConfig {
 }
 
 export function saveConnection(config: ConnectionConfig): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeConnection(config)));
+  paired = normalizeConnection(config);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...paired, token: '' }));
 }
 
 /** 同步保存到 localStorage，并在 Tauri 桌面端写入 ~/.slp-workbench/connection.json。 */
 export async function persistConnection(config: ConnectionConfig): Promise<void> {
   const normalized = normalizeConnection(config);
-  saveConnection(normalized);
-  if (!isTauri()) return;
-  try {
+  if (isTauri()) {
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('save_connection_config', { config: normalized });
-  } catch {
-    // 兼容旧版桌面端：没有持久化命令时继续使用 localStorage
   }
+  saveConnection(normalized);
 }
 
 export interface ConnectionInfo {
@@ -69,6 +72,7 @@ export interface ConnectionInfo {
   device: string;
   version: string;
   latencyMs: number;
+  workspaceId?: string;
 }
 
 function internalToken(): string {
@@ -78,7 +82,7 @@ function internalToken(): string {
   }
   if (typeof window === 'undefined') return '';
   return (
-    localStorage.getItem(LOCAL_TOKEN_KEY) ||
+    sessionToken ||
     ((import.meta.env.VITE_SLP_TOKEN as string | undefined) ?? '')
   );
 }
@@ -108,7 +112,7 @@ export async function inspectConnection(config: ConnectionConfig): Promise<Conne
   if (base) {
     try {
       const parsed = new URL(base);
-      if (!/^https?:$/.test(parsed.protocol)) {
+      if (parsed.username || parsed.password || parsed.search || parsed.hash || !/^https?:$/.test(parsed.protocol)) {
         return failed('后端地址格式无效：请填写 http:// 或 https:// 开头的地址');
       }
     } catch {
@@ -125,7 +129,7 @@ export async function inspectConnection(config: ConnectionConfig): Promise<Conne
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
   try {
-    const response = await fetch(`${base}/api/meta`, { headers, signal: controller.signal });
+    const response = await fetch(`${base}/api/meta`, { headers, redirect: 'error', signal: controller.signal });
     const latencyMs = Math.round(
       (typeof performance !== 'undefined' ? performance.now() : Date.now()) - started,
     );
@@ -138,7 +142,7 @@ export async function inspectConnection(config: ConnectionConfig): Promise<Conne
       );
     }
     if (!response.ok) return failed(`后端返回 ${response.status}`, latencyMs);
-    const data = (await response.json()) as { version?: string; device?: string };
+    const data = (await response.json()) as { version?: string; device?: string; workspace_id?: string };
     if (!data.version) return failed('后端响应异常', latencyMs);
     return {
       ok: true,
@@ -146,6 +150,7 @@ export async function inspectConnection(config: ConnectionConfig): Promise<Conne
       device:
         typeof data.device === 'string' ? data.device.replace(/\.local$/i, '') : '',
       version: data.version,
+      workspaceId: data.workspace_id,
       latencyMs,
     };
   } catch (error) {
@@ -161,10 +166,12 @@ export async function inspectConnection(config: ConnectionConfig): Promise<Conne
 /** 探测候选配置是否可用；返回空串表示成功。 */
 export async function probeConnection(config: ConnectionConfig): Promise<string> {
   const info = await inspectConnection(config);
+  if (info.ok) workspaceId = info.workspaceId || '';
   return info.ok ? '' : info.message;
 }
 
 export function clearConnection(): void {
+  paired = undefined;
   localStorage.removeItem(STORAGE_KEY);
 }
 
@@ -174,9 +181,15 @@ export function clearConnection(): void {
  * - Tauri + 本机模式：http://127.0.0.1:8780
  * - Tauri + 远程模式：用户配置的地址
  */
+// 当前窗口绑定单一服务，切换在重新加载后生效。
+let active: ConnectionConfig | undefined;
+export function activeConnection() {
+  return active ??= loadConnection();
+}
+
 export function apiBase(): string {
   if (!isTauri()) return '';
-  const config = loadConnection();
+  const config = activeConnection();
   if (config.mode === 'remote') {
     return normalizeRemoteBase(config.remoteBase);
   }
@@ -193,10 +206,10 @@ export function apiUrl(path: string): string {
 /** 请求令牌：远程模式用用户配置；本机模式沿用原有注入方式 */
 export function apiToken(): string {
   if (typeof window === 'undefined') return '';
-  const config = loadConnection();
-  if (config.mode === 'remote' && config.token.trim()) {
+  const config = activeConnection();
+  if (isTauri() && config.mode === 'remote') {
     return config.token.trim();
   }
-  // 兼容已有实现：打包环境由 Tauri 注入到 localStorage
-  return localStorage.getItem(LOCAL_TOKEN_KEY) ?? '';
+  // 本地凭据只保留在本次窗口的内存中。
+  return sessionToken;
 }

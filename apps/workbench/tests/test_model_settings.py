@@ -248,3 +248,14 @@ def test_connection_uses_profile_id_and_preserves_saved_key(client, monkeypatch)
     assert body["ok"] is True
     assert seen["url"] == "https://api.deepseek.com/v1/models"
     assert seen["headers"]["Authorization"] == "Bearer sk-deepseek-secret"
+
+
+def test_config_write_failure_rolls_back(client, monkeypatch):
+    before = client.get("/api/settings/model").json()
+
+    def fail(*args):
+        raise OSError("synthetic")
+
+    monkeypatch.setattr(model_settings.os, "replace", fail)
+    assert client.put("/api/settings/model", json={"mode": "cloud"}).status_code == 503
+    assert client.get("/api/settings/model").json() == before

@@ -214,11 +214,11 @@ def search(
 
         if isinstance(engine, HTTPRetriever):
             # HTTPRetriever 是异步的，需要运行协程
+            http_retriever = HTTPRetriever()
             loop = asyncio.new_event_loop()
             try:
                 asyncio.set_event_loop(loop)
                 # 每次创建新的 HTTPRetriever 实例，避免 loop 关闭后的问题
-                http_retriever = HTTPRetriever()
                 if source == "law":
                     items, _timing = loop.run_until_complete(http_retriever.search_and_rerank(query, top_k=limit))
                 elif source == "guiding_cases":
@@ -228,6 +228,7 @@ def search(
                 else:
                     raise ValueError("unknown source")
             finally:
+                loop.run_until_complete(http_retriever.close())
                 asyncio.set_event_loop(None)
                 loop.close()
         else:
@@ -263,7 +264,7 @@ def search(
     except Exception:
         import logging
 
-        logging.exception(f"Retrieval failed for source={source}, query={query}")
+        logging.warning("Retrieval failed for source=%s", source)
         return _response(
             source,
             query,

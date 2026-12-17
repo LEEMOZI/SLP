@@ -134,17 +134,8 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
     setError('');
     try {
       const task = await api.generateReview(detail.review.id, `review-${detail.review.id}`);
-      await new Promise<void>(resolve => {
-        api.streamTask(
-          task.id,
-          current => {
-            if (current.status === 'failed') {
-              setError(`合同审查失败：${current.progress_detail || '未知错误'}`);
-            }
-          },
-          () => resolve()
-        );
-      });
+      setNotice('');
+      await api.waitForGeneration(task.id);
       setDetail(await api.getReview(detail.review.id));
       setNotice('合同审查已生成 — 请复核风险清单与法条引用，确认后形成不可变版本');
     } catch (cause) {
@@ -179,7 +170,7 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
     setAction('confirm');
     setError('');
     try {
-      const updated = await api.confirmReview(detail.review.id);
+      const updated = await api.confirmReview(detail.review.id, detail.current_version?.id);
       setDetail(updated);
       setNotice('合同审查已确认 — 法条引用完整，可导出交付版本');
     } catch (cause) {
@@ -198,7 +189,7 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
     setAction('redline');
     setError('');
     try {
-      const result = await api.exportRedline(detail.review.id);
+      const result = await api.exportRedline(detail.review.id, detail.current_version?.id);
       setDeliveries(currentDeliveries => [result.delivery, ...currentDeliveries]);
       setNotice(
         `修订版已生成：应用 ${result.report.applied} 条修订、跳过 ${result.report.skipped} 条`
@@ -215,7 +206,7 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
     setAction('export');
     setError('');
     try {
-      const delivery = await api.createReviewExport(detail.review.id, format, keepIssues);
+      const delivery = await api.createReviewExport(detail.review.id, format, keepIssues, detail.current_version?.id);
       setExportIssues(null);
       setDeliveries(current => [delivery, ...current]);
       setNotice(
@@ -276,7 +267,7 @@ export default function ContractReviewWorkspace({ caseId, archived, refreshToken
     setDecisionBusy(index);
     setError('');
     try {
-      const updated = await api.putRiskDecision(detail.review.id, index, payload);
+      const updated = await api.putRiskDecision(detail.review.id, index, payload, detail.current_version?.id);
       setDecisions(currentDecisions => {
         const rest = currentDecisions.filter(item => item.risk_index !== index);
         return [...rest, updated].sort((left, right) => left.risk_index - right.risk_index);

@@ -12,7 +12,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from .cases import CaseArchivedError, CaseRepository, utc_now
-from .contract_reviews import check_citations, LawSource
+from .contract_reviews import check_citations, LawSource, VersionConflict
 from .summaries import CITATION_PATTERN, CitationIssue
 from .tasks import new_id, TaskCaseNotFoundError
 
@@ -322,6 +322,16 @@ class LitigationDocumentRepository:
     ) -> LitigationDocumentVersion:
         doc = self.get(doc_id)
         with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT current_version_id FROM litigation_documents WHERE id = ?", (doc_id,)
+            ).fetchone()
+            if (
+                not current
+                or current[0] != doc.current_version_id
+                or (base_version_id is not None and current[0] != base_version_id)
+            ):
+                raise VersionConflict()
             new_number = (doc.current_version_number or 0) + 1
             now = utc_now()
             version_id = new_id()
@@ -362,19 +372,23 @@ class LitigationDocumentRepository:
             )
         return self._fetch_version(version_id)
 
-    def confirm(self, doc_id: str) -> LitigationDocumentDetail:
+    def confirm(self, doc_id: str, *, expected_version_id: str | None = None) -> LitigationDocumentDetail:
         detail = self.detail(doc_id)
         version = detail.current_version
+        if expected_version_id is not None and (not version or version.id != expected_version_id):
+            raise VersionConflict()
         if version is None:
             raise LitigationDocumentValidationError("当前没有可确认的版本")
         issues = validate_version(detail.document, version)
         if issues:
             raise LitigationDocumentConfirmationError(issues)
-        check_citations(
-            version.body,
-            [{"law_name": s.law_name, "article": s.article} for s in version.citations.values()],
-        )
         with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT current_version_id FROM litigation_documents WHERE id = ?", (doc_id,)
+            ).fetchone()
+            if not current or current[0] != version.id:
+                raise VersionConflict()
             now = utc_now()
             connection.execute(
                 """
@@ -435,6 +449,12 @@ def validate_version(doc: LitigationDocument, version: LitigationDocumentVersion
                     message=f"正文引用的 [[{handle}]] 未在本次法条来源中找到",
                 )
             )
+    evidence = [
+        {"law_name": source.law_name or source.title, "article": source.article}
+        for source in version.citations.values()
+    ]
+    for warning in check_citations(body, evidence):
+        issues.append(CitationIssue(code="authority_mismatch", message=warning))
     return issues
 
 

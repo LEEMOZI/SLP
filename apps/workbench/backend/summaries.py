@@ -505,6 +505,7 @@ class SummaryRepository:
         now = utc_now()
         with self.connect() as connection:
             connection.execute("PRAGMA foreign_keys=ON")
+            connection.execute("BEGIN IMMEDIATE")
             summary = self._get_in_connection(connection, summary_id)
             self._require_case(connection, summary.case_id, writable=True)
             base_version = None
@@ -518,6 +519,10 @@ class SummaryRepository:
                 ).fetchone()
                 if base is None:
                     raise SummaryValidationError("基线版本不存在或不属于当前摘要")
+                if base_version_id != summary.current_version_id:
+                    from .contract_reviews import VersionConflict
+
+                    raise VersionConflict()
                 base_version = self._version_from_row(base)
             selected = sources if sources is not None else summary.current_sources
             citations = dict(base_version.citations) if sources is None and base_version is not None else {}
@@ -596,11 +601,16 @@ class SummaryRepository:
             actual_model=actual_model,
         )
 
-    def confirm(self, summary_id: str) -> SummaryDetail:
+    def confirm(self, summary_id: str, expected_version: str | None = None) -> SummaryDetail:
         now = utc_now()
         with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             summary = self._get_in_connection(connection, summary_id)
             self._require_case(connection, summary.case_id, writable=True)
+            if expected_version is not None and summary.current_version_id != expected_version:
+                from .contract_reviews import VersionConflict
+
+                raise VersionConflict()
             if summary.current_version_id is None:
                 raise SummaryConfirmationError(self.validate_version(summary, None))
             row = connection.execute(

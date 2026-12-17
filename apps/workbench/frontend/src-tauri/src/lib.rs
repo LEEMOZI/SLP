@@ -41,23 +41,14 @@ fn generate_internal_token() -> String {
             return buf.iter().map(|b| format!("{:02x}", b)).collect();
         }
     }
-    // 兜底（/dev/urandom 不可用时的理论分支）：时间+pid 的 FNV-1a 混合
-    let mut state: u64 = 0xcbf29ce484222325;
-    let mut mix = |v: u64| {
-        for shift in [0u32, 16, 32, 48] {
-            state ^= (v >> shift) & 0xff;
-            state = state.wrapping_mul(0x100000001b3);
-        }
-    };
-    for round in 0..8u64 {
-        mix(std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos() as u64)
-            .unwrap_or(0)
-            ^ (round << 32)
-            ^ (std::process::id() as u64));
-    }
-    format!("{:032x}", state) + &format!("{:032x}", state.wrapping_mul(0x100000001b3))
+    panic!("Unable to obtain system randomness")
+}
+
+struct SessionToken(String);
+
+#[tauri::command]
+fn local_session_token(state: tauri::State<'_, SessionToken>) -> String {
+    state.0.clone()
 }
 
 fn port_open(addr: &str) -> bool {
@@ -110,11 +101,22 @@ fn save_connection_config(config: SavedConnection) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
     let payload = serde_json::to_string_pretty(&config).map_err(|error| error.to_string())?;
-    std::fs::write(&path, payload).map_err(|error| error.to_string())?;
+    use std::io::Write;
+    let staging = path.with_extension(format!("{}.tmp", generate_internal_token()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&staging).map_err(|e| e.to_string())?;
+    if let Err(error) = file.write_all(payload.as_bytes())
+        .and_then(|_| file.sync_all())
+        .and_then(|_| std::fs::rename(&staging, &path))
+    {
+        let _ = std::fs::remove_file(&staging);
+        return Err(error.to_string());
     }
     Ok(())
 }
@@ -179,7 +181,7 @@ fn is_bundled(resource_dir: &std::path::Path) -> bool {
 }
 
 /// 分发版：从 resource 目录启动 PyInstaller 打包的独立二进制
-fn spawn_bundled_services(resource_dir: &std::path::Path) -> Result<Vec<Child>, String> {
+fn spawn_bundled_services(resource_dir: &std::path::Path, session: &str) -> Result<Vec<Child>, String> {
     let binaries = resource_dir.join("binaries");
     let frontend_dist = resource_dir.join("frontend/dist");
     let internal_token = generate_internal_token();
@@ -208,6 +210,8 @@ fn spawn_bundled_services(resource_dir: &std::path::Path) -> Result<Vec<Child>, 
     let (workbench_out, workbench_err) = log_stdio("workbench.log");
     let workbench_child = Command::new(&workbench)
         .env("SLP_FRONTEND_DIST", &frontend_dist)
+        .env("SLP_WORKBENCH_TOKEN", session)
+        .env("SLP_WORKBENCH_HOST", "127.0.0.1")
         .env("SLP_CAPABILITY_ADAPTER_TOKEN", &internal_token)
         .env("SLP_CAPABILITY_ADAPTER_URL", "http://127.0.0.1:8790")
         .stdout(workbench_out)
@@ -219,7 +223,7 @@ fn spawn_bundled_services(resource_dir: &std::path::Path) -> Result<Vec<Child>, 
 }
 
 /// 开发版：通过 start-services.sh 启动
-fn spawn_dev_services() -> Result<Vec<Child>, String> {
+fn spawn_dev_services(session: &str) -> Result<Vec<Child>, String> {
     let project_root = std::env::var("SLP_PROJECT_ROOT")
         .map(PathBuf::from)
         .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join("Documents/1-SLP")))
@@ -232,6 +236,7 @@ fn spawn_dev_services() -> Result<Vec<Child>, String> {
 
     let child = Command::new("bash")
         .arg(&script)
+        .env("SLP_WORKBENCH_TOKEN", session)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -257,6 +262,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
+            local_session_token,
             read_connection_config,
             save_connection_config
         ])
@@ -274,11 +280,12 @@ pub fn run() {
             // 时不能静默复用，否则前端每个 /api 都会 401，看起来就是「后端起不来」。
             let resource_dir = app.path().resource_dir().unwrap_or_default();
             let mut conflict: Option<String> = None;
+            let mut session = String::new();
             let services = if remote_mode {
                 Vec::new()
             } else if port_open("127.0.0.1:8780") {
                 match probe_http_status("127.0.0.1:8780", "/api/meta") {
-                    Some(200) => {
+                    Some(200) if cfg!(debug_assertions) => {
                         eprintln!("[SLP] Existing backend on :8780, attaching without spawning sidecars");
                         Vec::new()
                     }
@@ -299,15 +306,21 @@ pub fn run() {
                     }
                 }
             } else if is_bundled(&resource_dir) {
-                match spawn_bundled_services(&resource_dir) {
+                session = generate_internal_token();
+                match spawn_bundled_services(&resource_dir, &session) {
                     Ok(children) => children,
                     Err(e) => {
-                        eprintln!("[SLP] Bundled services failed: {}, falling back to dev mode", e);
-                        spawn_dev_services().unwrap_or_default()
+                        eprintln!("[SLP] Bundled services failed: {}", e);
+                        conflict = Some("内置服务启动失败，请检查安装包和服务日志。".to_string());
+                        vec![]
                     }
                 }
+            } else if !cfg!(debug_assertions) {
+                conflict = Some("安装包缺少内置服务，请重新安装完整版本。".to_string());
+                vec![]
             } else {
-                match spawn_dev_services() {
+                session = generate_internal_token();
+                match spawn_dev_services(&session) {
                     Ok(children) => children,
                     Err(e) => {
                         eprintln!("[SLP] Failed to start services: {}", e);
@@ -315,6 +328,7 @@ pub fn run() {
                     }
                 }
             };
+            app.manage(SessionToken(session));
             *app.state::<Services>().0.lock().unwrap() = services;
 
             // 独立线程同步后端就绪：
@@ -333,7 +347,7 @@ pub fn run() {
 
                 if let Some(reason) = conflict {
                     let page = format!(
-                        r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{{height:100%;margin:0;background:#f6f5f1;color:#333;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}}main{{text-align:center;max-width:560px;padding:0 24px}}h3{{font-size:17px;margin:0 0 10px}}p{{font-size:14px;line-height:1.7;margin:6px 0}}small{{display:block;color:#777;font-size:12px;line-height:1.7;margin-top:12px}}</style></head><body><main><h3>端口 8780 被占用</h3><p>{}</p><p>处理办法：退出终端里的开发预览（Ctrl+C 结束 start.sh），再完全退出本应用（Cmd+Q），然后重新打开。</p><small>排查日志：~/.slp-workbench/logs/</small></main></body></html>"#,
+                        r#"<!doctype html><html><head><meta charset="utf-8"><style>html,body{{height:100%;margin:0;background:#f6f5f1;color:#333;font-family:-apple-system,'PingFang SC',Helvetica,sans-serif;display:flex;align-items:center;justify-content:center}}main{{text-align:center;max-width:560px;padding:0 24px}}h3{{font-size:17px;margin:0 0 10px}}p{{font-size:14px;line-height:1.7;margin:6px 0}}small{{display:block;color:#777;font-size:12px;line-height:1.7;margin-top:12px}}</style></head><body><main><h3>本机服务不可用</h3><p>{}</p><p>请确认端口未被其他进程占用，检查安装包后重新启动。</p><small>排查日志：~/.slp-workbench/logs/</small></main></body></html>"#,
                         reason
                     );
                     if let Ok(lit) = serde_json::to_string(&page) {

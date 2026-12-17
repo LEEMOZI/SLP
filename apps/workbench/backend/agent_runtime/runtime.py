@@ -181,7 +181,13 @@ class AgentRuntime:
             graph = self._compile(workflow, graph_context, checkpointer)
             config = self._config(thread_id)
             last_node: str | None = None
-            async for update in graph.astream(Command(resume=value), config, stream_mode="updates"):
+            prior = await graph.aget_state(config)
+            if not prior.next:
+                if not prior.values or not prior.values.get("result"):
+                    raise RuntimeError("缺少审批检查点")
+                return AgentExecutionResult(state=dict(prior.values), interrupted=False, interrupts=[], last_node=None)
+            command = Command(resume=value) if prior.interrupts else None
+            async for update in graph.astream(command, config, stream_mode="updates"):
                 for node in update:
                     if node == "__interrupt__":
                         continue

@@ -1,84 +1,31 @@
 #!/bin/bash
-# verify_distribution_retrieval.sh
-# 验证分发版检索能力的 E2E 脚本
-# 
-# 使用: bash scripts/verify_distribution_retrieval.sh <path-to-dmg-or-app>
-#
-# 该脚本会：
-# 1. 检查环境（macOS + 本地服务）
-# 2. 启动 sidecar（如果需要）
-# 3. 调用 adapter /v1/search/law
-# 4. 断言返回 ≥1 条带 locator 的结果
-
-set -e
-
-echo "=== SLP 分发版检索能力验证 ==="
-
-# 检查 macOS
-if [[ "$(uname)" != "Darwin" ]]; then
-    echo "❌ 错误: 该脚本仅支持 macOS"
-    exit 1
-fi
-
-# 检查本地服务
-echo "检查本地服务..."
-for port in 8765 8766 8780; do
-    if ! curl -s "http://127.0.0.1:$port/health" > /dev/null 2>&1; then
-        echo "❌ 错误: 服务 http://127.0.0.1:$port 不可用"
-        exit 1
+# 验证指定分发包的四类检索与裁判全文。使用临时服务，不读取真实案件与凭据。
+set -euo pipefail
+[[ $(uname -s) == Darwin ]] || exit 1
+artifact=${1:?需要 .app 或 .dmg 路径}
+here="$(cd "$(dirname "$0")" && pwd)"
+tmp="$(mktemp -d)"
+mounted=0
+cleanup() {
+    if [[ $mounted == 1 ]]; then
+        hdiutil detach "$tmp/image" -quiet || return 1
     fi
-    echo "✓ 服务 $port 可用"
-done
-
-# 检查 token 文件
-TOKEN_FILE="$HOME/.slp/tokens/law-search.token"
-if [[ ! -f "$TOKEN_FILE" ]]; then
-    echo "❌ 错误: token 文件不存在: $TOKEN_FILE"
-    echo "请运行: slp token law-search"
-    exit 1
-fi
-echo "✓ Token 文件存在"
-
-# 调用 adapter 检索
-echo "调用 adapter 检索..."
-TOKEN=$(cat $TOKEN_FILE)
-RESPONSE=$(curl -s -X POST "http://127.0.0.1:8767/v1/search/law" \
-    -H "Content-Type: application/json" \
-    -H "Authorization: Bearer $TOKEN" \
-    -d '{
-        "query": "买卖合同违约责任",
-        "limit": 3
-    }')
-
-echo "响应: $RESPONSE"
-
-# 检查响应
-if [[ -z "$RESPONSE" ]]; then
-    echo "❌ 错误: 无响应"
-    exit 1
-fi
-
-# 检查是否有结果
-if echo "$RESPONSE" | grep -q '"results"'; then
-    RESULT_COUNT=$(echo "$RESPONSE" | grep -o '"results"' | wc -l)
-    if [[ $RESULT_COUNT -ge 1 ]]; then
-        echo "✓ 成功: 检索返回 ≥1 条结果"
-        
-        # 检查是否有 locator
-        if echo "$RESPONSE" | grep -q '"locator"'; then
-            echo "✓ 成功: 结果包含 locator 字段"
-        else
-            echo "⚠ 警告: 结果缺少 locator 字段"
-        fi
-    else
-        echo "❌ 错误: 检索返回 0 条结果"
-        exit 1
-    fi
-else
-    echo "❌ 错误: 响应缺少 results 字段"
-    exit 1
-fi
-
-echo ""
-echo "=== 验证通过 ==="
-echo "分发版检索能力正常"
+    rmdir "$tmp/image" 2>/dev/null || true
+    rmdir "$tmp" 2>/dev/null || true
+}
+trap cleanup EXIT
+case "$artifact" in
+    *.dmg)
+        hdiutil verify "$artifact" -quiet
+        hdiutil attach -readonly -nobrowse -mountpoint "$tmp/image" "$artifact" -quiet
+        mounted=1
+        [[ -L "$tmp/image/Applications" ]]
+        app="$tmp/image/SLP.app" ;;
+    *.app) app="$artifact" ;;
+    *) echo '需要 .dmg 或 .app' >&2; exit 2 ;;
+esac
+codesign --verify --deep --strict "$app"
+bin="$app/Contents/Resources/binaries"
+HOME="$tmp" SLP_WORKBENCH_DISABLE_AUTO_BACKUP=1 SLP_MODEL_CONFIG_FILE="$tmp/model.json" \
+    SLP_STORAGE_CONFIG_FILE="$tmp/storage.json" python3 "$here/dist_smoke.py" \
+    --sidecar "$bin/slp-sidecar" --workbench "$bin/slp-workbench"

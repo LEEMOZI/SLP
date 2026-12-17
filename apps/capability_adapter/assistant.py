@@ -98,7 +98,7 @@ class AssistantGenerator:
         if not self.settings.openai_configured:
             raise AssistantError("not_configured", "助手模型未配置", status_code=503)
         try:
-            async with httpx.AsyncClient(transport=self.transport) as client:
+            async with httpx.AsyncClient(trust_env=False, transport=self.transport) as client:
                 response = await client.post(
                     f"{self.settings.openai_base_url.rstrip('/')}/chat/completions",
                     headers={"Authorization": f"Bearer {self.settings.openai_api_key}"},

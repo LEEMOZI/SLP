@@ -108,6 +108,14 @@ class ReviewDecisionRepository:
     ) -> RiskDecision:
         now = utc_now()
         with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT current_version_id FROM contract_reviews WHERE id=?", (review_id,)
+            ).fetchone()
+            if current is None or current[0] != version_id:
+                from .contract_reviews import VersionConflict
+
+                raise VersionConflict()
             existing = connection.execute(
                 "SELECT id FROM review_risk_decisions WHERE version_id = ? AND risk_index = ?",
                 (version_id, risk_index),

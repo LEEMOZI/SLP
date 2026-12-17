@@ -22,7 +22,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
@@ -32,6 +32,7 @@ from .agent_runtime.litigation_handler import AgentLitigationHandler
 from .agent_runtime.model_client import AgentModelClient
 from .agent_runtime.runtime import AgentRuntime
 from .agent_runtime.schemas import (
+    AgentResumeRequest,
     AgentRunDetail,
 )
 from .agent_runtime.settings import (
@@ -112,6 +113,7 @@ from .contract_reviews import (
     ContractReviewValidationError,
     ContractReviewVersionCreate,
     ReviewHandler,
+    VersionConflict,
 )
 from .contract_reviews import (
     validate_version as validate_review_version,
@@ -301,6 +303,10 @@ def startup_selfcheck(
     with db_connect(db_path, timeout=2.0, busy_timeout=0) as connection:
         connection.execute("SELECT 1").fetchone()
 
+    if not _is_loopback_host(os.getenv("SLP_WORKBENCH_HOST", "127.0.0.1")):
+        credential = resolve_internal_token()
+        if len(credential) < 16 or credential.lower() in _WEAK_INTERNAL_TOKENS:
+            raise StartupCheckError("远程工作台需要配置强访问令牌")
     if adapter_url is None:
         adapter_url = os.getenv("SLP_CAPABILITY_ADAPTER_URL", "http://127.0.0.1:8790")
     if adapter_token is None:
@@ -440,10 +446,17 @@ def create_app(
         repository.initialize()
         configure_agent_runtime_settings(repository.db_path)
         task_service.repository.initialize()
+        with repository.connect() as db:
+            db.execute(
+                "INSERT OR IGNORE INTO app_settings(key,value,updated_at) VALUES ('workspace_id',?,?)",
+                (new_id(), utc_now()),
+            )
+            app.state.workspace_id = db.execute("SELECT value FROM app_settings WHERE key='workspace_id'").fetchone()[0]
         agent_store.initialize()
         agent_store.recover_interrupted()
         task_service.recover_interrupted()
         material_repository.recover_interrupted()
+        await app.state.recover_decisions()
         backup_task = None
         if os.getenv("SLP_WORKBENCH_DISABLE_AUTO_BACKUP") != "1":
             backup_task = asyncio.create_task(auto_backup_loop())
@@ -473,7 +486,7 @@ def create_app(
                     logging.getLogger(__name__).exception("Agent checkpoint 清理失败")
             await asyncio.sleep(3600)
 
-    app = FastAPI(title="SLP", version="0.6.1", lifespan=lifespan)
+    app = FastAPI(title="SLP", version="0.6.2", lifespan=lifespan)
     app.state.data_dir = str(data_dir)
     app.state.task_service = task_service
     app.state.material_repository = material_repository
@@ -575,6 +588,10 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(error)) from error
         raise_task_error(error)
 
+    @app.exception_handler(VersionConflict)
+    async def version_conflict(_request: Request, _error: VersionConflict):
+        return JSONResponse(status_code=409, content={"detail": "版本已变化，请刷新后核对最新稿件"})
+
     def raise_review_error(error):
         if isinstance(error, ContractReviewNotFoundError):
             raise HTTPException(status_code=404, detail="合同审查不存在") from error
@@ -644,6 +661,7 @@ def create_app(
         return {
             "name": app.title,
             "version": app.version,
+            "workspace_id": getattr(app.state, "workspace_id", None),
             "device": platform.node() or "本机",
             "released_at": released_at,
         }
@@ -1061,9 +1079,9 @@ def create_app(
             raise_summary_error(error)
 
     @app.post("/api/summaries/{summary_id}/confirm", response_model=SummaryDetail)
-    def confirm_summary(summary_id: str):
+    def confirm_summary(summary_id: str, expected_version: str | None = Header(default=None, alias="X-SLP-Version")):
         try:
-            return summary_repository.confirm(summary_id)
+            return summary_repository.confirm(summary_id, expected_version)
         except (
             SummaryNotFoundError,
             CaseArchivedError,
@@ -1130,34 +1148,29 @@ def create_app(
             raise_review_error(error)
 
     @app.post("/api/reviews/{review_id}/confirm", response_model=ContractReviewDetail)
-    async def confirm_review(review_id: str):
+    async def confirm_review(
+        review_id: str, expected_version: str | None = Header(default=None, alias="X-SLP-Version")
+    ):
         try:
             review = contract_review_repository.get(review_id)
             contract_review_repository.require_case(review.case_id, writable=True)
-            detail = contract_review_repository.confirm(review_id)
+            if expected_version is not None and expected_version != review.current_version_id:
+                raise VersionConflict()
+            pending = agent_store.find_waiting_by_review(review_id)
+            if pending:
+                expected = pending.state.get("version_id") or (pending.result or {}).get("version_id")
+                if not expected or expected != review.current_version_id:
+                    raise VersionConflict()
+                await app.state.decide(pending.id, AgentResumeRequest(decision="approve"), "review_confirm")
+                return contract_review_repository.detail(review_id)
+            detail = contract_review_repository.confirm(review_id, expected_version_id=review.current_version_id)
         except (
             ContractReviewNotFoundError,
             CaseArchivedError,
+            ContractReviewValidationError,
             ContractReviewConfirmationError,
         ) as error:
             raise_review_error(error)
-        waiting_run = agent_store.mark_approved_by_review(review_id)
-        if waiting_run is not None:
-            task_service.repository.record_agent_decision(
-                waiting_run.task_id,
-                waiting_run.attempt_id,
-                result={
-                    **(waiting_run.result or {}),
-                    "approval": {"decision": "approve", "source": "review_confirm"},
-                },
-                stage="Agent 审查已通过",
-                detail="合同审查页确认",
-            )
-            inbox_item_repository.mark_ref_done("agent_run", waiting_run.id)
-            try:
-                await agent_runtime.delete_thread(waiting_run.thread_id)
-            except Exception:
-                logging.getLogger(__name__).warning("确认合同审查后清理 Agent checkpoint 失败", exc_info=True)
         return detail
 
     @app.post("/api/reviews/{review_id}/generate", response_model=Task, status_code=201)
@@ -1214,6 +1227,7 @@ def create_app(
 
     app.include_router(
         create_agent_runs_router(
+            app_state=app.state,
             agent_store=agent_store,
             agent_runtime=agent_runtime,
             agent_tools=agent_tools,
@@ -1377,11 +1391,22 @@ def create_app(
         "/api/litigation-docs/{doc_id}/confirm",
         response_model=LitigationDocumentDetail,
     )
-    async def confirm_litigation_doc(doc_id: str):
+    async def confirm_litigation_doc(
+        doc_id: str, expected_version: str | None = Header(default=None, alias="X-SLP-Version")
+    ):
         try:
             doc = litigation_document_repository.get(doc_id)
             litigation_document_repository.require_case(doc.case_id, writable=True)
-            detail = litigation_document_repository.confirm(doc_id)
+            if expected_version is not None and expected_version != doc.current_version_id:
+                raise VersionConflict()
+            pending = agent_store.find_waiting_by_document(doc_id)
+            if pending:
+                expected = pending.state.get("version_id") or (pending.result or {}).get("version_id")
+                if not expected or expected != doc.current_version_id:
+                    raise VersionConflict()
+                await app.state.decide(pending.id, AgentResumeRequest(decision="approve"), "document_confirm")
+                return litigation_document_repository.detail(doc_id)
+            detail = litigation_document_repository.confirm(doc_id, expected_version_id=doc.current_version_id)
         except (
             LitigationDocumentNotFoundError,
             TaskCaseNotFoundError,
@@ -1390,23 +1415,6 @@ def create_app(
             LitigationDocumentValidationError,
         ) as error:
             raise_litigation_error(error)
-        waiting_run = agent_store.mark_approved_by_document(doc_id)
-        if waiting_run is not None:
-            task_service.repository.record_agent_decision(
-                waiting_run.task_id,
-                waiting_run.attempt_id,
-                result={
-                    **(waiting_run.result or {}),
-                    "approval": {"decision": "approve", "source": "document_confirm"},
-                },
-                stage="Agent 起草已通过",
-                detail="法律文书页确认",
-            )
-            inbox_item_repository.mark_ref_done("agent_run", waiting_run.id)
-            try:
-                await agent_runtime.delete_thread(waiting_run.thread_id)
-            except Exception:
-                logging.getLogger(__name__).warning("确认法律文书后清理 Agent checkpoint 失败", exc_info=True)
         return detail
 
     @app.post(
@@ -1414,12 +1422,16 @@ def create_app(
         response_model=DeliveryVersion,
         status_code=201,
     )
-    def export_litigation_doc(doc_id: str, payload: ExportCreate):
+    def export_litigation_doc(
+        doc_id: str, payload: ExportCreate, expected_version: str | None = Header(default=None, alias="X-SLP-Version")
+    ):
         try:
             doc = litigation_document_repository.get(doc_id)
             litigation_document_repository.require_case(doc.case_id, writable=True)
             detail = litigation_document_repository.detail(doc_id)
             version = detail.current_version
+            if expected_version is not None and expected_version != (version.id if version else None):
+                raise VersionConflict()
             if version is None or version.status != "confirmed":
                 raise LitigationDocumentValidationError("当前版本未确认，不能导出；请先确认版本")
             issues = validate_litigation_version(doc, version)
@@ -1483,12 +1495,18 @@ def create_app(
         response_model=DeliveryVersion,
         status_code=201,
     )
-    def export_summary(summary_id: str, payload: ExportCreate):
+    def export_summary(
+        summary_id: str,
+        payload: ExportCreate,
+        expected_version: str | None = Header(default=None, alias="X-SLP-Version"),
+    ):
         try:
             summary = summary_repository.get(summary_id)
             summary_repository.require_case(summary.case_id, writable=True)
             detail = summary_repository.detail(summary_id)
             version = detail.current_version
+            if expected_version is not None and expected_version != (version.id if version else None):
+                raise VersionConflict()
             if version is None or version.status != "confirmed":
                 raise SummaryValidationError("当前版本未确认，不能导出；请先确认版本")
             issues = list(summary_repository.validate_version(detail.summary, version))
@@ -1551,12 +1569,18 @@ def create_app(
         response_model=DeliveryVersion,
         status_code=201,
     )
-    def export_review(review_id: str, payload: ExportCreate):
+    def export_review(
+        review_id: str,
+        payload: ExportCreate,
+        expected_version: str | None = Header(default=None, alias="X-SLP-Version"),
+    ):
         try:
             review = contract_review_repository.get(review_id)
             contract_review_repository.require_case(review.case_id, writable=True)
             detail = contract_review_repository.detail(review_id)
             version = detail.current_version
+            if expected_version is not None and expected_version != (version.id if version else None):
+                raise VersionConflict()
             if version is None or version.status != "confirmed":
                 raise ContractReviewValidationError("当前版本未确认，不能导出；请先确认版本")
             # 合同审查的 review citations 不含 Evidence 引用，用 validate_version 做法条引用校验
@@ -1625,12 +1649,18 @@ def create_app(
         response_model=RedlineExportResult,
         status_code=201,
     )
-    def export_review_redline(review_id: str, payload: RedlineRequest | None = None):
+    def export_review_redline(
+        review_id: str,
+        payload: RedlineRequest | None = None,
+        expected_version: str | None = Header(default=None, alias="X-SLP-Version"),
+    ):
         try:
             review = contract_review_repository.get(review_id)
             contract_review_repository.require_case(review.case_id, writable=True)
             detail = contract_review_repository.detail(review_id)
             version = detail.current_version
+            if expected_version is not None and expected_version != (version.id if version else None):
+                raise VersionConflict()
             if version is None:
                 raise ContractReviewValidationError("尚无审查版本，不能生成修订版")
             material = material_repository.get(review.material_id)
@@ -1722,12 +1752,15 @@ def create_app(
         review_id: str,
         risk_index: int,
         payload: RiskDecisionUpsert,
+        expected_version: str | None = Header(default=None, alias="X-SLP-Version"),
     ):
         try:
             review = contract_review_repository.get(review_id)
             contract_review_repository.require_case(review.case_id, writable=True)
             detail = contract_review_repository.detail(review_id)
             version = detail.current_version
+            if expected_version is not None and expected_version != (version.id if version else None):
+                raise VersionConflict()
             if version is None:
                 raise ContractReviewValidationError("尚无审查版本")
             if risk_index < 0 or risk_index >= len(version.risks):
@@ -2090,7 +2123,10 @@ def create_app(
 
     @app.put("/api/settings/model")
     def update_model_settings(payload: dict):
-        state = model_settings_repository.save(payload)
+        try:
+            state = model_settings_repository.save(payload)
+        except OSError as error:
+            raise HTTPException(503, "模型配置未同步，请检查存储权限后重试") from error
         audit_settings_change(
             "settings.model.update",
             "model",
@@ -2889,6 +2925,9 @@ def create_app(
     @app.post("/api/tasks/{task_id}/retry", response_model=Task)
     async def retry_task(task_id: str, payload: TaskRetry | None = None):
         try:
+            waiting = agent_store.find_by_task(task_id)
+            if waiting and waiting.status == "waiting_approval":
+                raise HTTPException(status_code=409, detail="任务正在等待人工确认，请在运行中心处理")
             scope = payload.scope if payload else None
             if scope is not None:
                 task = task_service.repository.get(task_id)
@@ -2962,18 +3001,7 @@ def create_app(
 
         @app.get("/", include_in_schema=False)
         def index():
-            html_path = frontend_dist / "index.html"
-            if internal_token:
-                # 把内部 token 注入页面，前端 api.ts 从 meta 标签读取并随请求携带。
-                # 跨源页面受同源策略限制读不到这份 HTML，token 不会泄露给第三方站点。
-                html = html_path.read_text(encoding="utf-8")
-                html = html.replace(
-                    "</head>",
-                    f'<meta name="slp-token" content="{internal_token}"></head>',
-                    1,
-                )
-                return HTMLResponse(html)
-            return FileResponse(html_path)
+            return FileResponse(frontend_dist / "index.html")
     else:
 
         @app.get("/", include_in_schema=False)

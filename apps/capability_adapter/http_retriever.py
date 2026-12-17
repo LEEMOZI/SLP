@@ -28,7 +28,9 @@ class HTTPRetriever:
     """HTTP retriever that calls law-search and judgment-search HTTP endpoints."""
 
     def __init__(self):
-        self._law_search_url = _LAW_SEARCH_URL
+        self._law_search_url = (
+            os.getenv("SLP_LAW_SEARCH_URL", _LAW_SEARCH_URL).rstrip("/").removesuffix("/search") + "/search"
+        )
         self._judgment_search_url = _JUDGMENT_SEARCH_URL
         self._law_token = _load_token(_LAW_SEARCH_TOKEN_FILE)
         self._judgment_token = _load_token(_JUDGMENT_SEARCH_TOKEN_FILE)
@@ -50,115 +52,32 @@ class HTTPRetriever:
             await self._client.aclose()
             self._client = None
 
-    async def search_law(self, question: str, top_k: int = 8) -> tuple[list[dict], dict]:
-        """调用 law-search HTTP endpoint 检索法律法规。
-
-        Returns:
-            (results, timing) where results is list of hit dicts
-        """
+    async def _search(self, source: str, question: str, limit: int) -> tuple[list[dict], dict]:
+        if not self._law_token:
+            raise RuntimeError("缺少法检凭据")
         client = await self._get_client()
-        token = self._law_token
-        if not token:
-            raise RuntimeError(
-                f"law-search token not found at {_LAW_SEARCH_TOKEN_FILE}. "
-                "Please run `slp token law-search` to generate it."
-            )
+        response = await client.post(
+            self._law_search_url,
+            json={"source": source, "question": question, "limit": limit},
+            headers={"Authorization": f"Bearer {self._law_token}"},
+        )
+        response.raise_for_status()
+        data = response.json()
+        if data.get("source") != source or data.get("status") != "success" or not isinstance(data.get("results"), list):
+            raise RuntimeError("法检服务返回来源不一致或检索失败")
+        return data["results"], {"latency_ms": data.get("latency_ms", 0), "status": "success"}
 
-        try:
-            response = await client.post(
-                self._law_search_url,
-                json={"question": question, "limit": top_k},
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            response.raise_for_status()
-            data = response.json()
+    async def search_law(self, question: str, top_k: int = 8):
+        return await self._search("law", question, top_k)
 
-            results = data.get("results", [])
-            timing = {
-                "latency_ms": data.get("latency_ms", 0),
-                "status": data.get("status", "unknown"),
-            }
-            return results, timing
-        except httpx.HTTPStatusError as e:
-            raise RuntimeError(f"law-search HTTP error {e.response.status_code}: {e.response.text}")
-        except httpx.RequestError as e:
-            raise RuntimeError(f"law-search request failed: {e}")
-
-    async def search_and_rerank(self, question: str, top_k: int = 8) -> tuple[list[dict], dict]:
-        """调用 law-search HTTP endpoint 检索法律法规（同步接口）。
-
-        Returns:
-            (results, timing) where results is list of hit dicts
-        """
+    async def search_and_rerank(self, question: str, top_k: int = 8):
         return await self.search_law(question, top_k)
 
-    async def search_cases(self, question: str, top_k: int = 6) -> tuple[list[dict], dict]:
-        """调用 judgment-search HTTP endpoint 检索案例。
+    async def search_cases(self, question: str, top_k: int = 6):
+        return await self._search("guiding_cases", question, top_k)
 
-        Returns:
-            (results, timing) where results is list of hit dicts
-        """
-        client = await self._get_client()
-        token = self._judgment_token
-        if not token:
-            raise RuntimeError(
-                f"judgment-search token not found at {_JUDGMENT_SEARCH_TOKEN_FILE}. "
-                "Please run `slp token judgment-search` to generate it."
-            )
-
-        try:
-            response = await client.post(
-                self._judgment_search_url,
-                json={"question": question, "limit": top_k},
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            response.raise_for_status()
-            data = response.json()
-
-            results = data.get("results", [])
-            timing = {
-                "latency_ms": data.get("latency_ms", 0),
-                "status": data.get("status", "unknown"),
-            }
-            return results, timing
-        except httpx.HTTPStatusError as e:
-            raise RuntimeError(f"judgment-search HTTP error {e.response.status_code}: {e.response.text}")
-        except httpx.RequestError as e:
-            raise RuntimeError(f"judgment-search request failed: {e}")
-
-    async def search_reference(self, question: str, top_k: int = 6) -> tuple[list[dict], dict]:
-        """调用 law-search HTTP endpoint 检索业务参考。
-
-        Returns:
-            (results, timing) where results is list of hit dicts
-        """
-        client = await self._get_client()
-        token = self._law_token
-        if not token:
-            raise RuntimeError(
-                f"law-search token not found at {_LAW_SEARCH_TOKEN_FILE}. "
-                "Please run `slp token law-search` to generate it."
-            )
-
-        try:
-            response = await client.post(
-                self._law_search_url,
-                json={"question": question, "limit": top_k},
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            response.raise_for_status()
-            data = response.json()
-
-            results = data.get("results", [])
-            timing = {
-                "latency_ms": data.get("latency_ms", 0),
-                "status": data.get("status", "unknown"),
-            }
-            return results, timing
-        except httpx.HTTPStatusError as e:
-            raise RuntimeError(f"law-search reference HTTP error {e.response.status_code}: {e.response.text}")
-        except httpx.RequestError as e:
-            raise RuntimeError(f"law-search reference request failed: {e}")
+    async def search_reference(self, question: str, top_k: int = 6):
+        return await self._search("reference", question, top_k)
 
 
 # 同步包装器（供现有代码调用）

@@ -25,7 +25,7 @@ import { useContextPane } from './hooks/useContextPane';
 import { usePinnedCases } from './hooks/usePinnedCases';
 import { useReminders } from './hooks/useReminders';
 import {
-  CASE_CONTEXT_VIEWS,
+  CASE_CONTEXT_VIEWS, contentView,
   findDomainId,
   NAV_DOMAINS,
   SECONDARY_ICONS,
@@ -173,7 +173,7 @@ export default function App() {
   }, [view, activeAgentChat]);
 
   useEffect(() => {
-    if (view !== 'contract') setContractTab('review');
+    if (view !== 'contract' && view !== 'matter-contract') setContractTab('review');
   }, [view]);
 
   const loadCases = useCallback(async () => {
@@ -497,7 +497,7 @@ export default function App() {
         (source, index) =>
           sources.findIndex(item => item.kind === source.kind && item.id === source.id) === index
       );
-      setView('research');
+      setView('matter-research');
       setRetryTask(null);
       setAddingResearch(true);
       void (async () => {
@@ -538,7 +538,11 @@ export default function App() {
   const handleOpenAgentResource = useCallback(
     (run: AgentRun) => {
       const target = cases.find(item => item.id === run.case_id);
-      if (target) setSelectedCase(target);
+      if (!target) {
+        setError('未找到关联案件，请检查归档筛选或刷新案件列表');
+        return;
+      }
+      setSelectedCase(target);
       const resourceId =
         run.workflow === 'contract_review' ? run.review_id : run.document_id;
       if (resourceId) {
@@ -547,9 +551,9 @@ export default function App() {
       setReviewSeed('');
       setDraftSeed('');
       if (run.workflow === 'contract_review') {
-        setView('contract');
+        setView('matter-contract');
       } else if (run.workflow === 'litigation_draft') {
-        setView('litigation');
+        setView('matter-litigation');
       } else {
         setView('my-cases');
       }
@@ -754,7 +758,7 @@ export default function App() {
     <AppShell
       rightPane={showContextPane ? (
         <ContextPane
-          view={view}
+          view={contentView(view)}
           caseId={selectedCase?.id}
           caseName={selectedCase?.name}
           caseNo={selectedCase?.case_no ?? undefined}

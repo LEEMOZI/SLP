@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
+import runpy
 import shutil
 import signal
 import socket
@@ -13,7 +15,9 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
@@ -126,6 +130,41 @@ def stop(process: subprocess.Popen) -> None:
         process.wait(timeout=5)
 
 
+route_search = runpy.run_path(str(Path(__file__).resolve().parents[1] / "MCP/law-search/core/structured_search.py"))[
+    "search"
+]
+
+
+class SyntheticIndex:
+    def sample(self, source):
+        return [{"title": source, "content": source, "metadata": {"id": source}, "page": 1}], {}
+
+    def search_and_rerank(self, question, top_k):
+        return self.sample("law")
+
+    def search_cases(self, question, top_k):
+        return self.sample("guiding_cases")
+
+    def search_reference(self, question, top_k):
+        return self.sample("reference")
+
+
+class SyntheticSearch(BaseHTTPRequestHandler):
+    """离线验证打包后的三类检索请求与定位信息。"""
+
+    def do_POST(self):
+        if self.path != "/search" or self.headers.get("Authorization") != "Bearer smoke-law":
+            self.send_error(403)
+            return
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        payload = json.dumps(route_search(SyntheticIndex(), body["source"], body["question"], body["limit"])).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+
 def run(args: argparse.Namespace) -> None:
     sidecar_path = Path(args.sidecar).resolve()
     workbench_path = Path(args.workbench).resolve()
@@ -134,6 +173,8 @@ def run(args: argparse.Namespace) -> None:
 
     tmp = Path(tempfile.mkdtemp(prefix="slp-dist-smoke-"))
     processes: list[subprocess.Popen] = []
+    server = ThreadingHTTPServer(("127.0.0.1", 0), SyntheticSearch)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         data_dir = tmp / "data"
         judgments = tmp / "judgments"
@@ -148,8 +189,12 @@ def run(args: argparse.Namespace) -> None:
         adapter_url = f"http://127.0.0.1:{sidecar_port}"
         workbench_url = f"http://127.0.0.1:{workbench_port}"
 
+        token_file = tmp / "law.token"
+        token_file.write_text("smoke-law")
         sidecar_env = {
             **os.environ,
+            "SLP_LAW_SEARCH_URL": f"http://127.0.0.1:{server.server_port}",
+            "SLP_LAW_SEARCH_TOKEN_FILE": str(token_file),
             "SLP_SIDECAR_PORT": str(sidecar_port),
             "SLP_CAPABILITY_ADAPTER_TOKEN": adapter_token,
             "SLP_JUDGMENT_DB_DIR": str(judgments),
@@ -161,7 +206,7 @@ def run(args: argparse.Namespace) -> None:
         with sidecar_log.open("wb") as log:
             sidecar = subprocess.Popen(
                 [str(sidecar_path)],
-                cwd=Path(__file__).resolve().parents[1],
+                cwd=tmp,
                 env=sidecar_env,
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -175,6 +220,20 @@ def run(args: argparse.Namespace) -> None:
         assert judgment_caps["index"]["status"] == "available", judgment_caps
         assert judgment_caps["fulltext"]["available"] is True, judgment_caps
         assert capabilities["summary"]["default_provider"] == "builtin-extractive", capabilities
+
+        for route in ("law", "guiding-cases", "reference"):
+            response = httpx.post(
+                f"{adapter_url}/v1/search/{route}",
+                headers=adapter_headers,
+                json={"query": "sample", "limit": 1},
+                timeout=15,
+            )
+            response.raise_for_status()
+            body = response.json()
+            assert body.get("results"), body
+            first = body["results"][0]
+            assert first["source_ref"]["id"] == route.replace("-", "_"), first
+            assert first["locator"]["page"] == 1, first
 
         search = httpx.post(
             f"{adapter_url}/v1/search/judgments",
@@ -231,7 +290,7 @@ def run(args: argparse.Namespace) -> None:
         with workbench_log.open("wb") as log:
             workbench = subprocess.Popen(
                 [str(workbench_path)],
-                cwd=Path(__file__).resolve().parents[1],
+                cwd=tmp,
                 env=workbench_env,
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -244,10 +303,12 @@ def run(args: argparse.Namespace) -> None:
         home = httpx.get(f"{workbench_url}/api/home", headers=workbench_headers, timeout=10.0)
         assert home.status_code == 200, home.text
 
-        print("dist smoke ok: sidecar capabilities/judgments/summary + workbench meta/home")
+        print("dist smoke ok: sidecar capabilities/law/guiding-cases/reference/judgments/summary + workbench meta/home")
     finally:
         for process in reversed(processes):
             stop(process)
+        server.shutdown()
+        server.server_close()
         shutil.rmtree(tmp, ignore_errors=True)
 
 

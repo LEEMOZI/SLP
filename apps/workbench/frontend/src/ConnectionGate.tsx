@@ -43,8 +43,13 @@ export default function ConnectionGate({ children }: Props) {
       setStatus('failed');
       return;
     }
-    await persistConnection(config);
-    setStatus('ready');
+    try {
+      await persistConnection(config);
+      window.location.reload();
+    } catch {
+      setMessage('无法保存连接配置，请检查本机存储权限');
+      setStatus('failed');
+    }
   }
 
   if (status === 'ready') {
@@ -113,7 +118,7 @@ export default function ConnectionGate({ children }: Props) {
                 className="text-input"
                 placeholder="http://studio.tailnet:8780"
                 value={config.remoteBase}
-                onChange={event => setConfig(prev => ({ ...prev, remoteBase: event.target.value }))}
+                onChange={event => setConfig(prev => ({ ...prev, remoteBase: event.target.value, token: '' }))}
               />
             </label>
             <label className="gate-field">

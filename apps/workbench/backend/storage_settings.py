@@ -6,11 +6,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import sqlite3
 import tempfile
+import uuid
+from contextlib import closing, ExitStack
 from datetime import date
 from pathlib import Path
 
@@ -155,11 +158,11 @@ def update_backup(payload: dict) -> dict:
 
 
 def _snapshot_database(source: Path, target: Path) -> None:
-    temp_target = target.with_name(f"{target.name}.tmp")
+    temp_target = target.with_name(f".{uuid.uuid4().hex}.tmp")
     if temp_target.exists():
         temp_target.unlink()
     try:
-        connection = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
+        connection = sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)
         try:
             connection.execute("VACUUM INTO ?", (str(temp_target),))
         finally:
@@ -169,6 +172,86 @@ def _snapshot_database(source: Path, target: Path) -> None:
         if temp_target.exists():
             temp_target.unlink()
         raise
+
+
+def _hashes(root: Path) -> dict[str, str]:
+    result = {}
+    for entry in root.rglob("*"):
+        if entry.is_symlink():
+            raise ValueError("备份不允许符号链接")
+        if entry.is_file() and entry != root / "manifest.json":
+            with entry.open("rb") as stream:
+                result[entry.relative_to(root).as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return result
+
+
+def verify_generation(root: Path) -> None:
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    files = _hashes(root)
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema") != 1
+        or "workbench.db" not in files
+        or manifest.get("files") != files
+    ):
+        raise ValueError("备份清单或文件校验失败")
+    for _, filename in BACKUP_SOURCES:
+        if filename in files:
+            uri = (root / filename).resolve().as_uri() + "?immutable=1"
+            with closing(sqlite3.connect(uri, uri=True)) as db:
+                if (
+                    db.execute("pragma integrity_check").fetchone()[0] != "ok"
+                    or db.execute("pragma foreign_key_check").fetchone()
+                ):
+                    raise ValueError(f"{filename} 数据库完整性校验失败")
+
+
+def _stage_generation(data: Path, folder: Path, name: str) -> Path:
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        staging = Path(temp) / "snapshot"
+        staging.mkdir(mode=0o700)
+        with ExitStack() as locks:
+            for _, filename in BACKUP_SOURCES:
+                source = data / filename
+                if source.is_file():
+                    db = locks.enter_context(closing(sqlite3.connect(source.resolve().as_uri() + "?mode=rw", uri=True)))
+                    db.execute("BEGIN IMMEDIATE")
+                    _snapshot_database(source, staging / filename)
+            files = data / "files"
+            if files.is_symlink():
+                raise ValueError("材料目录为符号链接，需独立迁移")
+            if files.is_dir():
+                shutil.copytree(files, staging / "files", symlinks=True)
+        manifest = {"schema": 1, "files": _hashes(staging)}
+        (staging / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        verify_generation(staging)
+        staging.rename(folder / name)
+    return folder / name
+
+
+def _copy_generation(source: Path, destination: Path) -> None:
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        staging = Path(temp) / "snapshot"
+        shutil.copytree(source, staging, symlinks=True)
+        verify_generation(staging)
+        if (source / "manifest.json").read_bytes() != (staging / "manifest.json").read_bytes():
+            raise ValueError("复制后清单不一致")
+        staging.rename(destination)
+
+
+def restore_generation(source: Path, destination: Path) -> None:
+    """只恢复到未使用的同级新目录，调用方检查后再切换。"""
+    if destination.exists() or destination.is_symlink() or source.resolve() in destination.resolve().parents:
+        raise ValueError("请选择全新的恢复目录")
+    verify_generation(source)
+    _copy_generation(source, destination)
+
+
+def _daily_copy(source: Path, target: Path) -> None:
+    with tempfile.TemporaryDirectory(dir=target.parent) as temp:
+        staging = Path(temp) / target.name
+        shutil.copy2(source, staging)
+        os.replace(staging, target)
 
 
 def create_backup_now(data_dir: str | Path, settings: dict | None = None) -> dict:
@@ -182,14 +265,15 @@ def create_backup_now(data_dir: str | Path, settings: dict | None = None) -> dic
     local_dir = Path(backup["local_dir"]).expanduser()
     local_dir.mkdir(parents=True, exist_ok=True)
     today = date.today().isoformat()
+    generation = _stage_generation(data_path, local_dir, f"slp-{today}-{uuid.uuid4().hex}")
     targets: list[tuple[str, Path]] = []
     files: list[dict] = []
     for kind, filename in BACKUP_SOURCES:
-        source = data_path / filename
+        source = generation / filename
         if kind != "workbench" and not source.exists():
             continue
         target = local_dir / f"{source.stem}-{today}.db"
-        _snapshot_database(source, target)
+        _daily_copy(source, target)
         targets.append((kind, target))
         files.append({"kind": kind, "name": target.name, "size_bytes": target.stat().st_size})
 
@@ -203,16 +287,16 @@ def create_backup_now(data_dir: str | Path, settings: dict | None = None) -> dic
         elif not os.access(remote_dir, os.W_OK):
             remote_error = "远程目录不可写"
         else:
-            for kind, target in targets:
-                try:
-                    remote_file = remote_dir / target.name
-                    shutil.copy2(target, remote_file)
-                    if kind == "workbench":
-                        remote_path = str(remote_file)
-                except OSError as error:
-                    remote_error = f"远程复制失败：{error}"
+            try:
+                _copy_generation(generation, remote_dir / generation.name)
+                for kind, target in targets:
+                    _daily_copy(generation / f"{kind}.db", remote_dir / target.name)
+                remote_path = str(remote_dir / main_target.name)
+            except (OSError, ValueError, sqlite3.Error) as error:
+                remote_error = f"远程复制失败：{error}"
 
     return {
+        "generation": str(generation),
         "name": main_target.name,
         "file": str(main_target),
         "size_bytes": main_target.stat().st_size,
@@ -231,14 +315,38 @@ def auto_backup_if_due(data_dir: str | Path) -> dict | None:
     local_dir = Path(backup["local_dir"]).expanduser()
     today = date.today().isoformat()
     existing_sources = [data_path / filename for _, filename in BACKUP_SOURCES if (data_path / filename).exists()]
-    if all((local_dir / f"{source.stem}-{today}.db").exists() for source in existing_sources):
-        return None
+    if existing_sources and all((local_dir / f"{source.stem}-{today}.db").exists() for source in existing_sources):
+        candidates = sorted(
+            local_dir.glob(f"slp-{today}-*/manifest.json"), key=lambda entry: entry.stat().st_mtime_ns, reverse=True
+        )
+        if candidates:
+            source = candidates[0].parent
+            try:
+                verify_generation(source)
+            except (ValueError, OSError, sqlite3.Error):
+                return create_backup_now(data_dir, settings)
+            if not backup["remote_enabled"] or not backup["remote_dir"]:
+                return None
+            remote = Path(backup["remote_dir"]).expanduser()
+            if not remote.is_dir():
+                return None
+            dest = remote / source.name
+            if not dest.exists():
+                _copy_generation(source, dest)
+            else:
+                try:
+                    verify_generation(dest)
+                    if (source / "manifest.json").read_bytes() != (dest / "manifest.json").read_bytes():
+                        raise ValueError("远程代次与本地不一致")
+                except (ValueError, OSError, sqlite3.Error):
+                    return create_backup_now(data_dir, settings)
+            return None
     return create_backup_now(data_dir, settings)
 
 
 def _copy_data_dir(source: Path, target: Path) -> None:
     for entry in source.iterdir():
-        if entry.name in {"workbench.db", "workbench.db-wal", "workbench.db-shm"}:
+        if any(entry.name in {name, name + "-wal", name + "-shm", name + "-journal"} for _, name in BACKUP_SOURCES):
             continue
         destination = target / entry.name
         if entry.is_dir():
@@ -246,9 +354,9 @@ def _copy_data_dir(source: Path, target: Path) -> None:
         elif entry.is_file():
             shutil.copy2(entry, destination)
 
-    database = source / "workbench.db"
-    if database.exists():
-        _snapshot_database(database, target / "workbench.db")
+    for _, name in BACKUP_SOURCES:
+        if (source / name).exists():
+            _snapshot_database(source / name, target / name)
 
 
 def change_data_dir(current_dir: str | Path, raw_path: str | None) -> dict:

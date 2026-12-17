@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ServiceHealth } from './types';
-import { isTauri, loadConnection } from './connection';
+import { isTauri, activeConnection } from './connection';
 import { useThemeMode, type ThemeMode } from './hooks/useThemeMode';
 import { IconGlobe, IconMonitor, IconMoon, IconPlug, IconSun } from './icons';
 import './StatusBar.css';
@@ -42,9 +42,10 @@ export default function StatusBar({
   const themeMenuRef = useRef<HTMLDivElement>(null);
   const { mode, setMode } = useThemeMode();
 
-  const config = loadConnection();
+  const config = activeConnection();
   const remote = isTauri() && config.mode === 'remote';
   const base = remote ? config.remoteBase || '未配置远程地址' : '127.0.0.1:8780';
+  const healthy = services.filter(item => item.status === 'healthy').length;
   const state = checkingHealth ? 'pending' : connected ? 'ok' : 'bad';
   const stateText = checkingHealth ? '检测中' : connected ? '已连接' : '未连接';
   const activeThemeLabel =
@@ -82,7 +83,7 @@ export default function StatusBar({
           </span>
           <span className={`statusbar-dot ${state}`} aria-hidden="true" />
           <span className="statusbar-conn-text">
-            {remote ? '远程' : '本机'} · {stateText}
+            {remote ? '远程' : '本机'} · {stateText}{connected && services.length > 0 ? ' · ' + healthy + '/' + services.length : ''}
           </span>
         </button>
       </div>

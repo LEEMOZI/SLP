@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "SLP",
-    "version": "0.6.1"
+    "version": "0.6.2"
   },
   "paths": {
     "/api/readiness": {
@@ -1005,6 +1005,22 @@
               "type": "string",
               "title": "Summary Id"
             }
+          },
+          {
+            "name": "X-SLP-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Slp-Version"
+            }
           }
         ],
         "responses": {
@@ -1217,6 +1233,22 @@
             "schema": {
               "type": "string",
               "title": "Review Id"
+            }
+          },
+          {
+            "name": "X-SLP-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Slp-Version"
             }
           }
         ],
@@ -1969,6 +2001,22 @@
               "type": "string",
               "title": "Doc Id"
             }
+          },
+          {
+            "name": "X-SLP-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Slp-Version"
+            }
           }
         ],
         "responses": {
@@ -2007,6 +2055,22 @@
             "schema": {
               "type": "string",
               "title": "Doc Id"
+            }
+          },
+          {
+            "name": "X-SLP-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Slp-Version"
             }
           }
         ],
@@ -2057,6 +2121,22 @@
               "type": "string",
               "title": "Summary Id"
             }
+          },
+          {
+            "name": "X-SLP-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Slp-Version"
+            }
           }
         ],
         "requestBody": {
@@ -2106,6 +2186,22 @@
               "type": "string",
               "title": "Review Id"
             }
+          },
+          {
+            "name": "X-SLP-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Slp-Version"
+            }
           }
         ],
         "requestBody": {
@@ -2154,6 +2250,22 @@
             "schema": {
               "type": "string",
               "title": "Review Id"
+            }
+          },
+          {
+            "name": "X-SLP-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Slp-Version"
             }
           }
         ],
@@ -2258,6 +2370,22 @@
             "schema": {
               "type": "integer",
               "title": "Risk Index"
+            }
+          },
+          {
+            "name": "X-SLP-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Slp-Version"
             }
           }
         ],

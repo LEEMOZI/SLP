@@ -80,15 +80,19 @@ def _load_shared_config() -> dict:
     path = Path(raw_path) if raw_path else Path.home() / ".slp-workbench" / "model_config.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
     if not isinstance(data, dict):
-        return {}
+        raise ValueError("Invalid shared model configuration")
     # 新结构：{mode, local, cloud}
     if "local" in data or "cloud" in data:
-        mode = data.get("mode") if data.get("mode") in ("local", "cloud") else "local"
+        mode = data.get("mode", "local")
+        if mode not in ("local", "cloud"):
+            raise ValueError("Invalid model mode")
         profile = data.get(mode)
-        return profile if isinstance(profile, dict) else {}
+        if not isinstance(profile, dict) or not profile.get("base_url"):
+            raise ValueError("Missing active model profile")
+        return profile
     # 旧结构：扁平档案
     return data
 
@@ -121,6 +125,9 @@ class SummarySettings:
             timeout = float(os.getenv("SLP_SUMMARY_OPENAI_TIMEOUT_S", default_timeout))
         except ValueError:
             timeout = 180.0
+        override = os.getenv("SLP_SUMMARY_OPENAI_BASE_URL", "").strip()
+        if shared and override and override.rstrip("/") != base_url.rstrip("/"):
+            raise ValueError("Model endpoint conflicts with active profile")
         fallback = os.getenv("SLP_SUMMARY_FALLBACK_TO_EXTRACTIVE", "true").strip().lower()
         return cls(
             provider=os.getenv("SLP_SUMMARY_PROVIDER", "openai-compatible").strip(),
@@ -242,6 +249,7 @@ class SummaryGenerator:
         ]
         try:
             async with httpx.AsyncClient(
+                trust_env=False,
                 timeout=httpx.Timeout(self.settings.timeout_s, connect=5.0),
                 transport=self.transport,
             ) as client:

@@ -388,7 +388,7 @@ export default function ModelSettingsCard({ onNotify }: Props) {
         </span>
         <div className="settings-card-heading">
           <h2>模型配置</h2>
-          <p>管理多个本地与云端模型，选择当前用于摘要、审查、文书与 Agent 的模型</p>
+          <p>案件生成仅允许后台所在 Mac 的回环地址。云端配置可测试连接，无法用于案件生成。</p>
         </div>
         <span className="settings-pill ok">{profiles.length} 个模型</span>
       </div>

@@ -1,6 +1,8 @@
 import hmac
 import json
 import os
+from contextvars import ContextVar
+from copy import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -9,6 +11,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, constr, Field, StrictInt
+
+from apps.model_policy import local_endpoint, MODEL_PATHS, revision
 
 from . import parser as parser_module
 from .assistant import (
@@ -47,7 +51,7 @@ from .summarizer import (
     SummarySettings,
 )
 
-APP_VERSION = "0.6.1"
+APP_VERSION = "0.6.2"
 
 
 def _default_material_root() -> str:
@@ -196,29 +200,45 @@ def create_app(
     if hasattr(judgment_engine, "blobs"):
         app.router.on_shutdown.append(judgment_engine.blobs.close)
 
+    pinned = ContextVar("model_settings", default=None)
+
     @app.middleware("http")
     async def internal_token_auth(request: Request, call_next):
         if settings.token and request.url.path.startswith("/v1/") and request.url.path != "/v1/capabilities":
             supplied = request.headers.get("X-SLP-Internal-Token", "")
             if not hmac.compare_digest(supplied, settings.token):
                 return JSONResponse(status_code=401, content={"detail": "未授权"})
+        if dynamic_model_settings and request.url.path in MODEL_PATHS:
+            try:
+                before = revision()
+                target = SummarySettings.from_env()
+                if request.headers.get("X-SLP-Model-Revision", before) != before or revision() != before:
+                    return JSONResponse(status_code=503, content={"detail": "工作台和适配器模型配置不同步，请重试"})
+                if not local_endpoint(target.openai_base_url):
+                    return JSONResponse(
+                        status_code=403, content={"detail": "案件生成只允许 Studio 本机模型，请切换本地配置"}
+                    )
+            except (ValueError, OSError, TypeError, AttributeError):
+                return JSONResponse(status_code=503, content={"detail": "无法确认模型配置，已暂停请求"})
+            scope = pinned.set(target)
+            try:
+                response = await call_next(request)
+                response.headers["X-SLP-Model-Revision"] = before
+                return response
+            finally:
+                pinned.reset(scope)
         return await call_next(request)
 
-    if dynamic_model_settings:
-
-        @app.middleware("http")
-        async def refresh_model_config(request: Request, call_next):
-            if request.url.path.startswith("/v1/"):
-                try:
-                    fresh = SummarySettings.from_env()
-                    summary_generator.settings = fresh
-                    review_generator.settings = fresh
-                    litigation_generator.settings = fresh
-                    structured_generator.settings = fresh
-                    assistant_generator.settings = fresh
-                except Exception:
-                    pass
-            return await call_next(request)
+    def configured(generator):
+        """固定单次请求的模型档案，其他请求刷新设置时不会改变它。"""
+        if not dynamic_model_settings:
+            return generator
+        try:
+            instance = copy(generator)
+            instance.settings = pinned.get() or SummarySettings.from_env()
+            return instance
+        except (OSError, ValueError) as error:
+            raise HTTPException(503, "无法确认模型配置，已暂停请求") from error
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, _error: RequestValidationError):
@@ -260,9 +280,9 @@ def create_app(
             },
             "sources": sources,
             "judgments": judgment_status,
-            "summary": summary_generator.capability(),
-            "review": review_generator.capability(),
-            "structured": structured_generator.capability(),
+            "summary": configured(summary_generator).capability(),
+            "review": configured(review_generator).capability(),
+            "structured": configured(structured_generator).capability(),
         }
 
     @app.post("/v1/parse")
@@ -359,7 +379,7 @@ def create_app(
     @app.post("/v1/summaries")
     async def generate_summary(payload: SummaryRequest):
         try:
-            return await summary_generator.generate(payload)
+            return await configured(summary_generator).generate(payload)
         except SummaryGenerationError as error:
             return JSONResponse(
                 status_code=error.status_code,
@@ -375,7 +395,7 @@ def create_app(
     @app.post("/v1/reviews")
     async def generate_review(payload: ReviewRequest):
         try:
-            return await review_generator.generate(payload)
+            return await configured(review_generator).generate(payload)
         except ReviewGenerationError as error:
             return JSONResponse(
                 status_code=error.status_code,
@@ -390,7 +410,7 @@ def create_app(
     @app.post("/v1/assistant")
     async def run_assistant(payload: AssistantRequest):
         try:
-            return await assistant_generator.generate(payload)
+            return await configured(assistant_generator).generate(payload)
         except AssistantError as error:
             return JSONResponse(
                 status_code=error.status_code,
@@ -400,7 +420,7 @@ def create_app(
     @app.post("/v1/agent/structured")
     async def generate_structured(payload: StructuredRequest):
         try:
-            return await structured_generator.generate(payload)
+            return await configured(structured_generator).generate(payload)
         except StructuredGenerationError as error:
             return JSONResponse(
                 status_code=error.status_code,
@@ -415,7 +435,7 @@ def create_app(
     @app.post("/v1/litigation")
     async def generate_litigation(payload: LitigationRequest):
         try:
-            return await litigation_generator.generate(payload)
+            return await configured(litigation_generator).generate(payload)
         except LitigationGenerationError as error:
             return JSONResponse(
                 status_code=error.status_code,

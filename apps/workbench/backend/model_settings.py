@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -323,7 +324,7 @@ class ModelSettingsRepository:
                 """,
                 (SETTINGS_KEY, json.dumps(merged_state, ensure_ascii=False), now),
             )
-        self._write_shared_file(merged_state)
+            self._write_shared_file(merged_state)
         return merged_state
 
     def _write_shared_file(self, state: dict[str, Any]) -> None:
@@ -335,11 +336,16 @@ class ModelSettingsRepository:
             "local": state["local"],
             "cloud": state["cloud"],
         }
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        except OSError:
-            pass
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+            staging = Path(output.name)
+            try:
+                output.write(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+                output.flush()
+                os.fsync(output.fileno())
+                os.replace(staging, path)
+            finally:
+                staging.unlink(missing_ok=True)
 
 
 def public_profile(profile: dict[str, Any]) -> dict[str, Any]:

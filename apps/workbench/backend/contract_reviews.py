@@ -276,6 +276,10 @@ class ContractReviewVersionCreate(BaseModel):
     base_version_id: str | None = None
 
 
+class VersionConflict(Exception):
+    """已有新稿，拒绝静默覆盖。"""
+
+
 class ContractReviewNotFoundError(Exception):
     pass
 
@@ -343,7 +347,7 @@ class ContractReviewRepository:
             row = connection.execute(
                 """
                 SELECT m.id FROM materials m
-                JOIN material_parse_versions v ON v.material_id = m.id
+                JOIN material_parse_versions v ON v.material_id = m.id AND v.id = m.current_version_id
                 JOIN material_segments seg ON seg.parse_version_id = v.id
                 WHERE m.id = ? AND m.case_id = ?
                   AND v.status IN ('success', 'partial')
@@ -548,6 +552,16 @@ class ContractReviewRepository:
     ) -> ContractReviewVersion:
         review = self.get(review_id)
         with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT current_version_id FROM contract_reviews WHERE id = ?", (review_id,)
+            ).fetchone()
+            if (
+                not current
+                or current[0] != review.current_version_id
+                or (base_version_id is not None and current[0] != base_version_id)
+            ):
+                raise VersionConflict()
             new_number = (review.current_version_number or 0) + 1
             now = utc_now()
             version_id = new_id()
@@ -616,25 +630,23 @@ class ContractReviewRepository:
         self._set_current_sources(detail.review.case_id, review_id, list(current.values()))
         return self.detail(review_id)
 
-    def confirm(self, review_id: str) -> ContractReviewDetail:
+    def confirm(self, review_id: str, *, expected_version_id: str | None = None) -> ContractReviewDetail:
         detail = self.detail(review_id)
         version = detail.current_version
+        if expected_version_id is not None and (not version or version.id != expected_version_id):
+            raise VersionConflict()
         if version is None:
             raise ContractReviewValidationError("当前没有可确认的版本")
         issues = validate_version(detail.review, version)
         if issues:
             raise ContractReviewConfirmationError(issues)
-        check_citations(
-            version.body,
-            [
-                {
-                    "law_name": getattr(s, "title", ""),
-                    "article": getattr(s, "article", None),
-                }
-                for s in version.citations.values()
-            ],
-        )
         with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT current_version_id FROM contract_reviews WHERE id = ?", (review_id,)
+            ).fetchone()
+            if not current or current[0] != version.id:
+                raise VersionConflict()
             now = utc_now()
             connection.execute(
                 """
@@ -662,6 +674,7 @@ class ContractReviewRepository:
                 """
                 SELECT seg.text FROM material_segments seg
                 JOIN material_parse_versions v ON v.id = seg.parse_version_id
+                JOIN materials m ON m.id = v.material_id AND m.current_version_id = v.id
                 WHERE v.material_id = ? AND seg.status IN ('ok', 'partial')
                   AND v.status IN ('success', 'partial')
                 ORDER BY seg.sequence, seg.id
@@ -722,6 +735,12 @@ def validate_version(review: ContractReview, version: ContractReviewVersion) -> 
                     message=f"正文引用的 [[{handle}]] 未在本次法条来源中找到",
                 )
             )
+    evidence = [
+        {"law_name": source.law_name or source.title, "article": source.article}
+        for source in version.citations.values()
+    ]
+    for warning in check_citations(body, evidence):
+        issues.append(CitationIssue(code="authority_mismatch", message=warning))
     return issues
 
 

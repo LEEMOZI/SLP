@@ -108,18 +108,15 @@ def test_good_host_passes(repository, monkeypatch):
     assert response.status_code == 200
 
 
-def test_sse_accepts_query_token(repository, monkeypatch):
-    """SSE 端点接受 ?token= 查询参数（EventSource 无法设请求头）"""
-    # 带 token 的 client；用 tmp 仓库并进入上下文，确保 lifespan 建库（不依赖本机默认数据目录）
-    with make_client(repository, monkeypatch, token="s3cret-str0ng-token") as client:
-        # 使用不存在的任务 ID 测试（认证在任务查找之前执行）
-        response = client.get("/api/tasks/nonexistent-task/stream", params={"token": "s3cret-str0ng-token"})
-        # SSE 端点接受 ?token= 查询参数，不应返回 401（认证通过，可能返回 404 任务不存在）
-        assert response.status_code != 401, "SSE 端点应接受 ?token= 查询参数"
+def test_credential_boundaries(repository, monkeypatch):
+    with make_client(repository, monkeypatch, token="studio-test") as client:
+        assert client.get("/api/tasks/nonexistent/stream?token=studio-test").status_code == 401
+        path = "/api/deliveries/missing/download"
+        assert client.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
+        assert client.get(path, headers={"Authorization": "Bearer studio-test"}).status_code == 404
 
 
-def test_index_injects_token_meta(repository, monkeypatch, tmp_path):
-    """index.html 在 token 配置时注入 <meta name="slp-token">"""
+def test_index_never_exposes_token(repository, monkeypatch, tmp_path):
     # 创建临时前端目录
     dist = tmp_path / "frontend"
     dist.mkdir()
@@ -133,8 +130,8 @@ def test_index_injects_token_meta(repository, monkeypatch, tmp_path):
     client = make_client(repository, monkeypatch, token="test-token-123")
     response = client.get("/")
     assert response.status_code == 200
-    assert 'content="test-token-123"' in response.text
-    assert '<meta name="slp-token"' in response.text
+    assert 'content="test-token-123"' not in response.text
+    assert '<meta name="slp-token"' not in response.text
 
 
 def test_index_without_token_serves_static(repository, monkeypatch, tmp_path):

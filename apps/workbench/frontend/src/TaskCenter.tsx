@@ -367,6 +367,7 @@ export default function TaskCenter({ cases, caseId, onRetryTask }: TaskCenterPro
                   </button>
                 )}
                 {['failed', 'partial', 'cancelled', 'recovery_pending'].includes(task.status) &&
+                  task.result?.waiting_approval !== true &&
                   !cases.some(item => item.id === task.case_id && item.archived_at) && (
                     <button
                       className="button primary"

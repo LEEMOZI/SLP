@@ -217,6 +217,10 @@ def test_partial_parse_retry_creates_new_version_without_overwriting_old_segment
         after = client.get(f"/api/materials/{created['material']['id']}").json()
         assert len(after["versions"]) == 2
         assert after["material"]["current_version_id"] != old_version
+        from apps.workbench.backend.contract_reviews import ContractReviewRepository
+
+        current = ContractReviewRepository(repository).resolve_material_text(created["material"]["id"], case["id"])
+        assert current.count("第一段") == 1
         old_segments = client.get(f"/api/materials/{created['material']['id']}/versions/{old_version}/segments")
         assert old_segments.status_code == 200
         assert old_segments.json()["items"][0]["text"] == "第一段"

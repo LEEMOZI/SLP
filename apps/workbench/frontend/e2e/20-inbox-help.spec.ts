@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 test.describe('侧栏悬浮提示', () => {
   test('图标带即时提示文本', async ({ page }) => {
     await page.goto('/');
+    await expect(page.locator('.sidebar-v2-nav-item')).toHaveCount(10);
     const labels = await page
       .locator('.sidebar-v2-nav-item')
       .evaluateAll(nodes => nodes.map(node => node.getAttribute('data-label')));

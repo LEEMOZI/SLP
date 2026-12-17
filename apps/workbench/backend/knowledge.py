@@ -56,7 +56,7 @@ class KnowledgeRepository:
                        c.id AS case_id, c.name AS case_name
                 FROM material_segments seg
                 JOIN material_parse_versions v ON v.id = seg.parse_version_id
-                JOIN materials m ON m.id = v.material_id
+                JOIN materials m ON m.id = v.material_id AND m.current_version_id = v.id
                 JOIN cases c ON c.id = m.case_id
                 WHERE seg.text LIKE ?
                   AND seg.status IN ('ok', 'partial')
