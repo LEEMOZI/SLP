@@ -8,9 +8,8 @@ import httpx
 
 
 def call(service, tool, arguments):
-    from mcp.client.streamable_http import streamable_http_client
-
     from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
 
     port = {"law-search": 8765, "judgment-search": 8766, "session-storage": 8767}[service]
     root = Path(os.environ.get("SLP_TEST_MCP_TOKENS", Path.home() / ".slp/tokens"))

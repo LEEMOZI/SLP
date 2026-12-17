@@ -18,6 +18,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
+known-third-party = ["mcp"]
 order-by-type = false
 
 [tool.ruff.format]
